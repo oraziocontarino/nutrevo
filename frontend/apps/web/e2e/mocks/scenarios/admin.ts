@@ -11,7 +11,7 @@
 import { currentUserMock } from "../endpoints";
 import { anAdmin } from "../factories/auth";
 import { baseScenario } from "./base";
-import { type AnyMock } from "../types";
+import type { AnyMock } from "../types";
 
 export const adminScenario: readonly AnyMock[] = [
   ...baseScenario,

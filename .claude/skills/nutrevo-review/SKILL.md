@@ -22,7 +22,7 @@ Controlli meccanici. **Cercali con `grep` sul diff prima di leggere il codice.**
 | Whitelist motivata | voce nuova senza `reason`, o senza gestione vera nel componente, o senza il suo test → difetto |
 | Form | `useState` per campo, validazione a mano, schema duplicato invece di `zodResolver` + schema dei contratti → difetto |
 | Schemi solo Zod | `interface` nuova per dati di rete, Yup/Joi/class-validator → difetto |
-| TypeScript stretto | `grep -nE "\bany\b|\bas \b|@ts-ignore"` → difetto, salvo `as` con un type guard scritto accanto o `@ts-expect-error` con motivo |
+| TypeScript stretto | `grep -nE "\bany\b|\bas \b|@ts-ignore"` → difetto, salvo `as` con un type guard scritto accanto o `@ts-expect-error` con motivo. **`any`, `!` e `@ts-ignore` li blocca già Biome: se li vedi, il lint non è stato lanciato.** Di `as`, Biome blocca solo `{ … } as T` su un literal di oggetto (plugin GritQL): **l'`as` di restringimento non lo verifica nessuno strumento, è questa riga di grep l'unico controllo** — leggilo sempre, non darlo per coperto |
 | Corpo di richiesta asserito | un `as` su ciò che si passa a una mutazione → difetto: si usa `parseRequestBody` di `@nutrevo/api-client`, che valida. Un `as` senza `parse` davanti manda al server un corpo che il contratto rifiuterebbe |
 | Frecce all'indietro | import di `api-client`/`business-logic` dentro `design-system`; import di `design-system`, `react-dom` o `react-native` dentro `business-logic`; import di React, Fastify o Mongo dentro `contracts` → difetto |
 | Mongo solo dai repository | `Collection`, `ObjectId` o `app.db` fuori da `backend/src/repositories/` → difetto |

@@ -17,7 +17,7 @@
  * No string is written here: label, description, error and the required marker
  * all arrive as props, already translated.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { FieldError, Label, Text } from "react-aria-components";
 import "./FormField.css";
 

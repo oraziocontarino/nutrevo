@@ -16,7 +16,7 @@
  * accessible name must not exist, so forgetting the label is a compile error
  * here, not a button that quietly fails to appear.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   borderWidths,

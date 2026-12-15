@@ -15,7 +15,7 @@ import {
   resolveMock,
   type RouteLike,
 } from "./installMocks";
-import { type AnyMock, type SchemaAwareMock } from "./types";
+import type { AnyMock, SchemaAwareMock } from "./types";
 
 const ORIGIN = "http://localhost:4173";
 

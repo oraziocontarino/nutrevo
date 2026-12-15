@@ -9,5 +9,9 @@
   },
   "files": [
     "tsc7.mjs"
-  ]
+  ],
+  "scripts": {
+    "lint": "biome check .",
+    "format": "biome format --write ."
+  }
 }

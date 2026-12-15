@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { spacing, touchTargets, typography } from "../tokens";
 import { useTheme } from "./themeContext";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 export type TabItem = {
   readonly id: string;

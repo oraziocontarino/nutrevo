@@ -1,0 +1,23 @@
+// Rule: an object literal is typed where it is declared, never cast into shape.
+//
+// CLAUDE.md, «Regole che non si discutono»: «niente `as` salvo un type guard
+// scritto accanto». This is the half of that rule a machine can check — the
+// dangerous half. `const x = { … } as Product` tells the compiler to stop
+// looking: a missing field, a misspelled key or a field the contract dropped
+// all pass, and the mistake surfaces as `undefined` at run time instead of as
+// a red squiggle. `const x: Product = { … }` catches all three.
+//
+// This replaces typescript-eslint's `consistent-type-assertions` with
+// `objectLiteralTypeAssertions: "never"`, which Biome has no built-in rule for.
+//
+// Two things stay allowed, exactly as under the ESLint rule:
+//   `{ … } as const`       — freezes, never reshapes; it cannot hide a field
+//   `whatever as Thing`    — narrowing a non-literal, which the rule above
+//                            governs by hand (a type guard written next to it)
+language js
+
+`$expr as $type` where {
+  $expr <: object(),
+  $type <: not r"^\s*const\s*$",
+  register_diagnostic(span=$expr, message="An object literal is typed where it is declared, not cast into shape: write `const x: T = { … }` instead of `{ … } as T`. `as` silences a missing or misspelled field (CLAUDE.md, «Regole che non si discutono»).", severity="error")
+}

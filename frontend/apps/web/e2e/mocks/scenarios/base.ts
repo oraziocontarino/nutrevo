@@ -30,7 +30,7 @@ import {
 } from "../endpoints";
 import { aProduct } from "../factories/product";
 import { aUser } from "../factories/auth";
-import { type AnyMock } from "../types";
+import type { AnyMock } from "../types";
 
 export const baseScenario: readonly AnyMock[] = [
   // auth

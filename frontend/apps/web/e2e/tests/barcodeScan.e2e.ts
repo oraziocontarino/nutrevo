@@ -59,9 +59,7 @@ test("a barcode read off a picture opens the sheet of the product it belongs to"
 
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: words.scan.uploadLabel }).click();
-  await (
-    await chooser
-  ).setFiles({
+  await (await chooser).setFiles({
     name: "codice.png",
     mimeType: "image/png",
     buffer: Buffer.from(A_PICTURE, "base64"),

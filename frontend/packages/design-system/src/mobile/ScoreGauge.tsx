@@ -18,7 +18,7 @@ import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { spacing, typography, type GradeKey } from "../tokens";
 import { useTheme } from "./themeContext";
-import { type Grade, type Size } from "./types";
+import type { Grade, Size } from "./types";
 
 export type ScoreGaugeProps = {
   /** 0–100, already rounded by the caller. */

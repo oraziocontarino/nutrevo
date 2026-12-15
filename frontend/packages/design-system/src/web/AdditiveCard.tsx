@@ -8,7 +8,7 @@
  */
 import { Button } from "react-aria-components";
 import "./AdditiveCard.css";
-import { type AdditiveRisk } from "./types";
+import type { AdditiveRisk } from "./types";
 
 export type AdditiveCardProps = {
   /** The E number or equivalent code: "E320". */

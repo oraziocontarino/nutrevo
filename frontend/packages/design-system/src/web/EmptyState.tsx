@@ -4,7 +4,7 @@
  * Title and description arrive translated; the icon and the action are nodes
  * the application composes (an `Button`, usually).
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import "./EmptyState.css";
 
 export type EmptyStateProps = {

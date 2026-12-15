@@ -13,7 +13,7 @@ import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { radii, spacing, touchTargets, typography } from "../tokens";
 import { ScoreGauge } from "./ScoreGauge";
 import { useTheme } from "./themeContext";
-import { type Grade } from "./types";
+import type { Grade } from "./types";
 
 export type RankingRowProps = {
   readonly position: number;

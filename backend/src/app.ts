@@ -7,6 +7,7 @@
  * the job of the process, and happens at the bottom of this file, only when the file
  * is run directly.
  */
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import cors from "@fastify/cors";
@@ -21,6 +22,7 @@ import {
   ConfigError,
   loadConfig,
   redactConfig,
+  redactMongoUri,
   type AppConfig,
 } from "./config.js";
 import { registerAuth } from "./plugins/auth.js";
@@ -153,6 +155,24 @@ export async function buildApp(
   return app;
 }
 
+/** Where `npm run dev` reads the environment from. */
+const ENV_FILE_PATH = fileURLToPath(
+  new URL("../../infra/.env", import.meta.url),
+);
+
+/**
+ * Dies with a sentence a human can act on.
+ *
+ * `dev` is launched from Nx Console as often as from a shell, and a task panel is
+ * the worst place to meet a raw driver stack trace: the three things that actually
+ * go wrong — no `infra/.env`, Mongo down, no application user — are named here, with
+ * the command that fixes each. Never the credentials: the uri is redacted first.
+ */
+function die(lines: readonly string[]): never {
+  for (const line of lines) process.stderr.write(`nutrevo-backend: ${line}\n`);
+  process.exit(1);
+}
+
 /** Starts the service, or dies saying why. */
 async function main(): Promise<void> {
   let config: AppConfig;
@@ -165,11 +185,26 @@ async function main(): Promise<void> {
       error instanceof ConfigError
         ? error.message
         : "The environment could not be read";
-    process.stderr.write(`nutrevo-backend: ${message}\n`);
-    process.exit(1);
+    die(
+      existsSync(ENV_FILE_PATH)
+        ? [message]
+        : [
+            message,
+            "infra/.env does not exist: run `tools/stack up` to create it (random secrets, mode 600).",
+          ],
+    );
   }
 
-  const app = await buildApp({ config });
+  const app = await buildApp({ config }).catch((error: unknown) =>
+    // Mongo is the one dependency `dev` cannot start by itself, and the driver's own
+    // failure ("server selection timed out") names neither the database nor the fix.
+    die([
+      `Mongo did not answer at ${redactMongoUri(config.mongoUri)} (database ${config.mongoDbName}).`,
+      "Check it with `tools/stack status`; the shared container casita-mongodb must be running.",
+      "If the user nutrevo_app does not exist yet, run `tools/stack mongo-init` (it asks for the root password at the terminal).",
+      `Driver said: ${error instanceof Error ? error.message : String(error)}`,
+    ]),
+  );
   app.log.info(redactConfig(config), "configuration");
 
   const close = async (): Promise<void> => {

@@ -5,7 +5,7 @@
  * the web it also feeds typeahead, which does not exist here. A selected item
  * is bolder and carries a tick, not only a tint.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { iconSizes, spacing, touchTargets } from "../tokens";
 import { TickIcon } from "./icons";

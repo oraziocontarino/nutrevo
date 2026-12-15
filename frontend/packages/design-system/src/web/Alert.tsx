@@ -10,7 +10,7 @@
  * accessible name must not exist, so forgetting the label is a compile error
  * here, not a button that quietly fails to appear.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "react-aria-components";
 import "./Alert.css";
 

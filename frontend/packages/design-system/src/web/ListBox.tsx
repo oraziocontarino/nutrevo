@@ -9,7 +9,7 @@
  * array. Only the application knows the items, so only it can turn "all" into
  * keys — and the union makes it handle that case on purpose.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ListBox as AriaListBox } from "react-aria-components";
 import "./ListBox.css";
 import {

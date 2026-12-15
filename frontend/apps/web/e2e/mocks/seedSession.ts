@@ -11,7 +11,7 @@
  * `page.addInitScript` runs before anything on the page, including a reload, so the
  * session survives the navigations a test makes.
  */
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { LoginResponseSchema, type LoginResponse } from "@nutrevo/contracts";
 import { aSession } from "./factories/auth";
 

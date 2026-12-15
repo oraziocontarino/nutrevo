@@ -15,10 +15,10 @@
  * The deciding is in `createMockHandler`, which knows nothing of Playwright beyond
  * `RouteLike`: that is what its unit test drives, without a browser.
  */
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { aProblem } from "./factories/problem";
 import { matchUrl, toPathAndQuery } from "./matchUrl";
-import { type AnyMock } from "./types";
+import type { AnyMock } from "./types";
 
 /** Everything under this prefix is faked. It is the `servers` entry of the contract. */
 const API_PATH_PREFIX = "/api";

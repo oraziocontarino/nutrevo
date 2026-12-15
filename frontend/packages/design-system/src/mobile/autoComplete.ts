@@ -8,7 +8,7 @@
  *
  * Internal: not exported from `index.ts`.
  */
-import { type TextInputProps } from "react-native";
+import type { TextInputProps } from "react-native";
 
 type AutoCompleteValue = NonNullable<TextInputProps["autoComplete"]>;
 

@@ -4,9 +4,9 @@
  * Not interactive: a card that acts wraps its own `Button`. Pick `as` for the
  * landmark the page needs (`article`, `section`) and leave `div` otherwise.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import "./Card.css";
-import { type Size } from "./types";
+import type { Size } from "./types";
 
 export type CardProps = {
   readonly children: ReactNode;

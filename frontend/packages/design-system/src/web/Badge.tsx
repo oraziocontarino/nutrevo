@@ -5,7 +5,7 @@
  * coloured tones carry a dot besides.
  */
 import "./Badge.css";
-import { type Size } from "./types";
+import type { Size } from "./types";
 
 export type BadgeTone = "neutral" | "good" | "moderate" | "bad" | "accent";
 

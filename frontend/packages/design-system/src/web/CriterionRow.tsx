@@ -12,7 +12,7 @@
  * `Disclosure` exists in react-aria-components 1.23.0, so the button, the
  * `aria-expanded` and the region are the library's, not ours.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   Button,
   Disclosure,
@@ -21,7 +21,7 @@ import {
 } from "react-aria-components";
 import "./CriterionRow.css";
 import { ScaleBar, type ScaleBarProps } from "./ScaleBar";
-import { type Direction, type Level } from "./types";
+import type { Direction, Level } from "./types";
 
 export type CriterionRowProps = {
   /** The title of the criterion, already translated. */

@@ -9,7 +9,7 @@
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { iconSizes } from "../tokens";
 import { useTheme } from "./themeContext";
-import { type Size } from "./types";
+import type { Size } from "./types";
 
 export type SpinnerProps = {
   /** The accessible name, e.g. "Caricamento in corso". */

@@ -8,11 +8,11 @@
  *
  * Not interactive: a card that acts wraps its own `Button`.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { radii, shadowElevation, spacing } from "../tokens";
 import { useTheme } from "./themeContext";
-import { type Size } from "./types";
+import type { Size } from "./types";
 
 export type CardElevation = "none" | "sm" | "md" | "lg";
 

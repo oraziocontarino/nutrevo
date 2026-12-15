@@ -19,7 +19,7 @@ import {
   signedOutMeMocks,
 } from "../endpoints";
 import { aProduct } from "../factories/product";
-import { type AnyMock } from "../types";
+import type { AnyMock } from "../types";
 
 export const loggedOutScenario: readonly AnyMock[] = [
   loginMock(),

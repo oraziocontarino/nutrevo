@@ -9,9 +9,9 @@
  * the letter, the word sits next to it, and the whole thing is one `role="img"`
  * whose `accessibleLabel` the application writes ("57 su 100, Buono").
  */
-import { type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import "./ScoreGauge.css";
-import { type Grade, type Size } from "./types";
+import type { Grade, Size } from "./types";
 
 /** The dial is drawn from this custom property; nothing else reads it. */
 type GaugeStyle = CSSProperties & { readonly "--nv-gauge-fill": string };

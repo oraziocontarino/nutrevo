@@ -7,7 +7,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import { iconSizes, radii, spacing, typography } from "../tokens";
 import { useTheme } from "./themeContext";
-import { type Size } from "./types";
+import type { Size } from "./types";
 
 export type BadgeTone = "neutral" | "good" | "moderate" | "bad" | "accent";
 

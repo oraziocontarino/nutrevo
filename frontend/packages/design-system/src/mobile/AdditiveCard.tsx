@@ -10,7 +10,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { iconSizes, radii, spacing, typography } from "../tokens";
 import { Button } from "./Button";
 import { useTheme } from "./themeContext";
-import { type AdditiveRisk } from "./types";
+import type { AdditiveRisk } from "./types";
 
 export type AdditiveCardProps = {
   /** The E number or equivalent code: "E320". */

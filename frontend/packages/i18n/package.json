@@ -12,7 +12,9 @@
   },
   "scripts": {
     "typecheck": "nutrevo-tsc --noEmit -p tsconfig.json",
-    "test:unit": "vitest run --passWithNoTests"
+    "test:unit": "vitest run --passWithNoTests",
+    "lint": "biome check .",
+    "format": "biome format --write ."
   },
   "dependencies": {
     "@nutrevo/contracts": "0.0.0"

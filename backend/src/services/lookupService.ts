@@ -23,15 +23,15 @@
  * user per window, counted on `nv_lookups`. It is the one operation with a marginal
  * cost; leaving it open means paying for everybody's searches.
  */
-import {
-  type CandidateChoice,
-  type CreateLookupRequest,
-  type Evaluation,
-  type LookupFailureReason,
-  type LookupResult,
-  type Product,
-  type ProductCandidate,
-  type SessionUser,
+import type {
+  CandidateChoice,
+  CreateLookupRequest,
+  Evaluation,
+  LookupFailureReason,
+  LookupResult,
+  Product,
+  ProductCandidate,
+  SessionUser,
 } from "@nutrevo/contracts";
 import type { LookupConfig } from "../config.js";
 import { AppError, isAppError } from "../plugins/errorHandler.js";

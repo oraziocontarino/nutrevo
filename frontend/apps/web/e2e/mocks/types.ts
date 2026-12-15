@@ -8,7 +8,7 @@
  *
  * Mocks live only under `e2e/`: production code does not know they exist.
  */
-import { type Problem } from "@nutrevo/contracts";
+import type { Problem } from "@nutrevo/contracts";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 

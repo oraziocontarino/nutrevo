@@ -8,7 +8,7 @@
  * bottom, because a centred dialog over a phone keyboard is unusable. Same
  * props, different presentation.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   Dialog as AriaDialog,
   Heading,

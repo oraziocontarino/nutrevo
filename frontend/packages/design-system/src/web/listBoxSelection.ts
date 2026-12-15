@@ -11,7 +11,7 @@
  * application owns the list of items, so it is the one that can answer
  * "everything" — and the compiler makes it say how.
  */
-import { type Selection } from "react-aria-components";
+import type { Selection } from "react-aria-components";
 
 export type ListBoxSelection =
   /** Every item, present and future: the user asked for the whole list. */

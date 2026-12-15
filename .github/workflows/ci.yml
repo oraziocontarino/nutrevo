@@ -6,7 +6,7 @@ on:
 
 jobs:
   verify:
-    name: typecheck · lint · contracts · unit
+    name: typecheck · biome · contracts · unit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -19,6 +19,8 @@ jobs:
       - run: npm ci
 
       - run: npm run typecheck
+      # Biome: lint and formatting, one tool. `check` does not write in CI.
       - run: npm run lint
+      - run: npm run format:check
       - run: npm run contracts:check
       - run: npm run test:unit

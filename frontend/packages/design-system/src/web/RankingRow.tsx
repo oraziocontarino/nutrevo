@@ -11,7 +11,7 @@
 import { Button } from "react-aria-components";
 import "./RankingRow.css";
 import { ScoreGauge } from "./ScoreGauge";
-import { type Grade } from "./types";
+import type { Grade } from "./types";
 
 export type RankingRowProps = {
   readonly position: number;

@@ -4,7 +4,7 @@
  * Title and description arrive translated; the icon and the action are nodes
  * the application composes (a `Button`, usually).
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { spacing, typography } from "../tokens";
 import { useTheme } from "./themeContext";

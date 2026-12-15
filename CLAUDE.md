@@ -41,7 +41,7 @@ Nessuna freccia all'indietro. In particolare: `design-system` **non** conosce `a
 `business-logic` né `i18n`; `business-logic` **non** conosce `design-system` né `i18n` — un hook
 restituisce chiavi stabili e stato tipizzato, mai una frase; `i18n` **non** conosce api-client,
 business-logic né design-system. Un componente riceve dati **e etichette** per proprietà; è l'app a
-cucire hook, parole e componenti. Il controllo è in `npm run lint` (`no-restricted-imports`), non nelle
+cucire hook, parole e componenti. Il controllo è in `npm run lint` (`noRestrictedImports` di Biome), non nelle
 buone intenzioni.
 
 ## Il flusso contract-first, in sei righe
@@ -77,16 +77,22 @@ Dettagli: skill `nutrevo-contracts`.
   `noImplicitOverride`, `noUnusedLocals/Parameters`, `noPropertyAccessFromIndexSignature`,
   `erasableSyntaxOnly`. **Niente `any`, niente `as`** salvo un type guard scritto accanto; niente
   `@ts-ignore` (`@ts-expect-error` con motivo, se proprio).
+  Chi impone cosa, perché la differenza conta: `any`, `!` e `@ts-ignore` li blocca il lint. Di `as`, il
+  lint blocca **il caso che nasconde un errore** — `{ … } as T` su un literal di oggetto, dove `as` zittisce
+  un campo mancante o scritto male (plugin GritQL; `as const` e il restringimento di un valore non literal
+  restano leciti). L'`as` di restringimento, quello che chiede un type guard accanto, **nessuno strumento
+  lo verifica**: lo cerca la revisione (skill `nutrevo-review`, `grep` su `as`).
 - **Due compilatori TypeScript, e non è un errore.** `typescript` 6.0.3 sta lì per gli strumenti
-  (typescript-eslint, il `tsserver` dell'editor, il codegen): il pacchetto 7 è nativo in Go e **non ha API
+  (il `tsserver` dell'editor, il codegen): il pacchetto 7 è nativo in Go e **non ha API
   JavaScript né `types`**, quindi tutto ciò che fa `require("typescript")` si romperebbe. Il compilatore
   vero è `typescript-native`, alias di `typescript@7.0.2`.
 - **Mai scrivere `tsc` in uno script.** Entrambi i pacchetti dichiarano quel binario e chi vince
   `node_modules/.bin/tsc` dipende dall'ordine d'installazione. Si usa sempre **`nutrevo-tsc`**
   (`tools/tsc7/`), che risolve la 7 a partire dalla radice e propaga il codice d'uscita. Una catena di
   strumenti in cui la versione del compilatore si decide per sorteggio rompe la CI di qualcun altro.
-- Conseguenza accettata del workaround: il typecheck legge le `lib` della 7, typescript-eslint quelle della
-  6. `tsconfig.base.json` non ha `baseUrl` (la 7 l'ha rimosso): i `paths` sono relativi a quel file.
+- Conseguenza accettata del workaround: il typecheck legge le `lib` della 7, il `tsserver` dell'editor
+  quelle della 6. `tsconfig.base.json` non ha `baseUrl` (la 7 l'ha rimosso): i `paths` sono relativi a
+  quel file.
 - **Test end-to-end con Playwright headless, con tutte le API finte** (skill `nutrevo-mocks`). Nessun test
   parla con un backend vero.
 - **Niente redux-saga.** Gli effetti stanno in RTK Query; quel poco che resta usa `createListenerMiddleware`.
@@ -156,7 +162,12 @@ Carica quelle dell'area che tocchi **prima** di scrivere (`.claude/skills/`):
 | `nutrevo-infra` | `infra/`, `tools/stack`, Mongo, nginx, Nx, pipeline |
 | `nutrevo-review` | Quando rivedi il lavoro di un altro |
 
-Le skill guidano, i lint impongono.
+Le skill guidano, i lint impongono. Lo strumento è **Biome** (`biome.jsonc`), uno solo per lint e
+formattazione: le quattordici regole di architettura di questo documento vivono lì, in
+`noRestrictedImports`, `noRestrictedGlobals` e `noJsRestrictedProperties`, con il loro messaggio e i loro
+`overrides` per percorso, più un plugin GritQL (`tools/biome/noObjectLiteralAssertion.grit`) per il divieto
+di `as` su un literal di oggetto. Il file è commentato: **ogni blocco dice quale errore concreto impedisce**,
+e ogni deroga dice perché è legittima e quanto è stretta. Leggi il commento prima di spegnere una regola.
 
 ## Comandi
 Dalla radice.
@@ -168,7 +179,9 @@ Dalla radice.
 | Client REST: rigenera gli endpoint RTK Query | `npm run api:codegen` |
 | Controlla che generato e sorgente siano allineati (lo fa anche la CI) | `npm run contracts:check` |
 | Tipi (tutti i progetti, con cache Nx) | `npm run typecheck` |
-| Lint · formattazione | `npm run lint` · `npm run format` |
+| Lint · formattazione (Biome, tutto il repository) | `npm run lint` · `npm run format` |
+| Lint · formattazione di **un solo progetto** | `npx nx lint @nutrevo/web` · `npx nx format @nutrevo/web` |
+| Popola `db_nutrevo` con i dati di esempio | `npm run seed` |
 | Test di unità (Vitest) | `npm run test:unit` |
 | Test end-to-end (Playwright headless, API finte) | `npm run test:e2e` |
 | Grafo delle dipendenze fra pacchetti | `npm run graph` |
@@ -179,6 +192,9 @@ Dalla radice.
 | Crea utente e collection in `db_nutrevo` (chiede la password di root) | `tools/stack mongo-init` |
 
 Nx mette in cache `typecheck`, `lint`, `test:unit` e `build`: rilanciarli senza cambiamenti costa zero.
+**Ogni progetto ha i propri target `lint` e `format`**, che passano Biome sul solo perimetro di quel
+progetto: da Nx Console si linta un pacchetto per volta, senza attraversare il monorepo. I target che non
+terminano (`dev`, `start`, `preview`, `ios`, `android`) sono dichiarati `continuous` in `nx.json`.
 
 ## Convenzioni
 - **Codice e commenti in inglese, documenti in italiano.** Nomi di cartelle e file sempre in inglese.

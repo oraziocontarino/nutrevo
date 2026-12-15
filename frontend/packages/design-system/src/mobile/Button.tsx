@@ -16,7 +16,7 @@
  *   2. colours come from `useTheme()` and are applied inline — never a literal;
  *   3. the press area is at least `touchTargets.minimum` on every side.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -29,7 +29,7 @@ import {
 import { controlSizes, radii, spacing, typography } from "../tokens";
 import { useTheme } from "./themeContext";
 import { hitSlopFor } from "./touchTarget";
-import { type Size } from "./types";
+import type { Size } from "./types";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = Size;

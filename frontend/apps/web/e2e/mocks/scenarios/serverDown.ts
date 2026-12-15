@@ -12,7 +12,7 @@
 import { aProblem } from "../factories/problem";
 import { ProblemResponseSchema } from "../factories/problem";
 import { PRIORITY, type AnyMock, type SchemaAwareMock } from "../types";
-import { type Problem } from "@nutrevo/contracts";
+import type { Problem } from "@nutrevo/contracts";
 
 const outage: SchemaAwareMock<Problem> = {
   matchUrl: "/api*",

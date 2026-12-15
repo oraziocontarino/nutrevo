@@ -11,7 +11,7 @@
  * the measured value in words too — never colour alone.
  */
 import "./ScaleBar.css";
-import { type Level } from "./types";
+import type { Level } from "./types";
 
 export type ScaleBand = {
   readonly from: number;

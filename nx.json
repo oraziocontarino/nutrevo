@@ -6,9 +6,10 @@
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
-      "{workspaceRoot}/eslint.config.js",
+      "{workspaceRoot}/biome.jsonc",
       "{workspaceRoot}/nx.json",
-      "{workspaceRoot}/package.json"
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/tools/biome/*.grit"
     ],
     "production": [
       "default",
@@ -26,7 +27,10 @@
     },
     "lint": {
       "cache": true,
-      "inputs": ["default", "^production"]
+      "inputs": ["default"]
+    },
+    "format": {
+      "cache": false
     },
     "test:unit": {
       "cache": true,
@@ -43,6 +47,29 @@
       "dependsOn": ["^build:dist"],
       "inputs": ["production", "^production"],
       "outputs": ["{projectRoot}/dist"]
+    },
+    "dev": {
+      "continuous": true,
+      "cache": false
+    },
+    "start": {
+      "continuous": true,
+      "cache": false
+    },
+    "preview": {
+      "continuous": true,
+      "cache": false
+    },
+    "android": {
+      "continuous": true,
+      "cache": false
+    },
+    "ios": {
+      "continuous": true,
+      "cache": false
+    },
+    "seed": {
+      "cache": false
     }
   }
 }

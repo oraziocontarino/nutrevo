@@ -87,14 +87,14 @@ Il progetto compila con **TypeScript 7** (il compilatore nativo in Go) ma tiene 
 
 | Dipendenza in `package.json` di radice | Versione | A cosa serve |
 |---|---|---|
-| `typescript` | `6.0.3` | l'API JavaScript e i tipi: typescript-eslint, `@rtk-query/codegen-openapi`, `tsserver` dell'editor |
+| `typescript` | `6.0.3` | l'API JavaScript e i tipi: `@rtk-query/codegen-openapi`, `tsserver` dell'editor |
 | `typescript-native` (alias di `typescript@7.0.2`) | `7.0.2` | il compilatore vero: `typecheck` ed emissione |
 
 Il pacchetto 7 non ha API JavaScript né campo `types`: tutto ciò che fa `require("typescript")` ha bisogno della 6. Entrambi dichiarano il binario `tsc`, quindi **`npx tsc` non è affidabile**: chi vince `node_modules/.bin/tsc` dipende dall'ordine d'installazione.
 
 Si usa sempre **`nutrevo-tsc`** (`tools/tsc7/tsc7.mjs`, collegato in `node_modules/.bin/`): risolve il compilatore 7 a partire dalla radice del repository, non dalla cartella corrente, e propaga argomenti e codice d'uscita. È quello che chiamano i `typecheck` dei pacchetti, `build:dist` di `contracts` e `build` di `backend`. Mai scrivere `tsc` in uno script di `package.json`.
 
-Conseguenza accettata: il typecheck legge le `lib` della 7, typescript-eslint quelle della 6. Se mai producesse un errore concreto, si riporta invece di aggirarlo.
+Conseguenza accettata: il typecheck legge le `lib` della 7, il `tsserver` dell'editor quelle della 6. Se mai producesse un errore concreto, si riporta invece di aggirarlo.
 
 ## Errori tipici
 | Sintomo | Causa | Rimedio |

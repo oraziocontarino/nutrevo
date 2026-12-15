@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Nutrevo \u2014 pet food evaluation: contracts, backend, web and mobile in one monorepo",
+  "description": "Nutrevo — pet food evaluation: contracts, backend, web and mobile in one monorepo",
   "workspaces": [
     "contracts",
     "backend",
@@ -14,7 +14,7 @@
   "engines": {
     "node": ">=24.16.0"
   },
-  "//overrides": "Una sola copia di React nel monorepo, e la versione \u00e8 quella che Expo fissa per React Native 0.88: 19.3.0. Senza questo, `@expo/devtools` dichiara `peerOptional react: \"*\"`, npm ci mette la 19.3.1 alla radice e ogni workspace si tiene la sua 19.3.0 annidata: sei copie. Due React nello stesso runtime danno \u00abInvalid hook call\u00bb al primo avvio su un apparecchio, perch\u00e9 business-logic e design-system risolvono una copia e l'app l'altra, e il bundler non se ne accorge. La voce annidata nomina il colpevole invece di coprirlo con una regola generica.",
+  "//overrides": "Una sola copia di React nel monorepo, e la versione è quella che Expo fissa per React Native 0.88: 19.3.0. Senza questo, `@expo/devtools` dichiara `peerOptional react: \"*\"`, npm ci mette la 19.3.1 alla radice e ogni workspace si tiene la sua 19.3.0 annidata: sei copie. Due React nello stesso runtime danno «Invalid hook call» al primo avvio su un apparecchio, perché business-logic e design-system risolvono una copia e l'app l'altra, e il bundler non se ne accorge. La voce annidata nomina il colpevole invece di coprirlo con una regola generica.",
   "overrides": {
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -25,10 +25,10 @@
   "scripts": {
     "verify": "run-s typecheck lint format:check contracts:check test:unit test:e2e",
     "typecheck": "nx run-many -t typecheck",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "lint": "biome check",
+    "lint:fix": "biome check --write",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
     "test:unit": "nx run-many -t test:unit",
     "test:e2e": "npm run test:e2e -w @nutrevo/web",
     "contracts:build": "npm run build -w @nutrevo/contracts",
@@ -38,22 +38,16 @@
     "dev:web": "npm run dev -w @nutrevo/web",
     "dev:mobile": "npm run start -w @nutrevo/mobile",
     "dev:backend": "npm run dev -w @nutrevo/backend",
+    "seed": "npm run seed -w @nutrevo/backend",
     "build": "nx run-many -t build"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.5",
+    "@biomejs/biome": "2.6.11",
     "@types/node": "26.6.12",
-    "eslint": "9.39.5",
-    "eslint-config-prettier": "10.2.0",
-    "eslint-plugin-react-hooks": "7.1.1",
-    "eslint-plugin-react-refresh": "0.5.8",
-    "globals": "17.15.0",
     "npm-run-all2": "9.1.0",
     "nx": "24.1.1",
-    "prettier": "3.10.3",
     "tsx": "4.23.16",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.76.0",
     "typescript-native": "npm:typescript@7.0.2",
     "vite": "7.3.8",
     "vitest": "5.1.2"

@@ -4,7 +4,7 @@
  * RAC's `Tabs`: arrow keys move between tabs, the selected panel is the only
  * one in the tab order. Keys are strings; `content` is any node.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   Tab,
   TabList,

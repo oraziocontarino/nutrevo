@@ -7,7 +7,7 @@
  */
 import { ProgressBar } from "react-aria-components";
 import "./Spinner.css";
-import { type Size } from "./types";
+import type { Size } from "./types";
 
 export type SpinnerProps = {
   /** The accessible name, e.g. "Caricamento in corso". */

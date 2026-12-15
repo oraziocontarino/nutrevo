@@ -17,7 +17,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import { radii, spacing, typography } from "../tokens";
 import { useTheme } from "./themeContext";
-import { type Level } from "./types";
+import type { Level } from "./types";
 
 export type ScaleBand = {
   readonly from: number;

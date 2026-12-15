@@ -13,7 +13,7 @@
  * No string is written here: label, description, error and the required marker
  * all arrive as props, already translated.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { spacing, typography } from "../tokens";
 import { useTheme } from "./themeContext";

@@ -17,7 +17,7 @@ import {
   type ButtonProps as AriaButtonProps,
 } from "react-aria-components";
 import "./Button.css";
-import { type Size } from "./types";
+import type { Size } from "./types";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = Size;

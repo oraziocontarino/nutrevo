@@ -1,0 +1,690 @@
+// Biome, alone, for linting and formatting: it replaced ESLint + Prettier.
+//
+// Most of what follows is NOT style. It is the architecture of CLAUDE.md,
+// «Regole che non si discutono», written down as rules a machine checks. Each
+// one exists because of a concrete mistake, and each one was watched failing
+// with a probe file before being believed.
+//
+// If you are here to TURN SOMETHING OFF, read the comment above it first: it
+// says which mistake the rule prevents. The diagnostic messages explain a rule
+// to whoever trips over it; these comments explain it to whoever can delete it,
+// which is the more dangerous reader.
+//
+// This file is .jsonc because that reasoning has to live next to the rules.
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  // Biome does not read .gitignore: what is skipped is listed below, in one
+  // place, so a file is never silently unchecked because of another tool's file.
+  "vcs": {
+    "enabled": false,
+    "clientKind": "git",
+    "useIgnoreFile": false
+  },
+  // What .prettierignore and the ESLint `ignores` used to skip, merged.
+  // `generated/` and openapi.json are rewritten by `npm run api:codegen` and
+  // `contracts:build`; theme.css is written by generate-theme-css.ts. Formatting
+  // any of them would turn `contracts:check` red on the next regeneration.
+  // Markdown is out because Biome 2.6 does not format it: the docs are no longer
+  // format-checked by anything, which is a known and accepted loss.
+  "files": {
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/build",
+      "!**/coverage",
+      "!**/generated",
+      "!**/.nx",
+      "!**/.expo",
+      "!**/playwright-report",
+      "!**/test-results",
+      "!**/package-lock.json",
+      "!contracts/openapi.json",
+      "!frontend/packages/design-system/src/web/theme.css",
+      "!infra",
+      "!.claude",
+      "!.github",
+      "!**/*.md"
+    ]
+  },
+  // Biome's import sorter. ESLint never sorted imports, and switching it on
+  // would rewrite 218 files for no behavioural gain. Off, deliberately.
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "off"
+      }
+    }
+  },
+  // The old .prettierrc, value for value: semicolons, double quotes, trailing
+  // commas everywhere, 80 columns, 2 spaces, LF. `useEditorconfig` keeps it in
+  // step with .editorconfig, which already says the same thing.
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 80,
+    "lineEnding": "lf",
+    "useEditorconfig": true
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "jsxQuoteStyle": "double",
+      "semicolons": "always",
+      "trailingCommas": "all",
+      "arrowParentheses": "always",
+      "bracketSpacing": true,
+      "bracketSameLine": false
+    }
+  },
+  "json": {
+    "formatter": {
+      "trailingCommas": "none"
+    }
+  },
+  // The rule set is `preset: "none"` plus an explicit list, NOT Biome's
+  // `recommended`. The two are not the same size: Biome's recommended adds
+  // ~75 violations in this repository (React Native raw text, CSS specificity,
+  // a11y) that nobody has looked at yet. Adopting it is its own piece of work,
+  // one violation at a time — not a flag flipped here and silenced in overrides.
+  //
+  // What IS listed below is the translation of `js.configs.recommended` plus
+  // `typescript-eslint` recommended, as `biome migrate eslint` computed it, so
+  // the gate is exactly as strict as it was the day before Biome arrived.
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "none",
+      "complexity": {
+        "noAdjacentSpacesInRegex": "error",
+        "noExtraBooleanCast": "error",
+        "noUselessCatch": "error",
+        "noUselessEscapeInRegex": "error",
+        "noUselessTypeConstraint": "error"
+      },
+      "correctness": {
+        "noConstAssign": "error",
+        "noConstantCondition": "error",
+        "noEmptyCharacterClassInRegex": "error",
+        "noEmptyPattern": "error",
+        "noGlobalObjectCalls": "error",
+        "noInvalidBuiltinInstantiation": "error",
+        "noInvalidConstructorSuper": "error",
+        "noNonoctalDecimalEscape": "error",
+        "noPrecisionLoss": "error",
+        "noSelfAssign": "error",
+        "noSetterReturn": "error",
+        "noSwitchDeclarations": "error",
+        "noUnreachable": "error",
+        "noUnreachableSuper": "error",
+        "noUnsafeFinally": "error",
+        "noUnsafeOptionalChaining": "error",
+        "noUnusedLabels": "error",
+        "noUnusedVariables": "error",
+        "useIsNan": "error",
+        "useValidForDirection": "error",
+        "useValidTypeof": "error",
+        "useYield": "error"
+      },
+      "performance": {
+        "noDelete": "error"
+      },
+      "style": {
+        "noCommonJs": "error",
+        "noNamespace": "error",
+        "useArrayLiterals": "error",
+        "useAsConstAssertion": "error",
+        // The base ban, everywhere: Zod is the only schema library (a schema
+        // written twice drifts), HTTP never goes through a hand-written client,
+        // redux-saga never comes back, and the generated endpoints are reached
+        // only through enhanced/ — they are rewritten by the codegen, so an
+        // import of one is a line that disappears without warning.
+        //
+        // CAREFUL: Biome REPLACES a rule's options in an override, it does not
+        // merge them. Every override below therefore repeats `paths` and the two
+        // base `patterns`. Dropping them there silently unbans axios and yup for
+        // that folder — which is why the repetition is not an accident.
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "yup": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+              "joi": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+              "class-validator": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+              "axios": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»)."
+            },
+            "patterns": [
+              {
+                "group": ["redux-saga", "redux-saga/**"],
+                "message": "No redux-saga: side effects live in RTK Query, the rest in createListenerMiddleware (CLAUDE.md, «Regole che non si discutono»)."
+              },
+              {
+                "group": [
+                  "**/generated",
+                  "**/generated/**",
+                  "@nutrevo/api-client/generated",
+                  "@nutrevo/api-client/generated/*"
+                ],
+                "message": "Generated endpoints are imported only inside frontend/packages/api-client/src/enhanced/: everybody else uses the hooks that enhanced/ exports (CLAUDE.md, «Regole che non si discutono»)."
+              }
+            ]
+          }
+        }
+      },
+      "suspicious": {
+        "noAsyncPromiseExecutor": "error",
+        "noCatchAssign": "error",
+        "noClassAssign": "error",
+        "noCompareNegZero": "error",
+        "noConstantBinaryExpressions": "error",
+        "noControlCharactersInRegex": "error",
+        "noDebugger": "error",
+        "noDuplicateCase": "error",
+        "noDuplicateClassMembers": "error",
+        "noDuplicateElseIf": "error",
+        "noDuplicateEnumValues": "error",
+        "noDuplicateObjectKeys": "error",
+        "noDuplicateParameters": "error",
+        "noEmptyBlockStatements": "error",
+        "noExtraNonNullAssertion": "error",
+        "noFallthroughSwitchClause": "error",
+        "noFunctionAssign": "error",
+        "noGlobalAssign": "error",
+        "noImportAssign": "error",
+        "noIrregularWhitespace": "error",
+        "noMisleadingCharacterClass": "error",
+        "noMisleadingInstantiator": "error",
+        "noNonNullAssertedOptionalChain": "error",
+        "noPrototypeBuiltins": "error",
+        "noRedeclare": "error",
+        "noShadowRestrictedNames": "error",
+        "noSparseArray": "error",
+        "noUnsafeDeclarationMerging": "error",
+        "noUnsafeNegation": "error",
+        "noUselessRegexBackrefs": "error",
+        "noWith": "error",
+        "useGetterReturn": "error",
+        "useNamespaceKeyword": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      // Every TypeScript file, backend and contracts included: the ultra strict
+      // settings of CLAUDE.md that tsconfig alone cannot express. `noExplicitAny`
+      // and `noTsIgnore` because both turn the compiler off for a line while
+      // looking like ordinary code; `noNonNullAssertion` because `!` is a promise
+      // the compiler cannot keep and the run time breaks instead;
+      // `useImportType` because `verbatimModuleSyntax` is on and a value import
+      // of a type is emitted, which drags a module into the bundle for nothing.
+      // The `"off"` entries are tseslint's: the TypeScript compiler already
+      // reports them, better, and the lint copy only duplicates the noise.
+      "includes": ["**/*.ts", "**/*.mts", "**/*.cts", "**/*.tsx"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noArguments": "error"
+          },
+          "correctness": {
+            "noConstAssign": "off",
+            "noGlobalObjectCalls": "off",
+            "noInvalidBuiltinInstantiation": "off",
+            "noInvalidConstructorSuper": "off",
+            "noSetterReturn": "off",
+            "noUnreachable": "off",
+            "noUnreachableSuper": "off"
+          },
+          "style": {
+            "useConst": "error",
+            "useSpreadOverApply": "error",
+            "useImportType": "error",
+            "noNonNullAssertion": "error"
+          },
+          "suspicious": {
+            "noExplicitAny": "error",
+            "noTsIgnore": "error",
+            "noVar": "error",
+            "noClassAssign": "off",
+            "noDuplicateClassMembers": "off",
+            "noDuplicateObjectKeys": "off",
+            "noDuplicateParameters": "off",
+            "noFunctionAssign": "off",
+            "noImportAssign": "off",
+            "noRedeclare": "off",
+            "noUnsafeNegation": "off",
+            "noWith": "off",
+            "useGetterReturn": "off"
+          }
+        }
+      }
+    },
+    {
+      // No hand-written HTTP in the frontend. Every call goes through RTK Query,
+      // so that caching, invalidation, re-auth and the error middleware happen
+      // once, in one place, instead of being re-implemented per screen.
+      //
+      // THE DEROGATION, and how narrow it is: ONE file — baseApi.ts — because
+      // `fetchBaseQuery` has to call `fetch` somewhere, and that somewhere is the
+      // bottom of the stack everything else sits on. It is a single path, not a
+      // folder: a new file next to baseApi.ts is NOT exempt, and that was checked
+      // with a probe. If a second file ever needs `fetch`, the answer is almost
+      // certainly that it should be calling baseApi instead.
+      //
+      // `noJsRestrictedProperties` is here because `noRestrictedGlobals` only
+      // sees bare identifiers: without it, `window.fetch(…)` walks straight past.
+      "includes": [
+        "frontend/**/*.ts",
+        "frontend/**/*.tsx",
+        "!frontend/packages/api-client/src/baseApi.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "fetch": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»).",
+                  "XMLHttpRequest": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»)."
+                }
+              }
+            }
+          },
+          "nursery": {
+            "noJsRestrictedProperties": {
+              "level": "error",
+              "options": {
+                "entries": [
+                  {
+                    "object": "window",
+                    "property": "fetch",
+                    "message": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "object": "globalThis",
+                    "property": "fetch",
+                    "message": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "object": "global",
+                    "property": "fetch",
+                    "message": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "object": "self",
+                    "property": "fetch",
+                    "message": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "object": "window",
+                    "property": "XMLHttpRequest",
+                    "message": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "object": "globalThis",
+                    "property": "XMLHttpRequest",
+                    "message": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "object": "global",
+                    "property": "XMLHttpRequest",
+                    "message": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "object": "self",
+                    "property": "XMLHttpRequest",
+                    "message": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // The rules of hooks, frontend only. A hook called conditionally or after
+      // an early return breaks React's state across renders in a way that shows
+      // up as a wrong value much later, far from the cause.
+      // `useExhaustiveDependencies` stays a warning, as it was under ESLint:
+      // it has real false positives, and an error would invite blanket ignores.
+      "includes": ["frontend/**/*.ts", "frontend/**/*.tsx"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "useExhaustiveDependencies": "warn",
+            "useHookAtTopLevel": "error"
+          }
+        }
+      }
+    },
+    {
+      // The direction of the dependencies, as CLAUDE.md draws it. One override
+      // per package, each repeating the base (see the note on the base rule).
+      //
+      // design-system: no api-client, no business-logic, no i18n — and no
+      // @nutrevo/contracts either, which is the surprising one and the most
+      // useful. A component that takes an `Evaluation` cannot be reused, cannot
+      // be tested without building a valid domain object, and changes every time
+      // the contract changes. ScoreGauge takes `score: number` and
+      // `grade: "A" | … | "E"`. Labels arrive as props too: the app stitches
+      // hooks, words and components together, the component knows none of them.
+      "includes": [
+        "frontend/packages/design-system/**/*.ts",
+        "frontend/packages/design-system/**/*.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "yup": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+                  "joi": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+                  "class-validator": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+                  "axios": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»)."
+                },
+                "patterns": [
+                  {
+                    "group": ["redux-saga", "redux-saga/**"],
+                    "message": "No redux-saga: side effects live in RTK Query, the rest in createListenerMiddleware (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "group": [
+                      "**/generated",
+                      "**/generated/**",
+                      "@nutrevo/api-client/generated",
+                      "@nutrevo/api-client/generated/*"
+                    ],
+                    "message": "Generated endpoints are imported only inside frontend/packages/api-client/src/enhanced/: everybody else uses the hooks that enhanced/ exports (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "group": [
+                      "@nutrevo/api-client",
+                      "@nutrevo/api-client/**",
+                      "@nutrevo/business-logic",
+                      "@nutrevo/business-logic/**",
+                      "@nutrevo/i18n",
+                      "@nutrevo/i18n/**"
+                    ],
+                    "message": "design-system knows neither api-client, nor business-logic, nor i18n: a component receives its data — and its labels — as props, the app stitches hooks, words and components together (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "group": ["@nutrevo/contracts", "@nutrevo/contracts/**"],
+                    "message": "design-system takes primitives, not domain types: no @nutrevo/contracts here (CLAUDE.md, «Regole che non si discutono»)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // business-logic is mounted unchanged by web AND by mobile: anything tied
+      // to one platform makes the other impossible. Hence no design-system, no
+      // react-dom, no react-native, no JSX.
+      //
+      // @nutrevo/i18n is banned for a second, different reason: a hook returns
+      // stable keys and typed state — `labelKey`, a discriminated union — and the
+      // app turns them into Italian. The day a hook returns a sentence, every
+      // screen that wanted to word it differently has to work around the hook.
+      "includes": [
+        "frontend/packages/business-logic/**/*.ts",
+        "frontend/packages/business-logic/**/*.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "yup": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+                  "joi": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+                  "class-validator": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+                  "axios": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»)."
+                },
+                "patterns": [
+                  {
+                    "group": ["redux-saga", "redux-saga/**"],
+                    "message": "No redux-saga: side effects live in RTK Query, the rest in createListenerMiddleware (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "group": [
+                      "**/generated",
+                      "**/generated/**",
+                      "@nutrevo/api-client/generated",
+                      "@nutrevo/api-client/generated/*"
+                    ],
+                    "message": "Generated endpoints are imported only inside frontend/packages/api-client/src/enhanced/: everybody else uses the hooks that enhanced/ exports (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "group": [
+                      "@nutrevo/design-system",
+                      "@nutrevo/design-system/**",
+                      "react-dom",
+                      "react-dom/**",
+                      "react-native",
+                      "react-native/**"
+                    ],
+                    "message": "business-logic is shared by web and mobile: no design-system, no react-dom, no react-native, no JSX (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "group": ["@nutrevo/i18n", "@nutrevo/i18n/**"],
+                    "message": "business-logic returns keys and typed state, never a sentence: @nutrevo/i18n belongs to the apps (CLAUDE.md, «Regole che non si discutono»)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // i18n is a leaf. It keys its words on @nutrevo/contracts and knows nothing
+      // else of the frontend, so that any package may depend on it without
+      // dragging the rest of the app along behind the dictionary.
+      "includes": [
+        "frontend/packages/i18n/**/*.ts",
+        "frontend/packages/i18n/**/*.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "yup": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+                  "joi": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+                  "class-validator": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+                  "axios": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»)."
+                },
+                "patterns": [
+                  {
+                    "group": ["redux-saga", "redux-saga/**"],
+                    "message": "No redux-saga: side effects live in RTK Query, the rest in createListenerMiddleware (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "group": [
+                      "**/generated",
+                      "**/generated/**",
+                      "@nutrevo/api-client/generated",
+                      "@nutrevo/api-client/generated/*"
+                    ],
+                    "message": "Generated endpoints are imported only inside frontend/packages/api-client/src/enhanced/: everybody else uses the hooks that enhanced/ exports (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "group": [
+                      "@nutrevo/api-client",
+                      "@nutrevo/api-client/**",
+                      "@nutrevo/business-logic",
+                      "@nutrevo/business-logic/**",
+                      "@nutrevo/design-system",
+                      "@nutrevo/design-system/**"
+                    ],
+                    "message": "i18n is a leaf: it keys its words on @nutrevo/contracts and imports nothing else of the frontend (CLAUDE.md, «Regole che non si discutono»)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // THE DEROGATION for generated/: enhanced/ is the one folder allowed to
+      // import it, because wrapping the generated endpoints with tags and
+      // transforms is precisely its job. Narrow on purpose — one folder of one
+      // package — and it only lifts the generated/ ban: axios, yup and
+      // redux-saga stay forbidden here, which is why `paths` is repeated and
+      // only `sagaPattern` survives in `patterns`.
+      "includes": [
+        "frontend/packages/api-client/src/enhanced/**/*.ts",
+        "frontend/packages/api-client/src/enhanced/**/*.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "yup": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+                  "joi": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+                  "class-validator": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+                  "axios": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»)."
+                },
+                "patterns": [
+                  {
+                    "group": ["redux-saga", "redux-saga/**"],
+                    "message": "No redux-saga: side effects live in RTK Query, the rest in createListenerMiddleware (CLAUDE.md, «Regole che non si discutono»)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // Platform-agnostic at RUN time too, not only in its imports. The
+      // tsconfig of business-logic has to declare `lib: ["DOM"]` — without it the
+      // sources of api-client it imports do not compile — and the price is that
+      // `document`, `window` and friends are typed and look available. On React
+      // Native they do not exist. The guard the types cannot give is given here.
+      // Production files only: the test files are handled below.
+      "includes": [
+        "frontend/packages/business-logic/**/*.ts",
+        "frontend/packages/business-logic/**/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "fetch": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»).",
+                  "XMLHttpRequest": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»).",
+                  "document": "business-logic runs on React Native too, where this does not exist: what depends on the platform comes in through TokenStorage or a prop (CLAUDE.md, «Regole che non si discutono»).",
+                  "window": "business-logic runs on React Native too, where this does not exist: what depends on the platform comes in through TokenStorage or a prop (CLAUDE.md, «Regole che non si discutono»).",
+                  "navigator": "business-logic runs on React Native too, where this does not exist: what depends on the platform comes in through TokenStorage or a prop (CLAUDE.md, «Regole che non si discutono»).",
+                  "localStorage": "business-logic runs on React Native too, where this does not exist: what depends on the platform comes in through TokenStorage or a prop (CLAUDE.md, «Regole che non si discutono»).",
+                  "sessionStorage": "business-logic runs on React Native too, where this does not exist: what depends on the platform comes in through TokenStorage or a prop (CLAUDE.md, «Regole che non si discutono»).",
+                  "alert": "business-logic runs on React Native too, where this does not exist: what depends on the platform comes in through TokenStorage or a prop (CLAUDE.md, «Regole che non si discutono»)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      // THE DEROGATION for CommonJS, and why it cannot grow: Metro and Babel load
+      // their own configuration with `require()` before any bundler runs, so
+      // these two files physically cannot be ESM. It is a list of two exact
+      // paths, not a glob: any other .js file in the repository is still ESM.
+      "includes": [
+        "frontend/apps/mobile/metro.config.js",
+        "frontend/apps/mobile/babel.config.js"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noCommonJs": "off"
+          }
+        }
+      }
+    },
+    {
+      // THE DEROGATION for react-dom in tests, and how narrow it is: proving a
+      // hook needs a renderer, `@testing-library/react` renders through
+      // react-dom, and there is no other way to show that (for instance) a retry
+      // stops on unmount. So react-dom comes back — AND NOTHING ELSE.
+      // design-system and react-native stay banned even here: a test is not a
+      // reason to reach into the interface, and a hook that needs React Native to
+      // be tested is a hook that is no longer shared. This override must never
+      // grow past react-dom; if a test seems to need more, the hook is wrong.
+      // (The browser globals above are not re-banned here: a test file is never
+      // shipped to either app.)
+      "includes": [
+        "frontend/packages/business-logic/**/*.test.ts",
+        "frontend/packages/business-logic/**/*.test.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "yup": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+                  "joi": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+                  "class-validator": "Schemas are written with Zod only, in contracts/ (CLAUDE.md, «Regole che non si discutono»).",
+                  "axios": "HTTP only through RTK Query: the single exception is the baseQuery in frontend/packages/api-client/src/baseApi.ts (CLAUDE.md, «Regole che non si discutono»)."
+                },
+                "patterns": [
+                  {
+                    "group": ["redux-saga", "redux-saga/**"],
+                    "message": "No redux-saga: side effects live in RTK Query, the rest in createListenerMiddleware (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "group": [
+                      "**/generated",
+                      "**/generated/**",
+                      "@nutrevo/api-client/generated",
+                      "@nutrevo/api-client/generated/*"
+                    ],
+                    "message": "Generated endpoints are imported only inside frontend/packages/api-client/src/enhanced/: everybody else uses the hooks that enhanced/ exports (CLAUDE.md, «Regole che non si discutono»)."
+                  },
+                  {
+                    "group": [
+                      "@nutrevo/design-system",
+                      "@nutrevo/design-system/**",
+                      "react-native",
+                      "react-native/**",
+                      "@nutrevo/i18n",
+                      "@nutrevo/i18n/**"
+                    ],
+                    "message": "business-logic is shared by web and mobile: no design-system, no react-native, no JSX, no sentences (CLAUDE.md, «Regole che non si discutono»)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  // A GritQL plugin, because Biome has no built-in equivalent of
+  // typescript-eslint's `consistent-type-assertions`. See the file: it forbids
+  // `{ … } as T` on an object literal, which is the one use of `as` that hides
+  // a missing field instead of narrowing a value.
+  "plugins": ["./tools/biome/noObjectLiteralAssertion.grit"]
+}

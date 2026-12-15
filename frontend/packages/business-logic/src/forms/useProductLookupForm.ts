@@ -48,13 +48,15 @@ const ProductLookupFormSchema = z
     barcode: z.string().optional(),
     species: SpeciesSchema.optional(),
   })
-  .transform((values): CreateLookupRequest => ({
-    ...(values.query !== undefined &&
-      values.query !== "" && { query: values.query }),
-    ...(values.barcode !== undefined &&
-      values.barcode !== "" && { barcode: values.barcode }),
-    ...(values.species !== undefined && { species: values.species }),
-  }))
+  .transform(
+    (values): CreateLookupRequest => ({
+      ...(values.query !== undefined &&
+        values.query !== "" && { query: values.query }),
+      ...(values.barcode !== undefined &&
+        values.barcode !== "" && { barcode: values.barcode }),
+      ...(values.species !== undefined && { species: values.species }),
+    }),
+  )
   .pipe(CreateLookupRequestSchema);
 
 export function useProductLookupForm() {

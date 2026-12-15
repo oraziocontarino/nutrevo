@@ -4,7 +4,7 @@
  * RAC's `RadioGroup` owns arrow-key navigation, the single tab stop and the
  * group's accessible name; `FormField` lays out label, description and error.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { RadioGroup as AriaRadioGroup } from "react-aria-components";
 import { FormField } from "./FormField";
 import "./RadioGroup.css";

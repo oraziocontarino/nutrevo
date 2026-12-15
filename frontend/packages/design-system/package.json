@@ -15,7 +15,9 @@
   "scripts": {
     "typecheck": "nutrevo-tsc --noEmit -p tsconfig.json",
     "test:unit": "vitest run --passWithNoTests",
-    "tokens:css": "tsx scripts/generate-theme-css.ts"
+    "tokens:css": "tsx scripts/generate-theme-css.ts",
+    "lint": "biome check .",
+    "format": "biome format --write ."
   },
   "dependencies": {
     "react-aria-components": "1.23.0"

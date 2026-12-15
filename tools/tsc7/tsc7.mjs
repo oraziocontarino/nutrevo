@@ -6,7 +6,7 @@
  *   nutrevo-tsc -p tsconfig.build.json        # emit
  *
  * Why this wrapper exists: the bare `typescript` package is pinned to 6.x,
- * because typescript-eslint, @rtk-query/codegen-openapi and the editor need
+ * because @rtk-query/codegen-openapi and the editor need
  * its JavaScript API and its `types` entry, which the 7.x native (Go)
  * package does not ship. The 7.x compiler is installed under the alias
  * `typescript-native`. Both packages declare a `tsc` bin, so whichever one

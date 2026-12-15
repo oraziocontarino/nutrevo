@@ -14,8 +14,7 @@
  * what running it once left.
  *
  * Usage, from the root of the repository:
- *   npm run dev -w @nutrevo/backend -- src/scripts/seed.ts   (not in this wave)
- *   tsx --env-file-if-exists=infra/.env backend/src/scripts/seed.ts
+ *   npm run seed                 (or `npx nx seed @nutrevo/backend`, from Nx Console)
  */
 import {
   classifyIngredient,

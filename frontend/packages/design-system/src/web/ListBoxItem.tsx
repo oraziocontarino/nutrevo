@@ -4,7 +4,7 @@
  * `textValue` is what typeahead and screen readers use when `children` is not
  * plain text. A selected item is bolder and carries a tick, not only a tint.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ListBoxItem as AriaListBoxItem } from "react-aria-components";
 import "./ListBoxItem.css";
 

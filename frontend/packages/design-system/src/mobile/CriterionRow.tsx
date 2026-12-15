@@ -27,7 +27,7 @@ import { durations, iconSizes, radii, spacing, typography } from "../tokens";
 import { ChevronIcon } from "./icons";
 import { ScaleBar, type ScaleBarProps } from "./ScaleBar";
 import { useTheme } from "./themeContext";
-import { type Direction, type Level } from "./types";
+import type { Direction, Level } from "./types";
 
 export type CriterionRowProps = {
   /** The title of the criterion, already translated. */

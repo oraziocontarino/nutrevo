@@ -14,7 +14,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { spacing, typography } from "../tokens";
 import { ListBoxContext, type ListBoxState } from "./listBoxContext";
 import { useTheme } from "./themeContext";
-import { type ListBoxSelection } from "../web/listBoxSelection";
+import type { ListBoxSelection } from "../web/listBoxSelection";
 
 export type ListBoxProps = {
   /** The accessible name of the list. */

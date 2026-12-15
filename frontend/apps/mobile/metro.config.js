@@ -18,9 +18,8 @@
 // on: written down, a future SDK cannot take it away quietly, and the three
 // lines are the first place to look when resolution does break.
 // Metro loads its own configuration with `require()` before any bundler runs,
-// so this file has to stay CommonJS. The alternative is an override in the root
-// eslint.config.js, which is the Orchestrator's call and not this file's.
-/* eslint-disable @typescript-eslint/no-require-imports -- metro.config.js is loaded by require() and cannot be ESM */
+// so this file has to stay CommonJS. `style/noCommonJs` is turned off for it,
+// and for babel.config.js, by an override in the root biome.json.
 const { getDefaultConfig } = require("expo/metro-config");
 const path = require("node:path");
 

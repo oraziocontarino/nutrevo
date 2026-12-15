@@ -10,7 +10,7 @@
  * the platform knows how to do; `accessibilityViewIsModal` hides what is
  * behind from the screen reader, which is what `aria-modal` does on the web.
  */
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { radii, spacing, typography } from "../tokens";
 import { useTheme } from "./themeContext";
