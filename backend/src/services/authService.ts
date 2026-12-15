@@ -32,6 +32,7 @@ import { OAUTH_STATE_TTL_MINUTES } from "../config.js";
 import { AppError, ValidationError } from "../plugins/errorHandler.js";
 import type { Repositories, Session } from "../repositories/index.js";
 import type { OAuthProviders } from "./oauth/index.js";
+import { isOnOrigin } from "./publicOrigin.js";
 import {
   noopPasswordResetDelivery,
   type PasswordResetDelivery,
@@ -145,14 +146,41 @@ export interface ChangePasswordCommand {
   readonly newPassword: string;
 }
 
+/** What `startOAuth` is asked. */
+export interface OAuthStartCommand {
+  /** Where the provider is to send the user back, as the client asked. */
+  readonly redirectUri: string;
+  /**
+   * The origin **this request** arrived on, scheme and port included.
+   *
+   * It is what every absolute URL of the answer is built on, and what the redirect
+   * is measured against. The route reads it from the request; it is never the
+   * address the process listens on, which behind the gateway is `0.0.0.0:3002` and
+   * leads nowhere. `NUTREVO_PUBLIC_URL`, when set, takes precedence over it.
+   */
+  readonly requestOrigin: string;
+}
+
 /** What the service is built on, beyond the repositories. */
 export interface AuthServiceOptions {
   /** The providers this deployment offers. Empty is a normal state. */
   readonly oauth?: OAuthProviders;
   /** Where a reset link goes. Nowhere, until a mailer is wired in. */
   readonly delivery?: PasswordResetDelivery;
-  /** The redirects `startOAuth` accepts. Empty means «any», for development. */
+  /**
+   * The redirects `startOAuth` accepts, named one by one.
+   *
+   * Empty does **not** mean «any»: it means «any address on the public origin this
+   * request came in on», which is where the web app lives and the only place a
+   * session has any business landing. The list is for the deployment whose web app
+   * is served from somewhere else — a Vite dev server on another port, say.
+   */
   readonly allowedRedirectUris?: readonly string[];
+  /**
+   * The public origin, when the deployment configures one (`NUTREVO_PUBLIC_URL`).
+   * Absent, `startOAuth` uses the origin the request arrived on.
+   */
+  readonly publicUrl?: string | undefined;
   /** The attempt limits. Built on `nv_rate_limits` when nobody hands one over. */
   readonly rateLimiter?: RateLimiter;
 }
@@ -181,7 +209,7 @@ export interface AuthService {
   providers(): AuthProviders;
   startOAuth(
     provider: OAuthProvider,
-    redirectUri: string,
+    command: OAuthStartCommand,
     now?: Date,
   ): Promise<OAuthStart>;
   completeOAuth(
@@ -199,6 +227,7 @@ export function createAuthService(
   const oauthProviders: OAuthProviders = options.oauth ?? new Map();
   const delivery = options.delivery ?? noopPasswordResetDelivery();
   const allowedRedirectUris = options.allowedRedirectUris ?? [];
+  const configuredPublicUrl = options.publicUrl;
   const rateLimiter =
     options.rateLimiter ?? createRateLimiter(repositories.rateLimits);
 
@@ -574,17 +603,26 @@ export function createAuthService(
       return { providers: [...oauthProviders.keys()] };
     },
 
-    async startOAuth(provider, redirectUri, now = new Date()) {
+    async startOAuth(provider, command, now = new Date()) {
       const configured = providerOf(provider);
+      const { redirectUri } = command;
+
+      // Where the browser believes this service lives: what the deployment declared,
+      // or failing that the origin this very request came in on. **Not** the socket
+      // the process listens on — see `services/publicOrigin.ts`.
+      const publicOrigin = configuredPublicUrl ?? command.requestOrigin;
 
       // An unchecked redirect is a way of having somebody else's authorization code
-      // delivered to a page of one's choosing. The list is empty in development,
-      // where it would only get in the way; `NV_OAUTH_REDIRECT_URIS` fills it in
-      // every deployment that is reachable by anyone else.
-      if (
-        allowedRedirectUris.length > 0 &&
-        !allowedRedirectUris.includes(redirectUri)
-      ) {
+      // delivered to a page of one's choosing. Without a named list the rule is the
+      // narrow one that covers every ordinary deployment: the redirect must sit on
+      // the public origin, which is where the web app is served from. A list, when
+      // there is one, is matched whole and replaces that rule.
+      const accepted =
+        allowedRedirectUris.length > 0
+          ? allowedRedirectUris.includes(redirectUri)
+          : isOnOrigin(redirectUri, publicOrigin);
+
+      if (!accepted) {
         throw new ValidationError([
           {
             path: "redirectUri",
@@ -606,7 +644,11 @@ export function createAuthService(
       );
 
       return {
-        authorizationUrl: configured.authorizationUrl({ state, redirectUri }),
+        authorizationUrl: configured.authorizationUrl({
+          state,
+          redirectUri,
+          publicOrigin,
+        }),
         state,
       };
     },

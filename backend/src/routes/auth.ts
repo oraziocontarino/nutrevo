@@ -25,8 +25,10 @@ import {
   ValidationProblemSchema,
   z,
 } from "@nutrevo/contracts";
+import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { AppError } from "../plugins/errorHandler.js";
+import { requestOriginOf } from "../services/publicOrigin.js";
 import { userOf } from "./currentUser.js";
 
 /**
@@ -36,6 +38,37 @@ import { userOf } from "./currentUser.js";
 const NoContentSchema = z.null();
 
 /** The routes of the `auth` tag. */
+/** A header as a single value: Fastify hands a repeated one over as a list. */
+function headerValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/**
+ * The origin the browser reached this service on.
+ *
+ * nginx overwrites `X-Forwarded-Proto` and `X-Forwarded-Host` on every proxied
+ * request (`infra/nginx/templates/nutrevo.conf.template`), so through the gateway
+ * they cannot be forged; `requestOriginOf` validates them all the same, because the
+ * backend port is also reachable directly from the Mac. The last resort is the
+ * `Host` of the request, which is what a backend without a gateway sees.
+ */
+function publicOriginOfRequest(request: FastifyRequest): string {
+  const origin = requestOriginOf({
+    forwardedProto: headerValue(request.headers["x-forwarded-proto"]),
+    forwardedHost: headerValue(request.headers["x-forwarded-host"]),
+    host: request.headers.host,
+    protocol: request.protocol,
+  });
+
+  if (origin === null) {
+    // A request with no usable `Host` at all. There is no honest answer to «where
+    // should the provider send the user back to», so none is invented.
+    throw new AppError("internal_error");
+  }
+
+  return origin;
+}
+
 export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/api/auth/login",
@@ -247,7 +280,13 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request) =>
-      app.auth.startOAuth(request.params.provider, request.query.redirectUri),
+      app.auth.startOAuth(request.params.provider, {
+        redirectUri: request.query.redirectUri,
+        // The origin the browser reached us on, not the socket we answer on: the
+        // authorization URL has to be one a browser can actually follow, and from
+        // an https page an http one is refused as mixed content without a word.
+        requestOrigin: publicOriginOfRequest(request),
+      }),
   );
 
   app.post(

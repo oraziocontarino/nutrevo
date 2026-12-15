@@ -256,11 +256,18 @@ export interface PasswordResetConfig {
 export interface OAuthConfig {
   readonly mode: (typeof OAUTH_MODES)[number];
   /**
-   * Where this service answers from, used by the fake provider to build the page it
-   * sends the user to. Absent, it falls back to the interface it listens on, which
-   * is right in development and worth setting anywhere else.
+   * The public origin of this deployment (`https://nutrevo.example:8445`), when it
+   * is known in advance.
+   *
+   * **Undefined is a normal state and not a fallback to the listening socket.** The
+   * address the process is bound to — `0.0.0.0:3002` behind nginx — is not an
+   * address any browser can follow, and building an authorization URL on it is what
+   * made «sign in with Google» do nothing on every device but the Mac. When this is
+   * unset the origin is read from the request that came through the gateway; see
+   * `services/publicOrigin.ts`. Set it wherever the address is known: a configured
+   * value depends on no header at all.
    */
-  readonly publicUrl: string;
+  readonly publicUrl: string | undefined;
   /**
    * The redirects the server accepts. **Empty means «any», and that is only safe
    * where the deployment is not public**: a redirect the server does not check is a
@@ -377,14 +384,9 @@ function oauthConfigOf(env: z.infer<typeof EnvSchema>): OAuthConfig {
         }
       : undefined;
 
-  const port = env.NUTREVO_PORT ?? env.NV_BACKEND_PORT ?? DEFAULT_PORT;
-
   return {
     mode,
-    publicUrl: (
-      env.NUTREVO_PUBLIC_URL ??
-      `http://${env.NUTREVO_HOST ?? DEFAULT_HOST}:${String(port)}`
-    ).replace(/\/+$/, ""),
+    publicUrl: env.NUTREVO_PUBLIC_URL?.replace(/\/+$/, ""),
     redirectUris: commaSeparated(
       env.NUTREVO_OAUTH_REDIRECT_URIS ?? env.NV_OAUTH_REDIRECT_URIS,
     ),
@@ -512,7 +514,7 @@ export function redactConfig(config: AppConfig): Record<string, unknown> {
     passwordReset: config.passwordReset,
     oauth: {
       mode: config.oauth.mode,
-      publicUrl: config.oauth.publicUrl,
+      publicUrl: config.oauth.publicUrl ?? "from the request origin",
       redirectUris:
         config.oauth.redirectUris.length === 0
           ? "any (not for production)"

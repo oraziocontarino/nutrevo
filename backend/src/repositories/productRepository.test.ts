@@ -297,3 +297,67 @@ describe("the filters of the catalogue", () => {
     ]);
   });
 });
+
+/**
+ * The regression that `npm run verify` could not see.
+ *
+ * Every factory of the tests and of the seed was updated together with the schema, so
+ * they all produce documents of today's shape and no test ever read one of
+ * yesterday's. The deployment did: the ten products of `db_nutrevo` had been written
+ * before `targets` existed, and `GET /api/products` answered 500 on all of them.
+ *
+ * So these documents are written **by hand**, straight into the collection, in the
+ * shape the catalogue actually holds. A factory must never be allowed to repair them.
+ */
+describe("a document written before the contract grew", () => {
+  /** The product as it was stored before `targets` was a field. */
+  async function insertLegacyProduct(
+    overrides: Record<string, unknown> = {},
+  ): Promise<void> {
+    const { targets: _targets, ...withoutTargets } = aProduct();
+    await mongo.db.collection(COLLECTIONS.products).insertOne({
+      ...withoutTargets,
+      createdAt: new Date("2026-01-02T03:04:05.000Z"),
+      updatedAt: new Date("2026-01-02T03:04:05.000Z"),
+      ...overrides,
+    });
+  }
+
+  it("is read, and its missing targets mean «none declared»", async () => {
+    await insertLegacyProduct();
+
+    const page = await products.list({ page: 1, pageSize: 10 });
+
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0]?.targets).toStrictEqual([]);
+    expect(() => ProductSchema.parse(page.items[0])).not.toThrow();
+  });
+
+  it("is read by identifier too, not only by the list", async () => {
+    await insertLegacyProduct({ brand: "Vecchio" });
+    const raw = await mongo.db
+      .collection(COLLECTIONS.products)
+      .findOne({ brand: "Vecchio" });
+    const id = String(raw?.["_id"]);
+
+    await expect(products.byId(id)).resolves.toMatchObject({
+      brand: "Vecchio",
+      targets: [],
+    });
+  });
+
+  it("is kept out of a filter on a target, instead of failing the whole page", async () => {
+    await insertLegacyProduct();
+    await products.insert(
+      aProduct({ brand: "Nuovo", targets: ["neutered", "indoor"] }),
+    );
+
+    const filtered = await products.list({
+      page: 1,
+      pageSize: 10,
+      targets: ["neutered"],
+    });
+
+    expect(filtered.items.map((item) => item.brand)).toStrictEqual(["Nuovo"]);
+  });
+});

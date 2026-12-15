@@ -32,7 +32,23 @@ export interface ProviderIdentity {
 /** What `authorizationUrl` needs. */
 export interface AuthorizationRequest {
   readonly state: string;
+  /**
+   * Where the provider sends the user back. It is an address of the web app, and
+   * `startOAuth` has already checked that it sits on the public origin — which is
+   * also what a real provider demands, since it compares this value with the
+   * redirect registered in its console.
+   */
   readonly redirectUri: string;
+  /**
+   * The origin the browser reached this service on, scheme and port included
+   * (`https://127.0.0.1:8445`).
+   *
+   * Google and Apple have no use for it — their authorization page is their own —
+   * but the fake provider's page is served by this very backend, and building it on
+   * the listening socket (`http://0.0.0.0:3002`) is an address no browser can
+   * follow. See `services/publicOrigin.ts`.
+   */
+  readonly publicOrigin: string;
 }
 
 /** What `exchange` needs. */

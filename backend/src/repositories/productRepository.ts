@@ -30,11 +30,36 @@ import {
   toObjectId,
 } from "./documentId.js";
 
-/** A product as the collection stores it: the contract, with dates as dates. */
-type ProductDocument = Omit<Product, "id" | "createdAt" | "updatedAt"> & {
+/**
+ * A product as the collection stores it: the contract, with dates as dates — and
+ * with the fields that the contract gained **after** some documents were written
+ * declared optional.
+ *
+ * This is not the same shape as `Product`, and treating the two as one is what broke
+ * the catalogue: `targets` became required in the contract, every document already in
+ * `nv_products` had been written without it, and the parse of every read failed. The
+ * document is what *was* written; the contract is what the client is *promised*. The
+ * second may grow; the first cannot be rewritten backwards.
+ *
+ * **The rule, for the next required field.** A field added to the contract is
+ * optional here and gets its meaning-preserving default in `toProduct` below. It is
+ * not made optional in the contract (the client has the right to always receive it)
+ * and the stored documents are not silently trusted either: the default has to say
+ * something true about a document written before the field existed.
+ */
+type ProductDocument = Omit<
+  Product,
+  "id" | "createdAt" | "updatedAt" | "targets"
+> & {
   _id: ReturnType<typeof newObjectId>;
   createdAt: Date;
   updatedAt: Date;
+  /**
+   * Absent in every product registered before the label claims existed as a concept.
+   * Absence is not «unknown»: that product simply has no declaration recorded, which
+   * is exactly what the empty array of the contract means.
+   */
+  targets?: ProductTarget[];
 };
 
 /** What a caller hands over to register a product. */
@@ -57,6 +82,10 @@ function toProduct(document: ProductDocument): Product {
   return parseStored(ProductSchema, {
     ...document,
     id: idOf(document),
+    // The one translation that is not a rename: a document written before `targets`
+    // existed declares nothing, and «nothing declared» is `[]`, not `undefined`.
+    // Here, not in the schema: the contract keeps promising the field to the client.
+    targets: document.targets ?? [],
     createdAt: toIsoDateTime(document.createdAt),
     updatedAt: toIsoDateTime(document.updatedAt),
   });

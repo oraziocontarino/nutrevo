@@ -52,6 +52,16 @@ export function toDate(value: string): Date {
  * is needed in the repositories either. A stored document that does not match the
  * contract is a bug of ours, so it becomes an `internal_error` and a line in the log,
  * never a half valid body on the wire.
+ *
+ * **The stored shape and the contract are two shapes, and they drift apart on
+ * purpose.** Every required field added to a contract breaks every document written
+ * before it, all at once and in this very function — it happened to `Product.targets`
+ * and it will happen again. The repair belongs to the repository that calls this, on
+ * the way in: it declares the new field optional on its own `…Document` type and
+ * supplies, right here before the parse, the default that says the truth about a
+ * document written earlier (none declared, not unknown). What it must **not** do is
+ * make the field optional in the contract: a client that has to tell «absent» from
+ * «empty» has been handed our migration problem.
  */
 export function parseStored<Schema extends z.ZodType>(
   schema: Schema,

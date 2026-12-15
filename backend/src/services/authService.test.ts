@@ -32,6 +32,14 @@ let repositories: Repositories;
 
 const REDIRECT_URI = "https://nutrevo.local/auth/callback/google";
 
+/** The origin the request came in on, which is where the web app is served from. */
+const REQUEST_ORIGIN = "https://nutrevo.local";
+
+/** What `startOAuth` is asked, when the test cares about neither of the two. */
+function aStart(redirectUri: string = REDIRECT_URI) {
+  return { redirectUri, requestOrigin: REQUEST_ORIGIN };
+}
+
 /** A provider that answers exactly what a test needs, without a network. */
 function stubProvider(identity: ProviderIdentity): OAuthIdentityProvider {
   return {
@@ -84,7 +92,7 @@ describe("completeOAuth and an address somebody already holds", () => {
     await repositories.users.insert(await aUser({ email: "sara@example.com" }));
 
     const auth = serviceWith(stubProvider(unverified));
-    const started = await auth.startOAuth("google", REDIRECT_URI);
+    const started = await auth.startOAuth("google", aStart());
 
     // This is the bound on the trust: without a verified address, anybody able to
     // open a provider account naming somebody else's address would walk into their
@@ -110,7 +118,7 @@ describe("completeOAuth and an address somebody already holds", () => {
     const auth = serviceWith(
       stubProvider({ ...unverified, emailVerified: true }),
     );
-    const started = await auth.startOAuth("google", REDIRECT_URI);
+    const started = await auth.startOAuth("google", aStart());
     const session = await auth.completeOAuth("google", {
       code: "qualunque",
       state: started.state,
@@ -125,7 +133,7 @@ describe("completeOAuth and an address somebody already holds", () => {
     const auth = serviceWith(
       stubProvider({ ...unverified, emailVerified: true }),
     );
-    const started = await auth.startOAuth("google", REDIRECT_URI);
+    const started = await auth.startOAuth("google", aStart());
     const session = await auth.completeOAuth("google", {
       code: "qualunque",
       state: started.state,
@@ -160,20 +168,23 @@ describe("startOAuth and the redirects it accepts", () => {
 
     await expect(
       codeOfRejection(
-        auth.startOAuth("google", "https://altrove.example.com/callback"),
+        auth.startOAuth(
+          "google",
+          aStart("https://altrove.example.com/callback"),
+        ),
       ),
     ).resolves.toBe("validation_failed");
 
-    await expect(
-      auth.startOAuth("google", REDIRECT_URI),
-    ).resolves.toHaveProperty("state");
+    await expect(auth.startOAuth("google", aStart())).resolves.toHaveProperty(
+      "state",
+    );
   });
 
   it("refuses a provider this deployment has no keys for", async () => {
     const auth = createAuthService(repositories, { oauth: new Map() });
 
     await expect(
-      codeOfRejection(auth.startOAuth("apple", REDIRECT_URI)),
+      codeOfRejection(auth.startOAuth("apple", aStart())),
     ).resolves.toBe("oauth_provider_not_enabled");
   });
 });

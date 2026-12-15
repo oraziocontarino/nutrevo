@@ -176,6 +176,10 @@ export async function buildApp(
   registerAuth(app, app.repositories, {
     oauth: createOAuthProviders(config),
     allowedRedirectUris: config.oauth.redirectUris,
+    // Undefined unless the deployment names it, and that is not a hole: the origin
+    // is then read from the request that came through the gateway, which is the one
+    // thing that is right on the Mac, on a phone and behind a real domain alike.
+    publicUrl: config.oauth.publicUrl,
     delivery:
       overrides.passwordResetDelivery ?? passwordResetDeliveryOf(config, app),
   });

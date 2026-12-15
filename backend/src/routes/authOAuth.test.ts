@@ -36,15 +36,28 @@ beforeEach(async () => {
   await ensureIndexes(harness.mongo.db);
 });
 
+/**
+ * The headers nginx writes on every proxied request, which is how the backend
+ * learns where the browser actually is. Without them it would only know the socket
+ * it listens on, and that is the address nobody can reach.
+ */
+const GATEWAY_HEADERS = {
+  host: "backend:3002",
+  "x-forwarded-proto": "https",
+  "x-forwarded-host": "nutrevo.local",
+} as const;
+
 /** Starts an authorization and answers what the contract promises. */
 async function start(
   provider: "google" | "apple" = "google",
   redirectUri: string = REDIRECT_URI,
+  headers: Record<string, string> = { ...GATEWAY_HEADERS },
 ) {
   const response = await harness.app.inject({
     method: "GET",
     url: `/api/auth/oauth/${provider}/start`,
     query: { redirectUri },
+    headers,
   });
 
   return { statusCode: response.statusCode, body: response.json() as unknown };
@@ -260,5 +273,73 @@ describe("completeOAuth", () => {
     await callback({ code: "non-e-un-codice", state: started.state });
 
     await expect(harness.app.repositories.oauthStates.count()).resolves.toBe(0);
+  });
+});
+
+/**
+ * The defect the deployment found, which no test could see.
+ *
+ * The authorization URL was built on the address the process listens on
+ * (`NUTREVO_HOST=0.0.0.0`, `NUTREVO_PORT=3002`): behind the gateway that is
+ * `http://0.0.0.0:3002`, which is not an address at all, is published on the
+ * loopback of the Mac alone, and is `http` where the page is `https` — a browser
+ * refuses the jump as mixed content, silently. «Sign in with Google» did nothing on
+ * any device but the one it was developed on, and the end to end suite saw nothing
+ * because its mock makes its own `authorizationUrl`.
+ */
+describe("the authorization URL a browser is asked to follow", () => {
+  it("sits on the public origin of the request, not on the listening socket", async () => {
+    const started = OAuthStartSchema.parse((await start()).body);
+    const url = new URL(started.authorizationUrl);
+
+    expect(url.origin).toBe("https://nutrevo.local");
+    expect(url.protocol).toBe("https:");
+    expect(url.hostname).not.toBe("0.0.0.0");
+    expect(url.port).not.toBe("3002");
+  });
+
+  it("follows the host of a request that reached the service without a gateway", async () => {
+    const started = OAuthStartSchema.parse(
+      (
+        await start("google", "http://127.0.0.1:3002/auth/callback/google", {
+          host: "127.0.0.1:3002",
+        })
+      ).body,
+    );
+
+    expect(new URL(started.authorizationUrl).origin).toBe(
+      "http://127.0.0.1:3002",
+    );
+  });
+
+  it("is a page this very service answers on, so the round closes", async () => {
+    const started = OAuthStartSchema.parse((await start()).body);
+    const authorized = await authorize(started.authorizationUrl);
+    const session = await callback(authorized);
+
+    expect(session.statusCode).toBe(200);
+  });
+});
+
+describe("the redirect a client asks to be sent back to", () => {
+  it("is refused when it leaves the public origin, with no list configured", async () => {
+    // Without this the service is an open redirect: anybody could have somebody
+    // else's authorization code delivered to a page of their own.
+    const { statusCode, body } = await start(
+      "google",
+      "https://altrove.example.com/callback",
+    );
+
+    expect(statusCode).toBe(422);
+    expect(ProblemSchema.parse(body).code).toBe("validation_failed");
+  });
+
+  it("is accepted on any path of the public origin", async () => {
+    const { statusCode } = await start(
+      "google",
+      "https://nutrevo.local/altra/pagina",
+    );
+
+    expect(statusCode).toBe(200);
   });
 });

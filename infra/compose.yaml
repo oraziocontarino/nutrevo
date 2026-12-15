@@ -65,6 +65,21 @@ services:
       NUTREVO_PASSWORD_RESET_URL: ${NUTREVO_PASSWORD_RESET_URL:-}
       # Social sign-in: the fake provider needs no external account.
       NUTREVO_OAUTH_PROVIDER: ${NUTREVO_OAUTH_PROVIDER:-fake}
+      # Public origin of this service; empty means it is derived from the incoming request
+      # (the forwarded headers nginx sets). Note the container name differs from the .env name below.
+      NUTREVO_PUBLIC_URL: ${NUTREVO_PUBLIC_URL:-}
+      # Allowed OAuth redirects and CORS origins, comma separated. Read from NV_* in infra/.env.
+      NUTREVO_OAUTH_REDIRECT_URIS: ${NV_OAUTH_REDIRECT_URIS:-}
+      NUTREVO_CORS_ORIGINS: ${NV_CORS_ORIGINS:-}
+      # Google sign-in credentials (real provider only). Values live in infra/.env, never here.
+      NUTREVO_GOOGLE_CLIENT_ID: ${NUTREVO_GOOGLE_CLIENT_ID:-}
+      NUTREVO_GOOGLE_CLIENT_SECRET: ${NUTREVO_GOOGLE_CLIENT_SECRET:-}
+      # Apple sign-in: Services ID, team id, key id and the .p8 contents, from which the client
+      # secret (an ES256 JWT) is built. Values live in infra/.env, never here.
+      NUTREVO_APPLE_CLIENT_ID: ${NUTREVO_APPLE_CLIENT_ID:-}
+      NUTREVO_APPLE_TEAM_ID: ${NUTREVO_APPLE_TEAM_ID:-}
+      NUTREVO_APPLE_KEY_ID: ${NUTREVO_APPLE_KEY_ID:-}
+      NUTREVO_APPLE_PRIVATE_KEY: ${NUTREVO_APPLE_PRIVATE_KEY:-}
     networks:
       # Ours only, so nginx can reach us as backend:3002. Mongo is reached through the host.
       default: {}

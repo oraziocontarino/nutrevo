@@ -45,12 +45,7 @@ export function createOAuthProviders(config: AppConfig): OAuthProviders {
 
   if (config.oauth.mode === "fake") {
     for (const provider of ["google", "apple"] as const) {
-      providers.set(
-        provider,
-        createFakeOAuthProvider(provider, {
-          publicUrl: config.oauth.publicUrl,
-        }),
-      );
+      providers.set(provider, createFakeOAuthProvider(provider));
     }
 
     return providers;

@@ -66,22 +66,21 @@ export function readFakeAuthorizationCode(
   return { provider, email };
 }
 
-/** What the fake provider needs: where this backend answers from. */
-export interface FakeOAuthProviderOptions {
-  /** The base the authorization page is built on, without a trailing slash. */
-  readonly publicUrl: string;
-}
-
 /** A provider that walks the whole round without leaving the process. */
 export function createFakeOAuthProvider(
   provider: OAuthProvider,
-  options: FakeOAuthProviderOptions,
 ): OAuthIdentityProvider {
   return {
     provider,
 
-    authorizationUrl({ state, redirectUri }) {
-      const url = new URL(`${options.publicUrl}${FAKE_AUTHORIZE_PATH}`);
+    /**
+     * The page is one of this backend's own, so it is built on the origin the
+     * browser arrived on — never on the socket the process listens on. Built on the
+     * latter it came out as `http://0.0.0.0:3002/…`, which a phone cannot resolve
+     * and an https page refuses to follow: the button did nothing at all.
+     */
+    authorizationUrl({ state, redirectUri, publicOrigin }) {
+      const url = new URL(`${publicOrigin}${FAKE_AUTHORIZE_PATH}`);
       url.search = new URLSearchParams({
         provider,
         state,
