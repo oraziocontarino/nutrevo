@@ -1,0 +1,51 @@
+/** The product sheet: the score, the criteria, the additives and the recipe. */
+export const product = {
+  backToSearch: "Torna alla ricerca",
+  scoreSectionLabel: "Valutazione",
+  positiveTitle: "Positivo",
+  negativeTitle: "Negativo",
+  criteriaEmpty: "Nessun criterio da mostrare.",
+  additivesTitle: "Additivi",
+  additivesEmpty: "Nessun additivo rilevato nella ricetta.",
+  additiveOpen: "Apri la scheda dell'additivo",
+  additiveCodeLabel: "Codice",
+  additiveCategoryLabel: "Categoria",
+  additiveRiskLabel: "Rischio",
+  additiveSourcesTitle: "Fonti",
+  ingredientsTitle: "Ingredienti",
+  ingredientsEmpty: "La ricetta non è disponibile.",
+  flagsTitle: "Segnalazioni",
+  rationaleTitle: "Perché questo voto",
+  rationaleByAi: "Motivazione scritta dall'AI",
+  rationaleByHuman: "Motivazione rivista da una persona",
+  constituentsTitle: "Componenti analitici",
+  addFavorite: "Aggiungi ai preferiti",
+  removeFavorite: "Togli dai preferiti",
+  favoriteBusy: "Aggiornamento dei preferiti",
+  /**
+   * Da sloggati la scheda resta leggibile: al posto di una stella che non
+   * farebbe nulla c'è l'invito ad accedere, che dice anche a cosa serve.
+   */
+  favoriteSignedOut: "Accedi per salvarlo nei preferiti",
+  seeAlternatives: "Vedi le alternative",
+  seeMethod: "Metodo di valutazione",
+  reportProblem: "Un problema con questo prodotto?",
+  notFoundTitle: "Prodotto non trovato",
+  notFoundDescription: "Questa scheda non esiste o è stata rimossa.",
+  noEvaluationTitle: "Valutazione non disponibile",
+  noEvaluationDescription:
+    "Questo prodotto è a catalogo ma non ha ancora una valutazione.",
+  loading: "Caricamento della scheda",
+  scoringVersion: "Versione del motore di valutazione",
+  sourcesTitle: "Fonti",
+  constituents: {
+    protein: "Proteine grezze",
+    fat: "Grassi grezzi",
+    fibre: "Fibre grezze",
+    ash: "Ceneri grezze",
+    moisture: "Umidità",
+    carbohydrateEstimate: "Carboidrati (stima)",
+    energyKcalPer100g: "Energia per 100 g",
+    undeclared: "Non dichiarato",
+  },
+} as const;

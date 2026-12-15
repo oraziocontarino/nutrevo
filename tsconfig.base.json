@@ -37,6 +37,8 @@
         "./frontend/packages/business-logic/src/index.ts"
       ],
       "@nutrevo/business-logic/*": ["./frontend/packages/business-logic/src/*"],
+      "@nutrevo/i18n": ["./frontend/packages/i18n/src/index.ts"],
+      "@nutrevo/i18n/*": ["./frontend/packages/i18n/src/*"],
       "@nutrevo/design-system/tokens": [
         "./frontend/packages/design-system/src/tokens/index.ts"
       ],

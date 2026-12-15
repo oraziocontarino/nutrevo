@@ -29,6 +29,8 @@ import {
 } from "@nutrevo/design-system/web";
 import type { IngredientListItem } from "@nutrevo/design-system/web";
 import {
+  analyticalConstituentRows,
+  ingredientRows,
   useFavorites,
   useProduct,
   useProductEvaluation,
@@ -55,63 +57,47 @@ import { BackLink, ScreenHeader } from "../components/ProductCard";
 import "./screens.css";
 import "./ProductScreen.css";
 
-/** The recipe as `IngredientList` takes it: primitives, flags already worded. */
+/**
+ * The recipe as `IngredientList` takes it: primitives, flags already worded.
+ *
+ * **La giunzione fra ricetta e segnalazioni** la fa `ingredientRows` di
+ * business-logic, condivisa con l'app gemella: qui resta solo la traduzione
+ * delle chiavi della segnalazione.
+ */
 function ingredientItems(
   ingredients: readonly Ingredient[],
   flags: readonly IngredientFlag[],
 ): readonly IngredientListItem[] {
-  return ingredients.map((ingredient) => {
-    const flag = flags.find(
-      (candidate) => candidate.ingredientName === ingredient.name,
-    );
-    return {
-      id: `${String(ingredient.position)}-${ingredient.name}`,
-      name: ingredient.name,
-      percentage: ingredient.percentage ?? null,
-      ...(flag === undefined
-        ? {}
-        : {
-            flag: translate.flagMark(flag.severity),
-            flagLabel: translate.ingredientFlag(flag.code),
-          }),
-    };
-  });
+  return ingredientRows(ingredients, flags).map((row) => ({
+    id: row.id,
+    name: row.name,
+    percentage: row.percentage,
+    ...(row.flag === undefined
+      ? {}
+      : {
+          flag: translate.flagMark(row.flag.severity),
+          flagLabel: translate.ingredientFlag(row.flag.code),
+        }),
+  }));
 }
 
-/** The analytical panel, in the order of the label. */
+/**
+ * The analytical panel, in the order of the label.
+ *
+ * **L'ordine e l'unità di ogni riga** li dà `analyticalConstituentRows` di
+ * business-logic, condivisa con l'app gemella: qui restano il nome italiano di
+ * ogni voce e la parola per quello che l'etichetta non dichiara.
+ */
 function constituentRows(
   constituents: AnalyticalConstituents,
 ): readonly { readonly label: string; readonly value: string }[] {
-  const undeclared = it.product.constituents.undeclared;
-  const percent = (value: number | undefined): string =>
-    value === undefined ? undeclared : formatMeasurement(value, "percent");
-  return [
-    {
-      label: it.product.constituents.protein,
-      value: percent(constituents.protein),
-    },
-    { label: it.product.constituents.fat, value: percent(constituents.fat) },
-    {
-      label: it.product.constituents.fibre,
-      value: percent(constituents.fibre),
-    },
-    { label: it.product.constituents.ash, value: percent(constituents.ash) },
-    {
-      label: it.product.constituents.moisture,
-      value: percent(constituents.moisture),
-    },
-    {
-      label: it.product.constituents.carbohydrateEstimate,
-      value: percent(constituents.carbohydrateEstimate),
-    },
-    {
-      label: it.product.constituents.energyKcalPer100g,
-      value:
-        constituents.energyKcalPer100g === undefined
-          ? undeclared
-          : formatMeasurement(constituents.energyKcalPer100g, "kcal"),
-    },
-  ];
+  return analyticalConstituentRows(constituents).map((row) => ({
+    label: it.product.constituents[row.key],
+    value:
+      row.value === null
+        ? it.product.constituents.undeclared
+        : formatMeasurement(row.value, row.unit),
+  }));
 }
 
 /**

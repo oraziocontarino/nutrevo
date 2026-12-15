@@ -18,19 +18,14 @@ import {
   Select,
   Skeleton,
 } from "@nutrevo/design-system/web";
-import { useDietaryPreferencesForm } from "@nutrevo/business-logic";
 import {
-  AdditiveRiskSchema,
-  INGREDIENT_CATEGORIES,
-  LifeStageSchema,
-  SpeciesSchema,
-} from "@nutrevo/contracts";
-import type {
-  AdditiveRisk,
-  IngredientCategory,
-  LifeStage,
-  Species,
-} from "@nutrevo/contracts";
+  additiveRiskOf,
+  lifeStageOf,
+  speciesOf,
+  useDietaryPreferencesForm,
+} from "@nutrevo/business-logic";
+import { INGREDIENT_CATEGORIES } from "@nutrevo/contracts";
+import type { IngredientCategory } from "@nutrevo/contracts";
 import { it, translate } from "../i18n/it";
 import {
   ADDITIVE_RISK_ITEMS,
@@ -40,23 +35,6 @@ import {
 import { ScreenHeader } from "../components/ProductCard";
 import "./screens.css";
 import "./PreferencesScreen.css";
-
-/* A key of a `Select` back into the contract's enum: parsed, never asserted. */
-
-function speciesOf(value: string | null): Species | undefined {
-  const parsed = SpeciesSchema.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
-}
-
-function lifeStageOf(value: string | null): LifeStage | undefined {
-  const parsed = LifeStageSchema.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
-}
-
-function riskOf(value: string | null): AdditiveRisk | undefined {
-  const parsed = AdditiveRiskSchema.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
-}
 
 export function PreferencesScreen() {
   const [isSaved, setIsSaved] = useState(false);
@@ -161,7 +139,7 @@ export function PreferencesScreen() {
               items={ADDITIVE_RISK_ITEMS}
               selectedKey={field.value ?? null}
               onSelectionChange={(key) => {
-                field.onChange(riskOf(key));
+                field.onChange(additiveRiskOf(key));
               }}
             />
           )}

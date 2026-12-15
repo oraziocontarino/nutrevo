@@ -64,8 +64,10 @@ const designSystemPatterns = [
       "@nutrevo/api-client/**",
       "@nutrevo/business-logic",
       "@nutrevo/business-logic/**",
+      "@nutrevo/i18n",
+      "@nutrevo/i18n/**",
     ],
-    message: `design-system knows neither api-client nor business-logic: a component receives its data as props, the app stitches hooks and components together (${RULES_DOC}).`,
+    message: `design-system knows neither api-client, nor business-logic, nor i18n: a component receives its data — and its labels — as props, the app stitches hooks, words and components together (${RULES_DOC}).`,
   },
   {
     // The surprising one, and the most useful. A component that takes an `Evaluation`
@@ -77,7 +79,15 @@ const designSystemPatterns = [
   },
 ];
 
-/** Rule: business-logic is platform agnostic. */
+/**
+ * Rule: business-logic is platform agnostic, and wordless.
+ *
+ * `@nutrevo/i18n` is in the list for the second reason. A hook gives back stable
+ * keys and typed state — `labelKey`, `reasonKey`, a discriminated union — and the
+ * app turns them into Italian. The day a hook gives back a sentence, every screen
+ * that wanted to word it differently has to undo the hook, and the rule that holds
+ * the project together is gone.
+ */
 const businessLogicPatterns = [
   {
     group: [
@@ -89,6 +99,25 @@ const businessLogicPatterns = [
       "react-native/**",
     ],
     message: `business-logic is shared by web and mobile: no design-system, no react-dom, no react-native, no JSX (${RULES_DOC}).`,
+  },
+  {
+    group: ["@nutrevo/i18n", "@nutrevo/i18n/**"],
+    message: `business-logic returns keys and typed state, never a sentence: @nutrevo/i18n belongs to the apps (${RULES_DOC}).`,
+  },
+];
+
+/** Rule: i18n is a leaf — it knows the contracts, and nothing else of the frontend. */
+const i18nPatterns = [
+  {
+    group: [
+      "@nutrevo/api-client",
+      "@nutrevo/api-client/**",
+      "@nutrevo/business-logic",
+      "@nutrevo/business-logic/**",
+      "@nutrevo/design-system",
+      "@nutrevo/design-system/**",
+    ],
+    message: `i18n is a leaf: it keys its words on @nutrevo/contracts and imports nothing else of the frontend (${RULES_DOC}).`,
   },
 ];
 
@@ -125,8 +154,10 @@ const businessLogicTestPatterns = [
       "@nutrevo/design-system/**",
       "react-native",
       "react-native/**",
+      "@nutrevo/i18n",
+      "@nutrevo/i18n/**",
     ],
-    message: `business-logic is shared by web and mobile: no design-system, no react-native, no JSX (${RULES_DOC}).`,
+    message: `business-logic is shared by web and mobile: no design-system, no react-native, no JSX, no sentences (${RULES_DOC}).`,
   },
 ];
 
@@ -227,6 +258,15 @@ export default tseslint.config(
           paths: basePaths,
           patterns: [...basePatterns, ...businessLogicPatterns],
         },
+      ],
+    },
+  },
+  {
+    files: ["frontend/packages/i18n/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: basePaths, patterns: [...basePatterns, ...i18nPatterns] },
       ],
     },
   },

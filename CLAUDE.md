@@ -20,6 +20,7 @@ che stanno in mezzo perché appartengono a entrambi.
 | [`frontend/packages/api-client/`](frontend/packages/api-client/) | `@nutrevo/api-client` | Lo store RTK Query: `baseApi`, gli endpoint **generati**, gli `enhanced`, il middleware degli errori e la sua whitelist. Lo usano **sia** web **sia** mobile |
 | [`frontend/packages/business-logic/`](frontend/packages/business-logic/) | `@nutrevo/business-logic` | La logica applicativa, esposta come **hook** indipendenti dalla piattaforma. Nessun JSX, nessun import da `react-dom` o da `react-native` |
 | [`frontend/packages/design-system/`](frontend/packages/design-system/) | `@nutrevo/design-system` | Token condivisi e due implementazioni: `…/web` (react-aria-components) e `…/mobile` (React Native) |
+| [`frontend/packages/i18n/`](frontend/packages/i18n/) | `@nutrevo/i18n` | **Ogni parola che l'interfaccia mostra**, in italiano, condivisa da web e mobile: dizionario, formattazioni ed elenchi di opzioni, con le chiavi prese da `contracts`. Una foglia: non conosce api-client, business-logic né design-system |
 | [`frontend/apps/web/`](frontend/apps/web/) | `@nutrevo/web` | React + Vite. Monta gli hook di `business-logic` nei componenti di `design-system/web` |
 | [`frontend/apps/mobile/`](frontend/apps/mobile/) | `@nutrevo/mobile` | React Native (Expo). Monta gli **stessi** hook nei componenti di `design-system/mobile` |
 
@@ -32,14 +33,16 @@ lanciano dalla radice.
 ### La direzione delle dipendenze
 ```
 contracts ─┬─► backend
-           └─► api-client ──► business-logic ──┬──► apps/web    ──► design-system/web
-                                               └──► apps/mobile ──► design-system/mobile
+           ├─► i18n ────────────────────────────┬──► apps/web    ──► design-system/web
+           └─► api-client ──► business-logic ───┴──► apps/mobile ──► design-system/mobile
 design-system/tokens ──► design-system/{web,mobile}
 ```
-Nessuna freccia all'indietro. In particolare: `design-system` **non** conosce `api-client` né
-`business-logic`, e `business-logic` **non** conosce `design-system`. Un componente riceve dati per
-proprietà; è l'app a cucire hook e componenti. Il controllo è in `npm run lint` (`no-restricted-imports`),
-non nelle buone intenzioni.
+Nessuna freccia all'indietro. In particolare: `design-system` **non** conosce `api-client`,
+`business-logic` né `i18n`; `business-logic` **non** conosce `design-system` né `i18n` — un hook
+restituisce chiavi stabili e stato tipizzato, mai una frase; `i18n` **non** conosce api-client,
+business-logic né design-system. Un componente riceve dati **e etichette** per proprietà; è l'app a
+cucire hook, parole e componenti. Il controllo è in `npm run lint` (`no-restricted-imports`), non nelle
+buone intenzioni.
 
 ## Il flusso contract-first, in sei righe
 1. Si scrive (o si cambia) uno schema Zod in `contracts/src/`.
@@ -181,7 +184,7 @@ Nx mette in cache `typecheck`, `lint`, `test:unit` e `build`: rilanciarli senza 
 - **Codice e commenti in inglese, documenti in italiano.** Nomi di cartelle e file sempre in inglese.
 - Componenti in `PascalCase.tsx`, tutto il resto in `camelCase.ts`. Backend e contracts: `camelCase.ts`.
 - Un file esporta una cosa sola quando è un componente; gli `index.ts` sono solo riesportazioni, mai logica.
-- Alias: `@nutrevo/contracts`, `@nutrevo/api-client`, `@nutrevo/business-logic`,
+- Alias: `@nutrevo/contracts`, `@nutrevo/api-client`, `@nutrevo/business-logic`, `@nutrevo/i18n`,
   `@nutrevo/design-system/web`, `@nutrevo/design-system/mobile`, `@nutrevo/design-system/tokens`.
 - Git: si committa su `master`, un commit per ondata, messaggi **Conventional Commits** di una riga
   (`feat(contracts): schema del prodotto`). Committa l'Orchestratore; gli agenti no. Mai `--force`.

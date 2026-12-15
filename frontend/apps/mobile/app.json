@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Nutrevo",
+    "slug": "nutrevo",
+    "scheme": "nutrevo",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.nutrevo.mobile"
+    },
+    "android": {
+      "package": "app.nutrevo.mobile",
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Nutrevo usa la fotocamera per leggere il codice a barre di un prodotto."
+        }
+      ],
+      "expo-status-bar",
+      "expo-secure-store"
+    ]
+  }
+}

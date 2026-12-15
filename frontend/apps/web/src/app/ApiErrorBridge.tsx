@@ -12,14 +12,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Alert } from "@nutrevo/design-system/web";
-import { useApiErrorListener } from "@nutrevo/business-logic";
+import {
+  API_ERROR_DISMISS_AFTER_MS,
+  useApiErrorListener,
+} from "@nutrevo/business-logic";
 import type { ApiErrorEvent } from "@nutrevo/api-client";
 import { it, translate } from "../i18n/it";
 import { paths } from "./paths";
 import "./ApiErrorBridge.css";
-
-/** How long a notice stays before it goes on its own, in milliseconds. */
-const DISMISS_AFTER_MS = 8_000;
 
 type Notice = {
   readonly id: number;
@@ -72,7 +72,7 @@ export function ApiErrorBridge() {
     const timers = fresh.map((notice) =>
       setTimeout(() => {
         dismiss(notice.id);
-      }, DISMISS_AFTER_MS),
+      }, API_ERROR_DISMISS_AFTER_MS),
     );
     return () => {
       for (const timer of timers) {

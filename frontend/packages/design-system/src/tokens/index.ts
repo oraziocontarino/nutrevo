@@ -38,6 +38,7 @@ export {
   type Shadows,
 } from "./shadows";
 export { spacing, type Spacing, type SpacingKey } from "./spacing";
+export { touchTargets, type TouchTargets } from "./touchTargets";
 export { typography, type Typography } from "./typography";
 export { zIndex, type ZIndex } from "./zIndex";
 export {

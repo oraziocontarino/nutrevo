@@ -1,0 +1,79 @@
+/**
+ * From a key of the contract to the Italian word for it.
+ *
+ * One function per enum, never a lookup by string: the argument is the type the
+ * contract declares, so a value nobody translated does not compile. `scanError`
+ * is deliberately absent — the two platforms word a failed scan differently, and
+ * each app adds its own entry.
+ */
+import type {
+  AdditiveCategory,
+  AdditiveRisk,
+  AlternativeReason,
+  CriterionLabelKey,
+  CriterionLevel,
+  FlagSeverity,
+  HistorySource,
+  IngredientCategory,
+  IngredientFlagCode,
+  LifeStage,
+  MeasureUnit,
+  ProblemCode,
+  ProductCategory,
+  ProductForm,
+  ScoreBand,
+  ScoreCriterion,
+  Species,
+} from "@nutrevo/contracts";
+import {
+  bands,
+  criterionLabels,
+  criterionNames,
+  levels,
+  unitNames,
+} from "./lexicon/criteria.js";
+import {
+  categories,
+  flagMarks,
+  ingredientCategories,
+  ingredientFlags,
+  lifeStages,
+  productForms,
+  species,
+} from "./lexicon/product.js";
+import {
+  additiveCategories,
+  additiveDescriptions,
+  additiveRisks,
+} from "./lexicon/additives.js";
+import { alternativeReasons, historySources } from "./lexicon/discovery.js";
+import { apiErrors, type ApiErrorMessageKey } from "./lexicon/apiErrors.js";
+
+export const translate = {
+  criterion: (criterion: ScoreCriterion): string => criterionNames[criterion],
+  criterionLabel: (key: CriterionLabelKey): string => criterionLabels[key],
+  level: (level: CriterionLevel): string => levels[level],
+  unit: (unit: MeasureUnit): string => unitNames[unit],
+  band: (band: ScoreBand): string => bands[band],
+  species: (value: Species): string => species[value],
+  productForm: (value: ProductForm): string => productForms[value],
+  lifeStage: (value: LifeStage): string => lifeStages[value],
+  category: (value: ProductCategory): string => categories[value],
+  additiveCategory: (value: AdditiveCategory): string =>
+    additiveCategories[value],
+  additiveRisk: (value: AdditiveRisk): string => additiveRisks[value],
+  ingredientCategory: (value: IngredientCategory): string =>
+    ingredientCategories[value],
+  ingredientFlag: (value: IngredientFlagCode): string => ingredientFlags[value],
+  flagMark: (value: FlagSeverity): "positive" | "neutral" | "warning" =>
+    flagMarks[value],
+  alternativeReason: (value: AlternativeReason): string =>
+    alternativeReasons[value],
+  historySource: (value: HistorySource): string => historySources[value],
+  apiError: (key: ApiErrorMessageKey): string => apiErrors[key],
+  problemCode: (code: ProblemCode): string =>
+    apiErrors[`apiError.code.${code}`],
+  /** The card of an additive; an additive we have no text for still shows its risk. */
+  additiveDescription: (key: string, risk: AdditiveRisk): string =>
+    additiveDescriptions[key] ?? additiveRisks[risk],
+};

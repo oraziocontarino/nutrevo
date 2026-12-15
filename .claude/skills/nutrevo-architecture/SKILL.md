@@ -11,8 +11,8 @@ Codice e commenti in inglese, documenti in italiano. I percorsi sono relativi al
 
 ```
 contracts ─┬─► backend
-           └─► api-client ──► business-logic ──┬──► apps/web    ──► design-system/web
-                                               └──► apps/mobile ──► design-system/mobile
+           ├─► i18n ────────────────────────────┬──► apps/web    ──► design-system/web
+           └─► api-client ──► business-logic ───┴──► apps/mobile ──► design-system/mobile
 design-system/tokens ──► design-system/{web,mobile}
 ```
 
@@ -20,8 +20,9 @@ design-system/tokens ──► design-system/{web,mobile}
 
 | Freccia vietata | Perché |
 |---|---|
-| `design-system` → `api-client` o `business-logic` | Un componente riceve dati per proprietà; non sa che esiste un server |
-| `business-logic` → `design-system`, `react-dom`, `react-native` | Deve girare identico sulle due piattaforme: niente JSX, niente DOM |
+| `design-system` → `api-client`, `business-logic` o `i18n` | Un componente riceve dati **e etichette** per proprietà; non sa che esiste un server |
+| `business-logic` → `design-system`, `i18n`, `react-dom`, `react-native` | Deve girare identico sulle due piattaforme, e restituire chiavi, mai frasi |
+| `i18n` → `api-client`, `business-logic`, `design-system` | È una foglia: tiene le parole legate agli enum di `contracts` e a nient'altro |
 | `contracts` → React, Fastify, Mongo, DOM | Gira sia in Node sia nel browser sia in Expo |
 | `apps/web` ↔ `apps/mobile` | Se serve a entrambe, è `business-logic` o `contracts`, non una copia |
 
@@ -53,6 +54,8 @@ frontend/packages/business-logic/src/         gli hook condivisi, una cartella p
     lookup/ products/ evaluations/ reviewEdits/ admin/ session/ forms/ errors/ discovery/ me/ scan/
     nessun JSX, nessun import di piattaforma, nessun import di design-system
 frontend/packages/design-system/src/          tokens/ · web/ (react-aria-components) · mobile/ (React Native)
+frontend/packages/i18n/src/                   le parole: text/ (una per area) · lexicon/ (un record per enum) ·
+    translate.ts · format.ts · numbers.ts · options.ts · coverage.test.ts (una voce per valore, nessuna orfana)
 frontend/apps/web/src                         viste React + Vite · e2e/mocks/ (MockType) e e2e/tests/
 frontend/apps/mobile/src                      schermate Expo: montano gli stessi hook, componenti mobile
 infra/ (compose, nginx, Mongo) · tools/ (stack, codemods/) · docs/tech/ · .claude/
@@ -73,6 +76,7 @@ infra/ (compose, nginx, Mongo) · tools/ (stack, codemods/) · docs/tech/ · .cl
 | stato dell'interfaccia (modali, filtri, preferenze) | una slice in `api-client/src/slices/` | Le slice contengono solo stato di interfaccia |
 | dati che arrivano dal server | **da nessuna parte**: restano nella cache RTK Query | Copiarli in una slice è un bug con due verità |
 | un componente senza dominio | `design-system/src/web` **e** `…/mobile` | Due implementazioni, token condivisi |
+| una frase, un'etichetta, un formato o un elenco di opzioni | `frontend/packages/i18n/src/` | Un dizionario solo: due copie divergono in silenzio, e le etichette accessibili nessuno le rilegge |
 | una voce di whitelist degli errori | `api-client/src/middleware/apiError/whitelist.ts` | Con `reason` e la gestione vera nel componente |
 | alternative di un prodotto | contratto in `contracts/src/schemas/discovery.ts`, rotta `backend/src/routes/products/`, hook `useProductAlternatives` | Stessa categoria e specie, voto migliore: è una lettura, non un giudizio |
 | classifiche per categoria | `schemas/discovery.ts` + `backend/src/routes/rankings/` + `useRankings` / `useRanking` | Ordinano per `overallScore`, non ricalcolano nulla |

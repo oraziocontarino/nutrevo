@@ -10,25 +10,32 @@ import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Controller } from "react-hook-form";
 import { Alert, Button, TextField } from "@nutrevo/design-system/web";
-import { useLoginForm, useSession } from "@nutrevo/business-logic";
-import { ProblemCodeSchema } from "@nutrevo/contracts";
+import {
+  fieldMessageOf,
+  useLoginForm,
+  useSession,
+} from "@nutrevo/business-logic";
 import { it, translate } from "../i18n/it";
 import { paths } from "../app/paths";
 import { ScreenHeader } from "../components/ProductCard";
 import "./screens.css";
 
-/** The message of a field error: the schema's words, or the code turned into one. */
+/**
+ * The message of a field error: the schema's words, or the code turned into one.
+ *
+ * **Quale delle due fonti vince** lo decide `fieldMessageOf` di business-logic,
+ * condivisa con l'app gemella; qui resta la sola traduzione del codice.
+ */
 function fieldMessage(
   error: { message?: string | undefined; type?: string | number } | undefined,
 ): string | undefined {
-  if (error === undefined) {
+  const source = fieldMessageOf(error);
+  if (source === undefined) {
     return undefined;
   }
-  if (error.message !== undefined && error.message !== "") {
-    return error.message;
-  }
-  const code = ProblemCodeSchema.safeParse(error.type);
-  return code.success ? translate.problemCode(code.data) : undefined;
+  return source.kind === "message"
+    ? source.message
+    : translate.problemCode(source.code);
 }
 
 export function LoginScreen() {

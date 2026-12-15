@@ -10,6 +10,7 @@
  * Everything else that can go wrong is the middleware's, which is why there is no
  * `try/catch` here.
  */
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -26,6 +27,15 @@ import { snapshotFormState } from "../forms/formStateSnapshot.js";
 export interface ReviewEditFormOptions {
   onDone?: () => void;
 }
+
+/**
+ * Which variant of the repeated field is being written.
+ *
+ * It is not a value of the request — the request carries `changes[].field` — it is
+ * the choice the reader makes with a radio, and the form is what turns the choice
+ * into the discriminant of the variant underneath.
+ */
+export type ReviewEditChangeKind = "rationale" | "criterionScore";
 
 /**
  * The body the generated endpoint takes, read off the endpoint itself: the lint
@@ -48,6 +58,30 @@ export function useReviewEditForm(
       mode: "onBlur",
       defaultValues: { rationale: "", changes: [] },
     });
+
+  /*
+   * The discriminant of the repeated field, written by the form itself: the screen
+   * says which variant is being filled in, and `setValue` makes `changes.0.…` exist
+   * so the inputs underneath can bind to it through `control`. Both apps did this
+   * with the same `useState` and the same effect, which is why it is here.
+   */
+  const [changeKind, setChangeKind] =
+    useState<ReviewEditChangeKind>("rationale");
+
+  useEffect(() => {
+    setValue(
+      "changes",
+      changeKind === "rationale"
+        ? [{ field: "rationale", rationale: "" }]
+        : [
+            {
+              field: "criterionScore",
+              criterion: "ingredientQuality",
+              score: 0,
+            },
+          ],
+    );
+  }, [changeKind, setValue]);
 
   const onSubmit = handleSubmit(async (values) => {
     // `values` has already gone through `SubmitReviewEditRequestSchema` in the
@@ -81,6 +115,9 @@ export function useReviewEditForm(
     handleSubmit,
     formState: snapshotFormState(formState),
     onSubmit,
+    /** Which variant of `changes` is open, and the radio's way to switch it. */
+    changeKind,
+    setChangeKind,
     // `changes` is a repeated field: the screen builds it with `useFieldArray` on
     // `control`, and `setValue`/`reset` are what let it be filled or emptied at once.
     setValue,

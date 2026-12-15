@@ -1,0 +1,40 @@
+/**
+ * Every word the interface shows, in one place, for both applications.
+ *
+ * Neither the design system nor the hooks of business-logic hold a sentence: they
+ * speak in stable keys (`labelKey`, `bandKey`, `messageKey`, `reasonKey`), and this
+ * package is where a key becomes Italian. Screens read from here and pass strings
+ * down as props.
+ *
+ * Each app spreads this tree and adds the handful of lines that are truly its own —
+ * the skip link and the administration panel on the web, the tab bar and the «Altro»
+ * page on the phone. Everything else is here, once.
+ */
+import { app, nav } from "./text/app.js";
+import { search } from "./text/search.js";
+import { lookup } from "./text/lookup.js";
+import { scan } from "./text/scan.js";
+import { product } from "./text/product.js";
+import { admin, reviewEdit } from "./text/reviewEdit.js";
+import { method } from "./text/method.js";
+import { alternatives, rankings } from "./text/discovery.js";
+import { favorites, history, preferences } from "./text/me.js";
+import { login } from "./text/login.js";
+
+export const it = {
+  app,
+  nav,
+  search,
+  lookup,
+  scan,
+  product,
+  reviewEdit,
+  method,
+  alternatives,
+  rankings,
+  history,
+  favorites,
+  preferences,
+  login,
+  admin,
+} as const;

@@ -8,10 +8,12 @@
  *
  * `changes` is the contract's repeated field, and it is the form that holds it:
  * the radio picks which **kind** of change is being written, which is interface
- * state and not a value of the request, and `setValue` writes the discriminant so
- * the fields underneath bind to `changes.0.…` through `control`.
+ * state and not a value of the request. That choice and the discriminant it
+ * writes live in `useReviewEditForm` — `changeKind` / `setChangeKind` — because
+ * both apps made it identically; here the radio only switches it, and the fields
+ * underneath bind to `changes.0.…` through `control`.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Controller } from "react-hook-form";
 import type { FormEvent } from "react";
 import {
@@ -24,20 +26,10 @@ import {
   TextArea,
   TextField,
 } from "@nutrevo/design-system/web";
-import { useReviewEditForm } from "@nutrevo/business-logic";
-import { ScoreCriterionSchema } from "@nutrevo/contracts";
-import type { ScoreCriterion } from "@nutrevo/contracts";
+import { criterionOf, useReviewEditForm } from "@nutrevo/business-logic";
 import { CRITERION_ITEMS } from "../i18n/options";
 import { it } from "../i18n/it";
 import "../screens/screens.css";
-
-type ChangeKind = "rationale" | "criterionScore";
-
-/** A key of a `Select` back to a criterion of the contract. Parsed, never asserted. */
-function criterionOf(value: string | null): ScoreCriterion | null {
-  const parsed = ScoreCriterionSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
-}
 
 export type ReviewEditDialogProps = {
   readonly evaluationId: string;
@@ -51,33 +43,15 @@ export function ReviewEditDialog({
   onOpenChange,
 }: ReviewEditDialogProps) {
   const [isSent, setIsSent] = useState(false);
-  const [kind, setKind] = useState<ChangeKind>("rationale");
 
-  const { control, onSubmit, setValue, isSubmitting } = useReviewEditForm(
-    evaluationId,
-    {
+  // The discriminant of the repeated field lives in the hook, with the effect that
+  // writes it: the radio only says which variant is being filled in.
+  const { control, onSubmit, changeKind, setChangeKind, isSubmitting } =
+    useReviewEditForm(evaluationId, {
       onDone: () => {
         setIsSent(true);
       },
-    },
-  );
-
-  // The discriminant of the repeated field, written by the form itself: the radio
-  // says which variant is being filled in, `setValue` makes the form hold it.
-  useEffect(() => {
-    setValue(
-      "changes",
-      kind === "rationale"
-        ? [{ field: "rationale", rationale: "" }]
-        : [
-            {
-              field: "criterionScore",
-              criterion: "ingredientQuality",
-              score: 0,
-            },
-          ],
-    );
-  }, [kind, setValue]);
+    });
 
   const submit = useCallback(
     (event: FormEvent<HTMLFormElement>) => {
@@ -131,9 +105,9 @@ export function ReviewEditDialog({
 
           <RadioGroup
             label={it.reviewEdit.changeTypeLabel}
-            value={kind}
+            value={changeKind}
             onChange={(value) => {
-              setKind(
+              setChangeKind(
                 value === "criterionScore" ? "criterionScore" : "rationale",
               );
             }}
@@ -145,7 +119,7 @@ export function ReviewEditDialog({
             />
           </RadioGroup>
 
-          {kind === "rationale" ? (
+          {changeKind === "rationale" ? (
             <Controller
               control={control}
               name="changes.0.rationale"

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Nutrevo — pet food evaluation: contracts, backend, web and mobile in one monorepo",
+  "description": "Nutrevo \u2014 pet food evaluation: contracts, backend, web and mobile in one monorepo",
   "workspaces": [
     "contracts",
     "backend",
@@ -14,8 +14,16 @@
   "engines": {
     "node": ">=24.16.0"
   },
+  "//overrides": "Una sola copia di React nel monorepo, e la versione \u00e8 quella che Expo fissa per React Native 0.88: 19.3.0. Senza questo, `@expo/devtools` dichiara `peerOptional react: \"*\"`, npm ci mette la 19.3.1 alla radice e ogni workspace si tiene la sua 19.3.0 annidata: sei copie. Due React nello stesso runtime danno \u00abInvalid hook call\u00bb al primo avvio su un apparecchio, perch\u00e9 business-logic e design-system risolvono una copia e l'app l'altra, e il bundler non se ne accorge. La voce annidata nomina il colpevole invece di coprirlo con una regola generica.",
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "@expo/devtools": {
+      "react": "19.3.0"
+    }
+  },
   "scripts": {
-    "verify": "run-s typecheck lint contracts:check test:unit test:e2e",
+    "verify": "run-s typecheck lint format:check contracts:check test:unit test:e2e",
     "typecheck": "nx run-many -t typecheck",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

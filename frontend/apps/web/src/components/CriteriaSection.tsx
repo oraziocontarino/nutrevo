@@ -9,6 +9,7 @@
 import { useState } from "react";
 import { CriterionRow } from "@nutrevo/design-system/web";
 import type { ScaleBarProps } from "@nutrevo/design-system/web";
+import { criterionScaleOf } from "@nutrevo/business-logic";
 import type { ExplanationRow } from "@nutrevo/business-logic";
 import {
   formatMeasurement,
@@ -18,19 +19,22 @@ import {
 } from "../i18n/it";
 import "../screens/screens.css";
 
-/** The bar of a criterion, or nothing when the label did not say enough to draw one. */
+/**
+ * The bar of a criterion, or nothing when the label did not say enough to draw one.
+ *
+ * **Le primitive della barra arrivano da `criterionScaleOf`** di business-logic,
+ * condivise con l'app gemella: qui restano il simbolo dell'unità e la frase che
+ * lo screen reader legge, che sono parole e non numeri.
+ */
 function scaleOf(row: ExplanationRow): ScaleBarProps | undefined {
-  if (row.scale === null || row.measured === null) {
+  const scale = criterionScaleOf(row);
+  if (scale === undefined || row.measured === null) {
     return undefined;
   }
   const valueLabel = formatMeasurement(row.measured.value, row.measured.unit);
   const unit = row.measured.unit === "percent" ? "%" : undefined;
   return {
-    min: row.scale.min,
-    max: row.scale.max,
-    openEnded: row.scale.openEnded,
-    bands: row.scale.bands,
-    value: row.measured.value,
+    ...scale,
     ...(unit === undefined ? {} : { unit }),
     accessibleLabel: scaleAccessibleLabel(row.criterion, valueLabel, row.level),
   };

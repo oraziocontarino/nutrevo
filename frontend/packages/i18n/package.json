@@ -1,0 +1,20 @@
+{
+  "name": "@nutrevo/i18n",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Nutrevo — every word the interface shows, in Italian, shared by web and mobile",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "typecheck": "nutrevo-tsc --noEmit -p tsconfig.json",
+    "test:unit": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@nutrevo/contracts": "0.0.0"
+  }
+}

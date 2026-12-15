@@ -1,0 +1,15 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    // No `DOM`, and that is the point: on this platform `document`,
+    // `window` and `localStorage` do not exist, so the compiler must not
+    // pretend they do. React Native's own types arrive through the
+    // `react-native` module, resolved by `moduleResolution: "bundler"`.
+    "lib": ["ES2023"],
+    "jsx": "react-jsx",
+    "types": [],
+    "noEmit": true
+  },
+  "include": ["App.tsx", "src"],
+  "exclude": ["node_modules", "dist", ".expo"]
+}

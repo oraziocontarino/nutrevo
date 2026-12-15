@@ -1,0 +1,237 @@
+/**
+ * The test that justifies the package.
+ *
+ * For every closed list of `@nutrevo/contracts` that the interface translates, the
+ * dictionary must hold **one entry per value and no orphan entries**. The lists are
+ * read from the schemas themselves (`…Schema.options`), never retyped here: a value
+ * added to a contract fails this test the same day, instead of showing a raw key on
+ * somebody's screen months later.
+ *
+ * `Record<Enum, string>` already makes the compiler ask for every value. This test
+ * catches what the compiler cannot: an entry that outlived the value it named, and
+ * the records whose key is a template literal or an open string.
+ */
+import { describe, expect, it as test } from "vitest";
+import {
+  ADDITIVE_RISK_ORDER,
+  AdditiveCategorySchema,
+  AdditiveRiskSchema,
+  AlternativeReasonSchema,
+  CriterionLabelKeySchema,
+  CriterionLevelSchema,
+  FlagSeveritySchema,
+  GRADE_THRESHOLDS,
+  GradeSchema,
+  HistorySourceSchema,
+  INGREDIENT_CATEGORIES,
+  IngredientFlagCodeSchema,
+  LifeStageSchema,
+  LookupFailureReasonSchema,
+  MeasureUnitSchema,
+  ProblemCodeSchema,
+  ProductCategorySchema,
+  ProductFormSchema,
+  SCORE_CRITERIA,
+  ScoreBandSchema,
+  ScoreCriterionSchema,
+  SpeciesSchema,
+} from "@nutrevo/contracts";
+import { it as words } from "./it.js";
+import { apiErrors } from "./lexicon/apiErrors.js";
+import {
+  bands,
+  criterionLabels,
+  criterionNames,
+  levels,
+  unitNames,
+  unitSuffixes,
+} from "./lexicon/criteria.js";
+import {
+  categories,
+  flagMarks,
+  ingredientCategories,
+  ingredientFlags,
+  lifeStages,
+  productForms,
+  species,
+} from "./lexicon/product.js";
+import { additiveCategories, additiveRisks } from "./lexicon/additives.js";
+import { alternativeReasons, historySources } from "./lexicon/discovery.js";
+import {
+  ADDITIVE_RISK_ITEMS,
+  CRITERION_ITEMS,
+  INGREDIENT_CATEGORY_ITEMS,
+  LIFE_STAGE_ITEMS,
+  SPECIES_ITEMS,
+} from "./options.js";
+
+/** Every enum of the contract that becomes a word, with the record that words it. */
+const DICTIONARIES: ReadonlyArray<{
+  readonly name: string;
+  readonly values: readonly string[];
+  readonly entries: Readonly<Record<string, string>>;
+  /** `unitSuffixes` words `count` and `ratio` as nothing at all, on purpose. */
+  readonly allowEmpty?: true;
+}> = [
+  {
+    name: "ScoreCriterion",
+    values: ScoreCriterionSchema.options,
+    entries: criterionNames,
+  },
+  {
+    name: "CriterionLabelKey",
+    values: CriterionLabelKeySchema.options,
+    entries: criterionLabels,
+  },
+  {
+    name: "CriterionLevel",
+    values: CriterionLevelSchema.options,
+    entries: levels,
+  },
+  { name: "ScoreBand", values: ScoreBandSchema.options, entries: bands },
+  {
+    name: "MeasureUnit",
+    values: MeasureUnitSchema.options,
+    entries: unitNames,
+  },
+  {
+    name: "MeasureUnit (suffissi)",
+    values: MeasureUnitSchema.options,
+    entries: unitSuffixes,
+    allowEmpty: true,
+  },
+  { name: "Species", values: SpeciesSchema.options, entries: species },
+  {
+    name: "ProductForm",
+    values: ProductFormSchema.options,
+    entries: productForms,
+  },
+  { name: "LifeStage", values: LifeStageSchema.options, entries: lifeStages },
+  {
+    name: "ProductCategory",
+    values: ProductCategorySchema.options,
+    entries: categories,
+  },
+  {
+    name: "AdditiveRisk",
+    values: AdditiveRiskSchema.options,
+    entries: additiveRisks,
+  },
+  {
+    name: "AdditiveCategory",
+    values: AdditiveCategorySchema.options,
+    entries: additiveCategories,
+  },
+  {
+    name: "IngredientCategory",
+    values: INGREDIENT_CATEGORIES,
+    entries: ingredientCategories,
+  },
+  {
+    name: "IngredientFlagCode",
+    values: IngredientFlagCodeSchema.options,
+    entries: ingredientFlags,
+  },
+  {
+    name: "FlagSeverity",
+    values: FlagSeveritySchema.options,
+    entries: flagMarks,
+  },
+  {
+    name: "AlternativeReason",
+    values: AlternativeReasonSchema.options,
+    entries: alternativeReasons,
+  },
+  {
+    name: "HistorySource",
+    values: HistorySourceSchema.options,
+    entries: historySources,
+  },
+];
+
+describe("il dizionario copre gli enum dei contratti", () => {
+  for (const { name, values, entries, allowEmpty } of DICTIONARIES) {
+    test(`${name}: una voce per valore, nessuna voce orfana`, () => {
+      expect(Object.keys(entries).sort()).toEqual([...values].sort());
+      if (allowEmpty === undefined) {
+        for (const value of values) {
+          expect(entries[value], `${name}.${value} è vuoto`).toBeTruthy();
+        }
+      }
+    });
+  }
+
+  test("ProblemCode: una frase per codice, nessuna frase orfana", () => {
+    const prefix = "apiError.code.";
+    const translated = Object.keys(apiErrors)
+      .filter((key) => key.startsWith(prefix))
+      .map((key) => key.slice(prefix.length));
+    expect(translated.sort()).toEqual([...ProblemCodeSchema.options].sort());
+
+    // The three keys that are not a code of the contract, and no fourth one.
+    const generic = Object.keys(apiErrors).filter(
+      (key) => !key.startsWith(prefix),
+    );
+    expect(generic.sort()).toEqual([
+      "apiError.generic",
+      "apiError.offline",
+      "apiError.sessionEnded",
+    ]);
+  });
+
+  test("LookupFailureReason: un titolo per motivo, più il ripiego", () => {
+    expect(Object.keys(words.lookup.failed).sort()).toEqual(
+      [...LookupFailureReasonSchema.options, "unknown"].sort(),
+    );
+    for (const view of Object.values(words.lookup.failed)) {
+      expect(view.title).toBeTruthy();
+      expect(view.description).toBeTruthy();
+    }
+  });
+
+  test("Grade: ogni lettera ha la sua fascia, e la fascia ha la sua parola", () => {
+    const graded = GRADE_THRESHOLDS.map((threshold) => threshold.grade);
+    expect([...graded].sort()).toEqual([...GradeSchema.options].sort());
+    for (const threshold of GRADE_THRESHOLDS) {
+      expect(
+        bands[threshold.band],
+        `${threshold.grade} senza parola`,
+      ).toBeTruthy();
+    }
+  });
+});
+
+describe("gli elenchi di opzioni seguono l'ordine del contratto", () => {
+  const LISTS = [
+    {
+      name: "SPECIES_ITEMS",
+      items: SPECIES_ITEMS,
+      values: SpeciesSchema.options,
+    },
+    {
+      name: "LIFE_STAGE_ITEMS",
+      items: LIFE_STAGE_ITEMS,
+      values: LifeStageSchema.options,
+    },
+    {
+      name: "ADDITIVE_RISK_ITEMS",
+      items: ADDITIVE_RISK_ITEMS,
+      values: ADDITIVE_RISK_ORDER,
+    },
+    {
+      name: "INGREDIENT_CATEGORY_ITEMS",
+      items: INGREDIENT_CATEGORY_ITEMS,
+      values: INGREDIENT_CATEGORIES,
+    },
+    { name: "CRITERION_ITEMS", items: CRITERION_ITEMS, values: SCORE_CRITERIA },
+  ];
+
+  for (const { name, items, values } of LISTS) {
+    test(`${name}: le stesse chiavi, nello stesso ordine, tutte etichettate`, () => {
+      expect(items.map((item) => item.id)).toEqual([...values]);
+      for (const item of items) {
+        expect(item.label, `${name}.${item.id} senza etichetta`).toBeTruthy();
+      }
+    });
+  }
+});

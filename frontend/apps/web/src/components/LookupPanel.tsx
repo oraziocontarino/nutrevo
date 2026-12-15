@@ -21,11 +21,12 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Button, Card, EmptyState, Spinner } from "@nutrevo/design-system/web";
 import {
+  lookupFailureView,
   useLookupCandidateSelection,
   useOnLookupResolved,
 } from "@nutrevo/business-logic";
 import type { LookupState } from "@nutrevo/business-logic";
-import type { LookupFailureReason, ProductCandidate } from "@nutrevo/contracts";
+import type { ProductCandidate } from "@nutrevo/contracts";
 import { it } from "../i18n/it";
 import { paths } from "../app/paths";
 import "./LookupPanel.css";
@@ -36,42 +37,24 @@ export type LookupPanelProps = {
   readonly onReset: () => void;
 };
 
-/**
- * I quattro motivi di fallimento del contratto, più il ripiego, e quali due
- * invitano a riprovare.
- *
- * `reason` dice **chi** si è arreso (il client dopo le sue letture, la richiesta
- * rifiutata, il server), `serverReason` **perché**: è il motivo del contratto, ed
- * è quello che l'utente deve leggere. Tenerli separati è il motivo per cui la
- * variante `failed` esiste.
- */
-const RETRYABLE_SERVER_REASONS: readonly LookupFailureReason[] = [
-  "timeout",
-  "ai_unavailable",
-];
-
 type FailedCopy = {
   readonly title: string;
   readonly description: string;
   readonly canRetry: boolean;
 };
 
+/**
+ * Le parole di un fallimento.
+ *
+ * **Quali motivi invitino a riprovare non si decide qui**: è una decisione di
+ * dominio, sta in `lookupFailureView` di business-logic e la condividiamo con
+ * l'app mobile. Qui resta solo la traduzione della chiave che ne esce.
+ */
 function failedCopy(
   state: Extract<LookupState, { status: "failed" }>,
 ): FailedCopy {
-  if (state.reason === "server") {
-    const key = state.serverReason ?? "unknown";
-    return {
-      ...it.lookup.failed[key],
-      canRetry:
-        state.serverReason !== undefined &&
-        RETRYABLE_SERVER_REASONS.includes(state.serverReason),
-    };
-  }
-  // The client gave up on its own, or the request was refused: in both cases
-  // asking again is the sensible way out.
-  const key = state.reason === "timeout" ? "timeout" : "unknown";
-  return { ...it.lookup.failed[key], canRetry: true };
+  const { key, canRetry } = lookupFailureView(state);
+  return { ...it.lookup.failed[key], canRetry };
 }
 
 export function LookupPanel({ state, onReset }: LookupPanelProps) {

@@ -18,6 +18,13 @@ export {
   type LookupState,
 } from "./lookup/lookupState.js";
 export {
+  isRetryableLookupFailureReason,
+  lookupFailureView,
+  RETRYABLE_LOOKUP_FAILURE_REASONS,
+  type LookupFailureKey,
+  type LookupFailureView,
+} from "./lookup/lookupFailure.js";
+export {
   useProductLookup,
   type ProductLookup,
 } from "./lookup/useProductLookup.js";
@@ -31,6 +38,17 @@ export {
 } from "./lookup/useOnLookupResolved.js";
 
 /* products */
+export {
+  analyticalConstituentRows,
+  ANALYTICAL_CONSTITUENT_ORDER,
+  ANALYTICAL_CONSTITUENT_UNITS,
+  type AnalyticalConstituentKey,
+  type AnalyticalConstituentRow,
+} from "./products/analyticalConstituents.js";
+export {
+  ingredientRows,
+  type IngredientRow,
+} from "./products/ingredientRows.js";
 export { useProduct, type ProductView } from "./products/useProduct.js";
 export {
   useProductSearch,
@@ -40,6 +58,10 @@ export {
 } from "./products/useProductSearch.js";
 
 /* evaluations */
+export {
+  criterionScaleOf,
+  type CriterionScaleView,
+} from "./evaluations/criterionScale.js";
 export {
   useProductEvaluation,
   type ProductEvaluation,
@@ -104,6 +126,13 @@ export { useLogout, type Logout } from "./session/useLogout.js";
 
 /* forms */
 export { applyValidationProblem } from "./forms/applyValidationProblem.js";
+export { fieldMessageOf, type FieldMessage } from "./forms/fieldMessage.js";
+export {
+  additiveRiskOf,
+  criterionOf,
+  lifeStageOf,
+  speciesOf,
+} from "./forms/selectOption.js";
 export { useLoginForm, type LoginFormOptions } from "./forms/useLoginForm.js";
 export { useProductLookupForm } from "./forms/useProductLookupForm.js";
 export {
@@ -112,8 +141,10 @@ export {
 } from "./forms/useDietaryPreferencesForm.js";
 export {
   useReviewEditForm,
+  type ReviewEditChangeKind,
   type ReviewEditFormOptions,
 } from "./reviewEdits/useReviewEditForm.js";
 
 /* errors */
 export { useApiErrorListener } from "./errors/useApiErrorListener.js";
+export { API_ERROR_DISMISS_AFTER_MS } from "./errors/apiErrorNotice.js";
