@@ -82,6 +82,7 @@ export function aProduct(overrides: Partial<NewProduct> = {}): NewProduct {
     form: "dry",
     lifeStage: "adult",
     category: "dry_complete",
+    targets: [],
     recipe: aRecipe(),
     analyticalConstituents: constituents(),
     sources: [
@@ -171,6 +172,8 @@ export function aSessionUser(
     email: "sara@example.com",
     displayName: "Sara",
     role: "user",
+    hasPassword: true,
+    linkedProviders: [],
     ...overrides,
   };
 }

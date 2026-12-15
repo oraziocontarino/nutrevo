@@ -6,11 +6,14 @@
  * never crosses the border — a `SessionUser` has no room for it, which is the point.
  */
 import type { Collection, Db, Filter } from "mongodb";
+import { MongoServerError } from "mongodb";
 import {
   SessionUserSchema,
+  type OAuthProvider,
   type Role,
   type SessionUser,
 } from "@nutrevo/contracts";
+import { AppError } from "../plugins/errorHandler.js";
 import { COLLECTIONS } from "./collections.js";
 import { idOf, newObjectId, parseStored, toObjectId } from "./documentId.js";
 
@@ -20,8 +23,25 @@ interface UserDocument {
   email: string;
   displayName: string;
   role: Role;
-  /** `scrypt$N$r$p$salt$key`, never the password. */
-  passwordHash: string;
+  /**
+   * `scrypt$N$r$p$salt$key`, never the password — and absent when the account has
+   * none at all, which is the normal state of whoever only ever came in through a
+   * provider. That absence is what `SessionUser.hasPassword` reports.
+   */
+  passwordHash?: string;
+  /**
+   * The providers this account is linked to, kept here as well as in
+   * `nv_identities`.
+   *
+   * It is a denormalisation, and a deliberate one: `SessionUser` carries
+   * `linkedProviders`, and `SessionUser` is built on **every authenticated request**.
+   * Reading `nv_identities` there would add a second round trip to Mongo to every
+   * call of the API in order to answer a question that changes perhaps twice in the
+   * life of an account. `nv_identities` stays the source of truth — it holds the
+   * unique index that decides who owns a provider identity — and the two are written
+   * together, in `authService.linkIdentity`, which is the only place that links one.
+   */
+  linkedProviders?: OAuthProvider[];
   createdAt: Date;
 }
 
@@ -30,14 +50,18 @@ export interface NewUser {
   readonly email: string;
   readonly displayName: string;
   readonly role: Role;
-  /** Already hashed by `hashPassword`. This repository never hashes anything. */
-  readonly passwordHash: string;
+  /**
+   * Already hashed by `hashPassword`. This repository never hashes anything.
+   * Absent for an account opened through a provider: it has no password to hash.
+   */
+  readonly passwordHash?: string | undefined;
 }
 
 /** A user with the one field the contracts do not carry. */
 export interface StoredUser {
   readonly user: SessionUser;
-  readonly passwordHash: string;
+  /** `null` when the account has no password, which is not the same as a wrong one. */
+  readonly passwordHash: string | null;
 }
 
 /**
@@ -65,6 +89,11 @@ function toSessionUser(document: UserDocument): SessionUser {
     email: document.email,
     displayName: document.displayName,
     role: document.role,
+    // Both read off the one document the request already fetched: no second query
+    // for two fields that every authenticated answer carries.
+    hasPassword:
+      document.passwordHash !== undefined && document.passwordHash.length > 0,
+    linkedProviders: document.linkedProviders ?? [],
   });
 }
 
@@ -73,7 +102,22 @@ export interface UserRepository {
   byId(id: string): Promise<SessionUser | null>;
   /** The user and the hash to check a password against. */
   byEmailWithHash(email: string): Promise<StoredUser | null>;
+  /** The same, found by identifier: what `changePassword` reads. */
+  byIdWithHash(id: string): Promise<StoredUser | null>;
+  /** The user behind an address, without the hash. */
+  byEmail(email: string): Promise<SessionUser | null>;
   insert(user: NewUser, now?: Date): Promise<SessionUser>;
+  /**
+   * Replaces the password of an account, or gives one to an account that had none.
+   * `false` when there is no such user.
+   */
+  setPasswordHash(id: string, passwordHash: string): Promise<boolean>;
+  /**
+   * Records that an account is linked to a provider. `$addToSet`, so running it
+   * twice leaves one entry: the identity itself is guarded by the unique index of
+   * `nv_identities`, this is the copy the session user is read from.
+   */
+  addLinkedProvider(id: string, provider: OAuthProvider): Promise<boolean>;
   /**
    * Writes the user, or answers the one that already has that address — and in that
    * case the credentials, the display name and the role handed over are **discarded**:
@@ -85,7 +129,10 @@ export interface UserRepository {
    * Writes the user, rewriting `displayName`, `role` and `passwordHash` when the
    * address is already there, and says which of the two happened.
    */
-  upsertCredentialsByEmail(user: NewUser, now?: Date): Promise<SavedUser>;
+  upsertCredentialsByEmail(
+    user: NewUser & { readonly passwordHash: string },
+    now?: Date,
+  ): Promise<SavedUser>;
   count(): Promise<number>;
 }
 
@@ -116,8 +163,30 @@ export function createUserRepository(db: Db): UserRepository {
       }
       return {
         user: toSessionUser(document),
-        passwordHash: document.passwordHash,
+        passwordHash: document.passwordHash ?? null,
       };
+    },
+
+    async byIdWithHash(id) {
+      const objectId = toObjectId(id);
+      if (objectId === null) {
+        return null;
+      }
+
+      const document = await findOne({ _id: objectId });
+      if (document === null) {
+        return null;
+      }
+
+      return {
+        user: toSessionUser(document),
+        passwordHash: document.passwordHash ?? null,
+      };
+    },
+
+    async byEmail(email) {
+      const document = await findOne({ email: normalizeEmail(email) });
+      return document === null ? null : toSessionUser(document);
     },
 
     async insert(user, now = new Date()) {
@@ -126,12 +195,58 @@ export function createUserRepository(db: Db): UserRepository {
         email: normalizeEmail(user.email),
         displayName: user.displayName,
         role: user.role,
-        passwordHash: user.passwordHash,
+        // Written only when there is one: an account opened through a provider has
+        // no `passwordHash` key at all, rather than an empty string that would have
+        // to be told apart from a hash everywhere it is read.
+        ...(user.passwordHash === undefined
+          ? {}
+          : { passwordHash: user.passwordHash }),
         createdAt: now,
       };
 
-      await collection.insertOne(document);
+      try {
+        await collection.insertOne(document);
+      } catch (error) {
+        // 11000 is the duplicate key of `nv_users_email_unique`, the only unique
+        // index of this collection. Two registrations of the same address racing
+        // each other end here, and the loser is told the same thing the reader
+        // before the write would have told it: the address is taken. The check in
+        // the service stays, for the ordinary case; this is the one that holds.
+        if (error instanceof MongoServerError && error.code === 11000) {
+          throw new AppError("email_taken", { cause: error });
+        }
+        throw error;
+      }
+
       return toSessionUser(document);
+    },
+
+    async setPasswordHash(id, passwordHash) {
+      const objectId = toObjectId(id);
+      if (objectId === null) {
+        return false;
+      }
+
+      const result = await collection.updateOne(
+        { _id: objectId },
+        { $set: { passwordHash } },
+      );
+
+      return result.matchedCount === 1;
+    },
+
+    async addLinkedProvider(id, provider) {
+      const objectId = toObjectId(id);
+      if (objectId === null) {
+        return false;
+      }
+
+      const result = await collection.updateOne(
+        { _id: objectId },
+        { $addToSet: { linkedProviders: provider } },
+      );
+
+      return result.matchedCount === 1;
     },
 
     async ensureByEmail(user, now = new Date()) {

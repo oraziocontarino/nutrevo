@@ -18,6 +18,7 @@
  * a query ends in `*`.
  */
 import {
+  AuthProvidersSchema,
   DietaryPreferencesSchema,
   EvaluationSchema,
   FavoriteSchema,
@@ -30,6 +31,8 @@ import {
   ListReviewEditsResponseSchema,
   LoginResponseSchema,
   LookupResultSchema,
+  OAuthStartSchema,
+  PasswordResetRequestedSchema,
   ProductSchema,
   RankingSchema,
   ReviewEditSchema,
@@ -41,6 +44,8 @@ import {
   type HistoryEntry,
   type LoginResponse,
   type LookupResult,
+  type OAuthProvider,
+  type OAuthStart,
   type Problem,
   type Product,
   type RankingCategory,
@@ -58,7 +63,7 @@ import {
 import { aProblem, ProblemResponseSchema } from "./factories/problem";
 import { aProduct } from "./factories/product";
 import { aReviewEdit } from "./factories/reviewEdit";
-import { aSession, aUser } from "./factories/auth";
+import { anOAuthStart, aSession, aUser } from "./factories/auth";
 import {
   PRIORITY,
   type AnyMock,
@@ -232,6 +237,187 @@ export function currentUserMock(
   );
 }
 
+/* -------------------------------------------- the way in, and the way back in */
+
+/**
+ * The providers this deployment has the keys for.
+ *
+ * **Two answers matter, and they are two different interfaces**: a list draws the
+ * buttons and the separator, an empty list draws neither — a «Accedi con Google»
+ * that cannot work is worse than no button at all. So the list is the argument,
+ * and `authProvidersMock([])` is a legitimate, complete answer rather than a
+ * failure.
+ *
+ * It belongs to every scenario that can land on a public page: the sign in screen
+ * asks for it before it draws itself.
+ */
+export function authProvidersMock(
+  providers: readonly OAuthProvider[] = ["google", "apple"],
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "GET",
+    "/api/auth/providers",
+    AuthProvidersSchema,
+    () => ({ providers: [...providers] }),
+    200,
+    options,
+  );
+}
+
+/** Opening an account: a whole session, because whoever registers is already in. */
+export function registerMock(
+  session: LoginResponse = aSession(),
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "POST",
+    "/api/auth/register",
+    LoginResponseSchema,
+    () => session,
+    201,
+    { priority: PRIORITY.TEST, ...options },
+  );
+}
+
+/** The address already has an account: whitelisted, shown under the email field. */
+export function registerEmailTakenMock(options: MockOptions = {}): AnyMock {
+  return failsWith(
+    "POST",
+    "/api/auth/register",
+    aProblem({ code: "email_taken", status: 409 }),
+    options,
+  );
+}
+
+/**
+ * The reset request, and it answers the same `202` to every well formed address.
+ *
+ * There is deliberately **no «unknown address» variant** of this mock: the server
+ * does not have one, and a mock that did would let a screen be written that tells a
+ * stranger who is registered here.
+ */
+export function requestPasswordResetMock(options: MockOptions = {}): AnyMock {
+  return answers(
+    "POST",
+    "/api/auth/password/reset-request",
+    PasswordResetRequestedSchema,
+    () => ({ ok: true as const }),
+    202,
+    { priority: PRIORITY.TEST, ...options },
+  );
+}
+
+/** The token is spent and a new password set: the session starts there and then. */
+export function resetPasswordMock(
+  session: LoginResponse = aSession(),
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "POST",
+    "/api/auth/password/reset",
+    LoginResponseSchema,
+    () => session,
+    200,
+    { priority: PRIORITY.TEST, ...options },
+  );
+}
+
+/** The link is unknown or already spent (400). Whitelisted: the page explains it. */
+export function resetPasswordTokenInvalidMock(
+  options: MockOptions = {},
+): AnyMock {
+  return failsWith(
+    "POST",
+    "/api/auth/password/reset",
+    aProblem({ code: "reset_token_invalid", status: 400 }),
+    options,
+  );
+}
+
+/** The link is past its hour (410). A different case, and a different sentence. */
+export function resetPasswordTokenExpiredMock(
+  options: MockOptions = {},
+): AnyMock {
+  return failsWith(
+    "POST",
+    "/api/auth/password/reset",
+    aProblem({ code: "reset_token_expired", status: 410 }),
+    options,
+  );
+}
+
+/** The password is replaced. `204`, no body: the screen says the rest itself. */
+export function changePasswordMock(options: MockOptions = {}): AnyMock {
+  return answersNoContent("POST", "/api/auth/password/change", {
+    priority: PRIORITY.TEST,
+    ...options,
+  });
+}
+
+/**
+ * Where to send the user, and the `state` that must come back with the code.
+ *
+ * It takes a **builder**, not a value, because `authorizationUrl` is only known once
+ * the test is running: in the suite the «provider» is the application's own callback
+ * route on the origin `vite preview` happens to serve.
+ */
+export function startOAuthMock(
+  build: () => OAuthStart = anOAuthStart,
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "GET",
+    "/api/auth/oauth/:provider/start*",
+    OAuthStartSchema,
+    build,
+    200,
+    { priority: PRIORITY.TEST, ...options },
+  );
+}
+
+/** The code traded for a session. */
+export function completeOAuthMock(
+  session: LoginResponse = aSession(),
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "POST",
+    "/api/auth/oauth/:provider/callback",
+    LoginResponseSchema,
+    () => session,
+    200,
+    { priority: PRIORITY.TEST, ...options },
+  );
+}
+
+/** The answer does not match the request (400). Whitelisted: the page says so. */
+export function completeOAuthStateInvalidMock(
+  options: MockOptions = {},
+): AnyMock {
+  return failsWith(
+    "POST",
+    "/api/auth/oauth/:provider/callback",
+    aProblem({ code: "oauth_state_invalid", status: 400 }),
+    options,
+  );
+}
+
+/**
+ * The address the provider gave belongs to an account that is not linked to it
+ * (409). **Not a failure**, and the screen does not word it as one.
+ */
+export function completeOAuthEmailTakenMock(
+  options: MockOptions = {},
+): AnyMock {
+  return failsWith(
+    "POST",
+    "/api/auth/oauth/:provider/callback",
+    aProblem({ code: "email_taken", status: 409 }),
+    options,
+  );
+}
+
 /* --------------------------------------------------------------- the catalogue */
 
 export function listProductsMock(
@@ -245,6 +431,34 @@ export function listProductsMock(
     () => ({ items: [...products], meta: aPageMeta(products.length) }),
     200,
     options,
+  );
+}
+
+/**
+ * The catalogue as answered to **one** set of parameters, and to no other.
+ *
+ * `buildResponseBody` cannot see the request, so the query is pinned in `matchUrl`,
+ * the way `rankingPairMock` pins its pair. That is what makes a test about a filter
+ * worth something: a screen that dropped `species=cat` would ask for a URL this mock
+ * does not match, and the test would fail by name instead of quietly reading the
+ * unfiltered list.
+ *
+ * `query` is written exactly as the generated client spells it — `page`, `pageSize`,
+ * `search`, `species`, `form`, `lifeStage`, `category`, `targets`, in that order,
+ * with whatever is undefined left out.
+ */
+export function listProductsQueryMock(
+  query: string,
+  products: readonly Product[] = [],
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "GET",
+    `/api/products?${query}*`,
+    ListProductsResponseSchema,
+    () => ({ items: [...products], meta: aPageMeta(products.length) }),
+    200,
+    { priority: PRIORITY.TEST, ...options },
   );
 }
 

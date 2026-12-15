@@ -4,15 +4,32 @@
  * Both screens only read: the server orders by `overallScore` and the client
  * neither sorts nor recomputes. `RankingRow` wants the whole accessible sentence
  * of its gauge, which the app writes because the words are the app's.
+ *
+ * **Only the animal filters here, and there is no sheet.** A ranking *is* the pair
+ * (category, species), and the list of categories already enumerates both: age,
+ * kind and needs would have nothing to narrow. The pair lives in the link, like
+ * every other filter of this application, so a link to «solo i gatti» can be sent
+ * to somebody else and opens on what it promised.
  */
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useCallback, useMemo } from "react";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import {
   Card,
   EmptyState,
   RankingRow,
   Skeleton,
 } from "@nutrevo/design-system/web";
-import { useRanking, useRankings } from "@nutrevo/business-logic";
+import {
+  PRODUCT_FILTER_PARAMS,
+  productFiltersFromParams,
+  useRanking,
+  useRankings,
+} from "@nutrevo/business-logic";
 import {
   ProductCategorySchema,
   SpeciesSchema,
@@ -22,11 +39,40 @@ import type { ProductCategory, Species } from "@nutrevo/contracts";
 import { it, productCount, scoreAccessibleLabel, translate } from "../i18n/it";
 import { paths } from "../app/paths";
 import { BackLink, ScreenHeader } from "../components/ProductCard";
+import { FilterBar } from "../components/FilterBar";
 import "./screens.css";
 import "./ProductScreen.css";
 
 export function RankingsScreen() {
   const { categories, isLoading } = useRankings();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // The same two ends of the conversion the search screen uses: the species is
+  // written and read back by `productFilters`, never spelled out here.
+  const species = useMemo(
+    () => productFiltersFromParams(Object.fromEntries(searchParams)).species,
+    [searchParams],
+  );
+
+  const writeSpecies = useCallback(
+    (next: Species | undefined) => {
+      setSearchParams((current) => {
+        const params = new URLSearchParams(current);
+        if (next === undefined) {
+          params.delete(PRODUCT_FILTER_PARAMS.species);
+        } else {
+          params.set(PRODUCT_FILTER_PARAMS.species, next);
+        }
+        return params;
+      });
+    },
+    [setSearchParams],
+  );
+
+  const shown =
+    species === undefined
+      ? categories
+      : categories.filter((category) => category.species === species);
 
   return (
     <>
@@ -35,16 +81,35 @@ export function RankingsScreen() {
         description={it.rankings.description}
       />
 
+      <FilterBar
+        {...(species === undefined ? {} : { species })}
+        onToggleSpecies={(value) => {
+          writeSpecies(value === species ? undefined : value);
+        }}
+        isEmpty={species === undefined}
+        onClear={() => {
+          writeSpecies(undefined);
+        }}
+      />
+
+      <p className="nvw-FilterHint-status" role="status">
+        {isLoading ? "" : it.filters.resultsCount(shown.length)}
+      </p>
+
       {isLoading ? (
         <Skeleton shape="block" lines={3} label={it.rankings.loading} />
-      ) : categories.length === 0 ? (
+      ) : shown.length === 0 ? (
         <EmptyState
           title={it.rankings.emptyTitle}
-          description={it.rankings.emptyDescription}
+          description={
+            species === undefined
+              ? it.rankings.emptyDescription
+              : it.filters.noResults
+          }
         />
       ) : (
         <ul className="nvw-Screen-list" aria-label={it.rankings.listLabel}>
-          {categories.map((category) => (
+          {shown.map((category) => (
             <li key={`${category.categoryKey}-${category.species}`}>
               <Card as="article" padding="md" elevation="sm">
                 <Link

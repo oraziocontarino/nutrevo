@@ -29,7 +29,18 @@ const GENERATED_DIR = "./src/generated";
  */
 const ENDPOINTS_BY_TAG = {
   health: ["getHealth"],
-  auth: ["login", "getCurrentUser", "refreshSession"],
+  auth: [
+    "login",
+    "getCurrentUser",
+    "refreshSession",
+    "register",
+    "requestPasswordReset",
+    "resetPassword",
+    "changePassword",
+    "getAuthProviders",
+    "startOAuth",
+    "completeOAuth",
+  ],
   products: [
     "listProducts",
     "getProduct",

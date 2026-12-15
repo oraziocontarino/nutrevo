@@ -17,15 +17,24 @@ import {
 } from "../components/ProductCard";
 import "./screens.css";
 
-export function FavoritesScreen() {
+/** `showHeader`: see `HistoryScreen` — inside the tabs the page owns the `<h1>`. */
+export function FavoritesScreen({
+  showHeader = true,
+}: {
+  readonly showHeader?: boolean;
+}) {
   const { favorites, remove, pendingIds, isLoading } = useFavorites();
 
   return (
     <>
-      <ScreenHeader
-        title={it.favorites.title}
-        description={it.favorites.description}
-      />
+      {showHeader ? (
+        <ScreenHeader
+          title={it.favorites.title}
+          description={it.favorites.description}
+        />
+      ) : (
+        <p className="nvw-Screen-text">{it.favorites.description}</p>
+      )}
 
       {isLoading ? (
         <Skeleton shape="block" lines={3} label={it.favorites.loading} />

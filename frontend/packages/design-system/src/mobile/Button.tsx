@@ -46,6 +46,18 @@ export type ButtonProps = {
   readonly isPending?: boolean;
   readonly isDisabled?: boolean;
   readonly onPress?: () => void;
+  /**
+   * The accessible name, when it is not the visible text.
+   *
+   * `Pressable` reads its children aloud, so by default a button says what it
+   * shows — which is right until the two have to differ: «Filtri» drawn next to
+   * a badge that says «3» has to be announced «Filtri, 3 filtri attivi», or the
+   * number is read as a bare digit that means nothing. Spelled `aria-label`
+   * because that is what the web twin is given, and the two sides of this
+   * package carry the same prop names; React Native wants
+   * `accessibilityLabel`, and the translation happens here, once.
+   */
+  readonly "aria-label"?: string;
   /** The label. A `string` is wrapped in `<Text>` for you. */
   readonly children: ReactNode;
 };
@@ -87,6 +99,7 @@ export function Button({
   isPending = false,
   isDisabled = false,
   onPress,
+  "aria-label": accessibleName,
   children,
 }: ButtonProps) {
   const theme = useTheme();
@@ -126,6 +139,9 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: isInert, busy: isPending }}
+      {...(accessibleName === undefined
+        ? {}
+        : { accessibilityLabel: accessibleName })}
       disabled={isInert}
       hitSlop={hitSlopFor(theme.controlSizes[size])}
       style={({ pressed }) => surface(pressed)}

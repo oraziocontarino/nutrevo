@@ -34,9 +34,20 @@ import {
   type ProblemCode,
 } from "./schemas/problem.js";
 import {
+  AuthProvidersSchema,
+  ChangePasswordRequestSchema,
   LoginRequestSchema,
   LoginResponseSchema,
+  OAuthCallbackRequestSchema,
+  OAuthProviderPathParamsSchema,
+  OAuthProviderSchema,
+  OAuthStartQuerySchema,
+  OAuthStartSchema,
+  PasswordResetRequestedSchema,
   RefreshRequestSchema,
+  RegisterRequestSchema,
+  RequestPasswordResetRequestSchema,
+  ResetPasswordRequestSchema,
   RoleSchema,
   SessionUserSchema,
 } from "./schemas/auth.js";
@@ -51,6 +62,7 @@ import {
   ProductFormSchema,
   ProductPathParamsSchema,
   ProductSchema,
+  ProductTargetSchema,
   RecipeSchema,
   SourceRefSchema,
   SpeciesSchema,
@@ -272,10 +284,25 @@ registry.register("SessionUser", SessionUserSchema);
 registry.register("LoginRequest", LoginRequestSchema);
 registry.register("LoginResponse", LoginResponseSchema);
 registry.register("RefreshRequest", RefreshRequestSchema);
+registry.register("OAuthProvider", OAuthProviderSchema);
+registry.register("RegisterRequest", RegisterRequestSchema);
+registry.register(
+  "RequestPasswordResetRequest",
+  RequestPasswordResetRequestSchema,
+);
+registry.register("PasswordResetRequested", PasswordResetRequestedSchema);
+registry.register("ResetPasswordRequest", ResetPasswordRequestSchema);
+registry.register("ChangePasswordRequest", ChangePasswordRequestSchema);
+registry.register("AuthProviders", AuthProvidersSchema);
+registry.register("OAuthProviderPathParams", OAuthProviderPathParamsSchema);
+registry.register("OAuthStartQuery", OAuthStartQuerySchema);
+registry.register("OAuthStart", OAuthStartSchema);
+registry.register("OAuthCallbackRequest", OAuthCallbackRequestSchema);
 
 registry.register("Species", SpeciesSchema);
 registry.register("ProductForm", ProductFormSchema);
 registry.register("LifeStage", LifeStageSchema);
+registry.register("ProductTarget", ProductTargetSchema);
 registry.register("SourceRef", SourceRefSchema);
 registry.register("Ingredient", IngredientSchema);
 registry.register("Recipe", RecipeSchema);
@@ -451,6 +478,192 @@ registry.registerPath({
   responses: {
     200: json("The signed in user", SessionUserSchema),
     401: notAuthenticated,
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/auth/register",
+  operationId: "register",
+  tags: ["auth"],
+  summary: "Open an account",
+  description:
+    "Answers a `LoginResponse`: whoever registers is signed in already, and is not sent back through the form they just left.",
+  security: open,
+  request: {
+    body: {
+      description: "The address, the name to show and the password",
+      required: true,
+      content: { "application/json": { schema: RegisterRequestSchema } },
+    },
+  },
+  responses: {
+    201: json(
+      "The account, and the session that starts with it",
+      LoginResponseSchema,
+    ),
+    409: problem("email_taken", "An account with this address already exists"),
+    422: invalidBody,
+    429: problem("rate_limited", "Too many attempts from this address"),
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/auth/password/reset-request",
+  operationId: "requestPasswordReset",
+  tags: ["auth"],
+  summary: "Ask for the email that resets a password",
+  description:
+    "Answers 202 for every well formed address, known or not: a different answer would tell a stranger which addresses are registered here.",
+  security: open,
+  request: {
+    body: {
+      description: "The address to send the link to",
+      required: true,
+      content: {
+        "application/json": { schema: RequestPasswordResetRequestSchema },
+      },
+    },
+  },
+  responses: {
+    202: json("The request was taken", PasswordResetRequestedSchema),
+    422: invalidBody,
+    429: problem("rate_limited", "Too many attempts from this address"),
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/auth/password/reset",
+  operationId: "resetPassword",
+  tags: ["auth"],
+  summary: "Spend a reset token and set a new password",
+  security: open,
+  request: {
+    body: {
+      description:
+        "The token of the email and the password that replaces the old one",
+      required: true,
+      content: { "application/json": { schema: ResetPasswordRequestSchema } },
+    },
+  },
+  responses: {
+    200: json("The new session", LoginResponseSchema),
+    400: problem(
+      "reset_token_invalid",
+      "The token is unknown or has already been spent",
+    ),
+    410: problem("reset_token_expired", "The token is past its time"),
+    422: invalidBody,
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/auth/password/change",
+  operationId: "changePassword",
+  tags: ["auth"],
+  summary: "Change the password of the signed in user",
+  description:
+    "`currentPassword` is required only when the account has one: whoever came in through a provider is setting a first password. Answers no body.",
+  security: authenticated,
+  request: {
+    body: {
+      description: "The password in force, when there is one, and the new one",
+      required: true,
+      content: { "application/json": { schema: ChangePasswordRequestSchema } },
+    },
+  },
+  responses: {
+    204: { description: "The password has been replaced" },
+    401: notAuthenticated,
+    422: problem(
+      "wrong_password",
+      "The account has a password and the one given is not it",
+    ),
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/auth/providers",
+  operationId: "getAuthProviders",
+  tags: ["auth"],
+  summary: "The identity providers this server is configured for",
+  description:
+    "Open, and asked before the sign in screen is drawn: without the keys the list is empty and no «sign in with» button is shown. A button that cannot work is worse than no button.",
+  security: open,
+  responses: {
+    200: json("The providers that are really configured", AuthProvidersSchema),
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/auth/oauth/{provider}/start",
+  operationId: "startOAuth",
+  tags: ["auth"],
+  summary: "Begin signing in with a provider",
+  description:
+    "Answers where to send the user and the `state` that must come back with the code.",
+  security: open,
+  request: {
+    params: OAuthProviderPathParamsSchema,
+    query: OAuthStartQuerySchema,
+  },
+  responses: {
+    200: json("Where to send the user", OAuthStartSchema),
+    404: problem(
+      "oauth_provider_not_enabled",
+      "This server has no keys for that provider",
+    ),
+    422: invalidBody,
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/auth/oauth/{provider}/callback",
+  operationId: "completeOAuth",
+  tags: ["auth"],
+  summary: "Trade the provider's code for a session",
+  security: open,
+  request: {
+    params: OAuthProviderPathParamsSchema,
+    body: {
+      description:
+        "The code, the `state` of `startOAuth` and the same redirect",
+      required: true,
+      content: { "application/json": { schema: OAuthCallbackRequestSchema } },
+    },
+  },
+  responses: {
+    200: json("The session the provider vouched for", LoginResponseSchema),
+    400: problem(
+      "oauth_state_invalid",
+      "The `state` does not match the one the exchange started with",
+    ),
+    404: problem(
+      "oauth_provider_not_enabled",
+      "This server has no keys for that provider",
+    ),
+    409: problem(
+      "email_taken",
+      "The address the provider gave belongs to an account that is not linked to it",
+    ),
+    422: invalidBody,
+    502: problem(
+      "oauth_provider_unavailable",
+      "The provider could not be reached, or answered something unusable",
+    ),
     500: unexpected,
   },
 });

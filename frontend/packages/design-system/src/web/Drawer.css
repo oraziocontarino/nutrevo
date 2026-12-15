@@ -1,0 +1,155 @@
+/*
+ * Drawer — backdrop, panel, header, body.
+ *
+ * The entrance and the exit are drawn from RAC's own state attributes:
+ * [data-entering] while it arrives, [data-exiting] while it leaves. RAC keeps
+ * the panel mounted until the exit animation ends, which is why the panel is
+ * still there to animate out — a plain `isOpen && <div>` would simply vanish.
+ */
+
+.nv-Drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--nv-z-modal);
+  display: flex;
+  background-color: var(--nv-color-scrim);
+}
+
+.nv-Drawer-overlay[data-entering] {
+  animation: nv-Drawer-fade-in var(--nv-duration-normal) ease forwards;
+}
+
+.nv-Drawer-overlay[data-exiting] {
+  animation: nv-Drawer-fade-in var(--nv-duration-fast) ease reverse forwards;
+}
+
+.nv-Drawer-modal {
+  display: flex;
+  /* Geometry of the panel: wide enough for a navigation label, never the
+     whole screen — the backdrop has to stay visible to be clickable. */
+  width: min(320px, 85vw);
+  height: 100%;
+  background-color: var(--nv-color-surface-raised);
+  box-shadow: var(--nv-shadow-lg);
+}
+
+.nv-Drawer-modal--start {
+  margin-inline-end: auto;
+  border-inline-end: var(--nv-border-width-hairline) solid
+    var(--nv-color-border);
+}
+
+.nv-Drawer-modal--end {
+  margin-inline-start: auto;
+  border-inline-start: var(--nv-border-width-hairline) solid
+    var(--nv-color-border);
+}
+
+.nv-Drawer-modal--start[data-entering] {
+  animation: nv-Drawer-in-start var(--nv-duration-normal) ease forwards;
+}
+
+.nv-Drawer-modal--start[data-exiting] {
+  animation: nv-Drawer-in-start var(--nv-duration-fast) ease reverse forwards;
+}
+
+.nv-Drawer-modal--end[data-entering] {
+  animation: nv-Drawer-in-end var(--nv-duration-normal) ease forwards;
+}
+
+.nv-Drawer-modal--end[data-exiting] {
+  animation: nv-Drawer-in-end var(--nv-duration-fast) ease reverse forwards;
+}
+
+.nv-Drawer {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  font-family: var(--nv-type-family-sans);
+  color: var(--nv-color-text);
+  outline: none;
+  padding-top: var(--nv-safe-area-top);
+  padding-bottom: var(--nv-safe-area-bottom);
+}
+
+.nv-Drawer[data-focus-visible] {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: calc(-1 * var(--nv-focus-ring-offset));
+}
+
+.nv-Drawer-header {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-space-sm);
+  padding: var(--nv-space-md) var(--nv-space-lg);
+  border-bottom: var(--nv-border-width-hairline) solid var(--nv-color-border);
+}
+
+.nv-Drawer-heading {
+  flex: 1;
+  margin: 0;
+  font-size: var(--nv-type-size-lg);
+  font-weight: var(--nv-type-weight-semibold);
+  line-height: var(--nv-type-line-height-tight);
+}
+
+.nv-Drawer-headerEnd {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+.nv-Drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--nv-space-md) var(--nv-space-lg);
+  font-size: var(--nv-type-size-md);
+  line-height: var(--nv-type-line-height-normal);
+}
+
+@keyframes nv-Drawer-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nv-Drawer-in-start {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes nv-Drawer-in-end {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+/*
+ * Reduced motion: the panel still appears and still disappears — RAC waits for
+ * the animation either way — but it does not travel. The duration is kept
+ * non-zero and tiny so the `animationend` RAC listens for still fires.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .nv-Drawer-overlay[data-entering],
+  .nv-Drawer-overlay[data-exiting],
+  .nv-Drawer-modal[data-entering],
+  .nv-Drawer-modal[data-exiting] {
+    animation-name: nv-Drawer-fade-in;
+    animation-duration: var(--nv-duration-fast);
+  }
+}

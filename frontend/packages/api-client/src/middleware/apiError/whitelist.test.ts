@@ -116,6 +116,9 @@ describe("the entries the project really has", () => {
 
   it.each([
     "login",
+    "register",
+    "requestPasswordReset",
+    "resetPassword",
     "submitReviewEdit",
     "createLookup",
     "updateDietaryPreferences",
@@ -311,6 +314,82 @@ describe("the entries the project really has", () => {
       ).toBe(true);
     },
   );
+
+  it("lets the sign up form show a taken address under the email field", () => {
+    expect(
+      isWhitelisted(
+        httpError({ endpoint: "register", status: 409, code: "email_taken" }),
+      ),
+    ).toBe(true);
+    // The same code from the OAuth callback is another story and another screen,
+    // and now that screen exists: `OAuthCallbackScreen` says that the provider did
+    // not vouch for the address, so one signs in with the password and links the
+    // provider from the profile. Its own entry, with its own sentence.
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "completeOAuth",
+          status: 409,
+          code: "email_taken",
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("lets the change password form show a wrong current password under its field", () => {
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "changePassword",
+          status: 422,
+          code: "wrong_password",
+        }),
+      ),
+    ).toBe(true);
+    // A 401 on the same endpoint is the session going away, and that belongs to the
+    // middleware alone.
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "changePassword",
+          status: 401,
+          code: "unauthorized",
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it.each([
+    [400, "reset_token_invalid"] as const,
+    [410, "reset_token_expired"] as const,
+  ])("lets the reset page explain a %s link itself", (status, code) => {
+    expect(
+      isWhitelisted(httpError({ endpoint: "resetPassword", status, code })),
+    ).toBe(true);
+  });
+
+  it("lets the callback page offer to start the sign in again", () => {
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "completeOAuth",
+          status: 400,
+          code: "oauth_state_invalid",
+        }),
+      ),
+    ).toBe(true);
+    // The provider being unreachable is a failure nobody on that page can mend: it
+    // stays with the middleware.
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "completeOAuth",
+          status: 502,
+          code: "oauth_provider_unavailable",
+        }),
+      ),
+    ).toBe(false);
+  });
 
   it("does not stretch the decided proposal entry", () => {
     expect(

@@ -1,7 +1,14 @@
 #!/usr/bin/env python3
 """Local development stack of nutrevo: the compose project nutrevo-dev of infra/compose.yaml, with
-nginx serving frontend/apps/web/dist and fronting /api/ (nutrevo-nginx, 0.0.0.0:8445) and, with
---backend, the API in watch mode (nutrevo-backend, 127.0.0.1:3002).
+nginx serving frontend/apps/web/dist and fronting /api/ over TLS (nutrevo-nginx, 0.0.0.0:8445,
+https) and, with --backend, the API in watch mode (nutrevo-backend, 127.0.0.1:3002).
+
+The gateway speaks https because the application reads barcodes: a browser exposes the camera only
+in a secure context, so from a phone (https://<the Mac's address>:8445) plain http would mean no
+camera at all. The certificate is self-signed, generated here into infra/secrets/ with the SANs
+that cover localhost, 127.0.0.1 and the Mac's LAN addresses, and the first visit from a phone has
+to accept the exception once. It is regenerated only when it is missing, close to expiry, or no
+longer covers an address: otherwise the phone would have to accept it again at every start.
 
 There is no database here: nutrevo uses the MongoDB shared by the projects of this machine
 (container casita-mongodb, mongo 8.0, replica set rs0, 127.0.0.1:27017). The convention is one
@@ -13,7 +20,9 @@ read or written: the only thing this script does over there is run mongosh insid
 Usage: tools/stack <command>
 
   up [--backend]
-                 creates infra/.env if missing (random secrets, mode 600), checks that
+                 creates infra/.env if missing (random secrets, mode 600) and the self-signed
+                 certificate of the gateway if missing, expiring or no longer covering the Mac's
+                 addresses (infra/secrets/, mode 600, never tracked), checks that
                  casita-mongodb is up and healthy and that nutrevo_app can log into db_nutrevo
                  (if it cannot, it says to run mongo-init), then starts the services and waits
                  until healthy. --backend also starts nutrevo-backend (npm run dev -w
@@ -50,8 +59,10 @@ import re
 import secrets
 import shutil
 import socket
+import ssl
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -62,6 +73,9 @@ COMPOSE = os.path.join(INFRA, "compose.yaml")
 ENV_FILE = os.path.join(INFRA, ".env")
 ENV_EXAMPLE = os.path.join(INFRA, ".env.example")
 APP_USER_SCRIPT = os.path.join(INFRA, "mongo", "init", "10_app_user.js")
+SECRETS = os.path.join(INFRA, "secrets")
+CERT_FILE = os.path.join(SECRETS, "nutrevo-local.crt")
+KEY_FILE = os.path.join(SECRETS, "nutrevo-local.key")
 WEB_BUILD = os.path.join(ROOT, "frontend", "apps", "web", "dist", "index.html")
 LOG = os.path.join(ROOT, "build", "logs", "stack.log")
 
@@ -172,6 +186,133 @@ def ensure_env(command):
     os.chmod(ENV_FILE, 0o600)
     return created, added
 
+
+# --- the self-signed certificate of the local gateway ------------------------------------------
+# It exists for one reason: a browser gives a page no camera outside a secure context, and from a
+# phone the address is never localhost. 397 days because iOS refuses a server certificate valid
+# longer than that; renewed 30 days early, and NOT at every start — each new certificate is a new
+# exception to accept on every phone.
+CERT_DAYS = 397
+CERT_RENEW_SECONDS = 30 * 24 * 3600
+CERT_NAMES = ("localhost", "nutrevo.local")
+
+# [req] with -x509 takes its extensions from x509_extensions. Written to a temporary file because
+# `openssl req -addext` is not in every LibreSSL that ships with macOS. It holds no secret.
+CERT_CONFIG = """
+[req]
+distinguished_name = dn
+prompt = no
+x509_extensions = v3
+
+[dn]
+CN = nutrevo local gateway
+
+[v3]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = @alt
+
+[alt]
+%s
+"""
+
+
+def lan_addresses():
+    """The Mac's own IPv4 addresses, loopback and link-local apart. Safari on iOS checks the SAN
+    even after the exception has been accepted, so the address the phone types must be in it."""
+    result = run(["ifconfig"])
+    if result.returncode != 0:
+        return []
+    found = []
+    for address in re.findall(r"\binet (\d+\.\d+\.\d+\.\d+)", result.stdout):
+        if address.startswith(("127.", "169.254.")) or address in found:
+            continue
+        found.append(address)
+    return sorted(found)
+
+
+def required_sans():
+    return sorted(set(CERT_NAMES) | {"127.0.0.1"} | set(lan_addresses()))
+
+
+def cert_sans(path):
+    """The names and addresses a certificate covers, or None when it cannot be read."""
+    result = run(["openssl", "x509", "-noout", "-text", "-in", path])
+    if result.returncode != 0:
+        return None
+    return set(re.findall(r"(?:DNS|IP Address):\s*([^,\s]+)", result.stdout))
+
+
+def cert_not_after(path):
+    result = run(["openssl", "x509", "-noout", "-enddate", "-in", path])
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip().split("=", 1)[-1]
+
+
+def cert_is_fresh(path, wanted):
+    """True when the certificate on disk is still good for every address we need. -checkend asks
+    openssl itself whether it expires within the window, so no date is parsed here."""
+    if not (os.path.exists(path) and os.path.exists(KEY_FILE)):
+        return False
+    if run(["openssl", "x509", "-noout", "-checkend", str(CERT_RENEW_SECONDS),
+            "-in", path]).returncode != 0:
+        return False
+    present = cert_sans(path)
+    return present is not None and set(wanted) <= present
+
+
+def write_certificate(command, wanted):
+    alt = "\n".join(
+        f"IP.{index} = {value}" if re.fullmatch(r"[\d.]+", value) else f"DNS.{index} = {value}"
+        for index, value in enumerate(wanted, start=1))
+    os.makedirs(SECRETS, exist_ok=True)
+    handle, config = tempfile.mkstemp(prefix="nutrevo-cert-", suffix=".cnf")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as fh:
+            fh.write(CERT_CONFIG % alt)
+        result = run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-sha256", "-nodes",
+                      "-days", str(CERT_DAYS), "-config", config,
+                      "-keyout", KEY_FILE, "-out", CERT_FILE])
+    finally:
+        os.unlink(config)
+    if result.returncode != 0:
+        errors = [line for line in result.stderr.splitlines() if line.strip()]
+        fail(command, "openssl non è riuscito a generare il certificato: "
+                      + (errors[-1] if errors else "nessuna uscita"), 2)
+    # The private key is a secret: 600, like infra/.env. The certificate keeps it company.
+    os.chmod(KEY_FILE, 0o600)
+    os.chmod(CERT_FILE, 0o600)
+
+
+def ensure_certificate(command):
+    """Generates the gateway's certificate when there is none, when it is about to expire, or when
+    the Mac has an address it does not cover. Otherwise it leaves it exactly as it is: a new
+    certificate means a new exception to accept on every phone."""
+    if shutil.which("openssl") is None:
+        fail(command, "openssl non trovato: serve per il certificato del gateway locale", 2)
+    wanted = required_sans()
+    generated = not cert_is_fresh(CERT_FILE, wanted)
+    if generated:
+        # The addresses already covered are kept: virtual interfaces come and go on a Mac, and a
+        # certificate that dropped one would be regenerated again on the next start, which means
+        # the exception accepted on the phone yesterday is worth nothing today. Union, so the
+        # second run after a new interface appears finds nothing left to do.
+        write_certificate(command, sorted(set(wanted) | (cert_sans(CERT_FILE) or set())))
+    return {"path": rel(CERT_FILE), "generated": generated,
+            "selfSigned": True, "notAfter": cert_not_after(CERT_FILE),
+            "addresses": sorted(cert_sans(CERT_FILE) or [])}
+
+
+# The certificate is self-signed on purpose, so nothing on this machine trusts it: the probes of
+# this script check that nginx answers, not who signed it. Browsers get the exception once.
+UNVERIFIED = ssl.create_default_context()
+UNVERIFIED.check_hostname = False
+UNVERIFIED.verify_mode = ssl.CERT_NONE
+
+CERT_NOTICE = ("il certificato del gateway è autofirmato: al primo accesso da telefono il browser "
+               "mostra un avviso di sicurezza e va accettata l'eccezione una volta sola")
 
 PLACEHOLDER = "unset"
 
@@ -313,7 +454,8 @@ def port_busy(port):
 
 def probe(url):
     """HTTP status of a URL of the stack, or None when nothing answers."""
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),
+                                         urllib.request.HTTPSHandler(context=UNVERIFIED))
     try:
         with opener.open(url, timeout=5) as response:
             return response.status
@@ -425,14 +567,22 @@ def describe(values, current):
                               "apiUpstream": values.get("NV_API_UPSTREAM", "backend:3002")})
     services["backend"].update({"port": backend_port, "bind": "127.0.0.1"})
     if services["nginx"]["status"] == "running":
-        base = f"http://localhost:{web_port}"
+        # https: the gateway speaks TLS now, and the certificate is self-signed, so the probe does
+        # not verify it. A plain http request here would come back as the 497 redirect.
+        base = f"https://localhost:{web_port}"
         services["nginx"]["probe"] = {"/": probe(base + "/"), "/api/health": probe(base + "/api/health")}
+        services["nginx"]["tls"] = {"selfSigned": True, "certificate": rel(CERT_FILE),
+                                    "notAfter": cert_not_after(CERT_FILE)}
     if services["backend"]["status"] == "running":
         services["backend"]["probe"] = {"/api/health": probe(f"http://127.0.0.1:{backend_port}/api/health")}
     mongo = mongo_state()
     return {
         "services": services,
-        "webUrl": f"http://localhost:{web_port}/",
+        "webUrl": f"https://localhost:{web_port}/",
+        # Every address of the Mac, because only the reader knows which of them the phone can
+        # reach: guessing one would print a virtual interface as often as the LAN.
+        "webUrlsFromPhone": [f"https://{address}:{web_port}/" for address in lan_addresses()],
+        "certificate": CERT_NOTICE,
         "webBuild": os.path.isfile(WEB_BUILD),
         # Read only: the shared Mongo, shown so a failure is obvious, never acted upon.
         "sharedMongo": {"container": MONGO_CONTAINER,
@@ -445,6 +595,15 @@ def describe(values, current):
         # The provider, never the key: only whether one is configured at all.
         "ai": {"provider": real(values, "NUTREVO_AI_PROVIDER") or "fake",
                "apiKeySet": bool(real(values, "NUTREVO_AI_API_KEY"))},
+        # Where the «password dimenticata» link goes: `none` throws it away, `console` prints it
+        # on the backend's terminal, token included. Shown because a stack where the link goes
+        # nowhere looks broken from the outside, and this is the one line that says it is not.
+        "passwordReset": {"delivery": real(values, "NUTREVO_PASSWORD_RESET_DELIVERY") or "none",
+                          "url": real(values, "NUTREVO_PASSWORD_RESET_URL") or None},
+        # Which sign-in providers the backend offers: `fake` mounts the whole round trip without
+        # network, `real` uses Google and Apple, `none` offers nothing. The keys are never read
+        # here, only the choice.
+        "oauth": {"provider": real(values, "NUTREVO_OAUTH_PROVIDER") or "fake"},
     }
 
 
@@ -460,6 +619,8 @@ def cmd_up(args):
     backend = args == ["--backend"]
     require_docker("up")
     env_created, env_added = ensure_env("up")
+    # Before compose: nginx will not start without the certificate it is told to read.
+    certificate = ensure_certificate("up")
     require_mongo("up")
     current = states()
     refuse_foreign("up", current)
@@ -482,12 +643,19 @@ def cmd_up(args):
                "backend": backend}
     payload.update(describe(read_env(ENV_FILE), current))
     payload.update({"envCreated": env_created, "envKeysAdded": env_added, "appLogin": login,
+                    "tls": certificate, "notice": CERT_NOTICE,
                     "seconds": round(time.time() - start, 1), "log": rel(LOG)})
     if not payload["webBuild"]:
         payload["warning"] = ("frontend/apps/web/dist/index.html manca: nginx risponde 404 finché "
                               "non gira `npm run build -w @nutrevo/web`")
     if not payload["ok"]:
         payload["error"] = (result.stderr.strip().splitlines() or ["lo stack non è diventato healthy"])[-1]
+    # The address and the one line about the certificate go to stderr, so stdout stays the single
+    # JSON line everything else of this script prints. Whoever does not know that the certificate
+    # is self-signed thinks the deploy is broken the first time the phone complains.
+    sys.stderr.write(f"{payload['webUrl']}  —  dal telefono: "
+                     f"{' '.join(payload['webUrlsFromPhone']) or '(nessun indirizzo di rete)'}\n"
+                     f"{CERT_NOTICE}\n")
     emit(payload, 0 if payload["ok"] else 1)
 
 

@@ -1,0 +1,30 @@
+/* ChipGroup — one scrolling row, with the bar hidden and nothing else lost. */
+
+.nv-ChipGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-space-sm);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  /* The focus ring of the first and last chip must not be clipped away. */
+  padding: var(--nv-focus-ring-width) var(--nv-space-xs);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overscroll-behavior-x: contain;
+}
+
+.nv-ChipGroup::-webkit-scrollbar {
+  display: none;
+}
+
+.nv-ChipGroup > * {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-ChipGroup {
+    scroll-behavior: auto;
+  }
+}

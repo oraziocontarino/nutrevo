@@ -36,6 +36,36 @@ const WEB_ONLY: readonly Exception[] = [
     reason:
       "translates react-aria's `Selection`, a type that does not exist on React Native",
   },
+  {
+    name: "Drawer",
+    reason:
+      "on a phone the primary navigation is the TabBar; a drawer stacked over a tab bar gives two answers to «where am I»",
+  },
+  {
+    name: "DrawerProps",
+    reason: "the props of Drawer, which exists on the web only by decision",
+  },
+  {
+    name: "DrawerSide",
+    reason: "the side a Drawer comes from, and Drawer is web only by decision",
+  },
+  {
+    name: "Menu",
+    reason:
+      "a dropdown anchored to a point is a pointer idea; on a phone the same choices are a Sheet, which a thumb can reach",
+  },
+  {
+    name: "MenuProps",
+    reason: "the props of Menu, which exists on the web only by decision",
+  },
+  {
+    name: "MenuItemSpec",
+    reason: "an entry of Menu, which exists on the web only by decision",
+  },
+  {
+    name: "MenuPlacement",
+    reason: "where a Menu opens, and Menu is web only by decision",
+  },
 ];
 
 const MOBILE_ONLY: readonly Exception[] = [
@@ -162,10 +192,36 @@ describe("web and mobile export the same names", () => {
       "IngredientList",
       "RankingRow",
       "BarcodeScanner",
+      // The shell: what a responsive layout is built from.
+      "AppBar",
+      "TabBar",
+      "IconButton",
+      "Icon",
+      "FilterChip",
+      "ChipGroup",
+      "Sheet",
+      "Avatar",
+      "Divider",
     ];
     for (const component of inventory) {
       expect(web).toContain(component);
       expect(mobile).toContain(component);
+    }
+  });
+
+  /*
+   * The asymmetry of the shell, asserted rather than described. The rule of
+   * this package is that the inventory is the same on both sides, so the two
+   * components that are not have to stay deliberate: if someone later adds a
+   * mobile `Drawer`, this turns red and the decision gets reopened out loud
+   * instead of being eroded in silence.
+   */
+  it("keeps the drawer and the dropdown menu off the phone on purpose", () => {
+    for (const name of ["Drawer", "Menu"]) {
+      expect(web).toContain(name);
+      expect(mobile).not.toContain(name);
+      const declared = WEB_ONLY.find((e) => e.name === name);
+      expect(declared?.reason ?? "").toMatch(/TabBar|Sheet/);
     }
   });
 });

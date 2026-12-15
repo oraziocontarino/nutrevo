@@ -55,6 +55,9 @@ export const API_ERROR_WHITELIST: readonly ApiErrorWhitelistEntry[] = [
   {
     endpoint: [
       "login",
+      "register",
+      "requestPasswordReset",
+      "resetPassword",
       "submitReviewEdit",
       "createLookup",
       "updateDietaryPreferences",
@@ -63,6 +66,48 @@ export const API_ERROR_WHITELIST: readonly ApiErrorWhitelistEntry[] = [
     code: "validation_failed",
     reason:
       "Un 422 porta `ValidationProblem.issues` con il `path` puntato di ogni campo: il form li riversa uno per uno con `setError`, sotto il campo che li riguarda",
+  },
+  {
+    endpoint: "register",
+    status: 409,
+    code: "email_taken",
+    reason:
+      "`useRegisterForm` mette l'errore sotto il campo email della schermata di registrazione, dove si rimedia cambiando indirizzo o andando all'accesso: un avviso di sistema lascerebbe il campo pulito",
+  },
+  {
+    endpoint: "changePassword",
+    status: 422,
+    code: "wrong_password",
+    reason:
+      "`useChangePasswordForm` mette l'errore sotto il campo della password in corso, nella schermata di cambio password: è l'unico campo che l'utente può correggere",
+  },
+  {
+    endpoint: "resetPassword",
+    status: 400,
+    code: "reset_token_invalid",
+    reason:
+      "La pagina di reimpostazione (`useResetPasswordForm`, `failure`) dice che il collegamento non è valido e offre di richiederne un altro: non è un guasto di rete ed è il campo nessuno a sbagliare",
+  },
+  {
+    endpoint: "resetPassword",
+    status: 410,
+    code: "reset_token_expired",
+    reason:
+      "Il collegamento dell'email è scaduto: la pagina di reimpostazione (`useResetPasswordForm`, `failure`) lo dice e rimanda alla richiesta di un nuovo collegamento",
+  },
+  {
+    endpoint: "completeOAuth",
+    status: 400,
+    code: "oauth_state_invalid",
+    reason:
+      "La pagina di ritorno dal fornitore (`useOAuthSignIn`, `complete`) dice che l'accesso non si è concluso e offre di ricominciare: lo `state` non combacia, e riprovare è l'unica cosa da fare",
+  },
+  {
+    endpoint: "completeOAuth",
+    status: 409,
+    code: "email_taken",
+    reason:
+      "Il fornitore non ha dichiarato verificata quell'email, quindi non la colleghiamo a un account che esiste già: la pagina di ritorno (`OAuthCallbackScreen`) spiega di entrare con la password e collegare il fornitore dal profilo, che non è un guasto ma l'unica strada",
   },
   {
     endpoint: "addFavorite",

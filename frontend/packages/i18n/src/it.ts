@@ -20,6 +20,15 @@ import { method } from "./text/method.js";
 import { alternatives, rankings } from "./text/discovery.js";
 import { favorites, history, preferences } from "./text/me.js";
 import { login } from "./text/login.js";
+import {
+  changePassword,
+  forgotPassword,
+  oauth,
+  register,
+  resetPassword,
+} from "./text/auth.js";
+import { filters } from "./text/filters.js";
+import { auth, mine, profile } from "./text/account.js";
 
 export const it = {
   app,
@@ -36,5 +45,14 @@ export const it = {
   favorites,
   preferences,
   login,
+  register,
+  forgotPassword,
+  resetPassword,
+  changePassword,
+  oauth,
+  filters,
   admin,
+  auth,
+  mine,
+  profile,
 } as const;

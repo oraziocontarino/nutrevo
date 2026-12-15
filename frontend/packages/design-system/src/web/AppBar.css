@@ -1,0 +1,52 @@
+/* AppBar — three slots, stuck to the top, clear of the notch. */
+
+.nv-AppBar {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-space-sm);
+  /* The notch: zero everywhere that has not got one. */
+  padding-top: calc(var(--nv-space-sm) + var(--nv-safe-area-top));
+  padding-right: calc(var(--nv-space-md) + var(--nv-safe-area-right));
+  padding-bottom: var(--nv-space-sm);
+  padding-left: calc(var(--nv-space-md) + var(--nv-safe-area-left));
+  background-color: var(--nv-color-surface-raised);
+  border-bottom: var(--nv-border-width-hairline) solid var(--nv-color-border);
+  font-family: var(--nv-type-family-sans);
+  color: var(--nv-color-text);
+}
+
+.nv-AppBar--sticky {
+  position: sticky;
+  top: 0;
+  z-index: var(--nv-z-sticky);
+}
+
+.nv-AppBar-slot {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-space-xs);
+  flex: none;
+}
+
+.nv-AppBar-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--nv-type-size-lg);
+  font-weight: var(--nv-type-weight-semibold);
+  line-height: var(--nv-type-line-height-tight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A heading handed in by the application must not bring its own margins. */
+.nv-AppBar-title > :is(h1, h2, h3) {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+.nv-AppBar-end {
+  justify-content: flex-end;
+}

@@ -60,6 +60,14 @@
   --nv-z-overlay: 1200;
   --nv-z-modal: 1300;
   --nv-z-toast: 1400;
+  --nv-breakpoint-sm: 480px;
+  --nv-breakpoint-md: 768px;
+  --nv-breakpoint-lg: 1024px;
+  --nv-breakpoint-xl: 1280px;
+  --nv-safe-area-top: env(safe-area-inset-top, 0px);
+  --nv-safe-area-right: env(safe-area-inset-right, 0px);
+  --nv-safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --nv-safe-area-left: env(safe-area-inset-left, 0px);
   --nv-color-surface: #fbfcfb;
   --nv-color-surface-raised: #ffffff;
   --nv-color-surface-sunken: #edf1ef;

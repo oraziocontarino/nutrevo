@@ -87,3 +87,28 @@ Same files, same model. `FormField` goes inside the RAC field, as in its doc com
 
 `Grade`, `Level`, `Direction`, `AdditiveRisk` and `Size` come from `./types`;
 `ListBoxSelection` and its two pure converters come from `./listBoxSelection`.
+
+## The shell
+
+The pieces a responsive layout is built from. They were added so that a narrow
+window could stop being a squashed sidebar: a drawer, a bottom tab bar, a sheet.
+
+| Component    | Props                                                                                                                                                                                                                 |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AppBar`     | `start?: ReactNode, title?: ReactNode, end?: ReactNode, isSticky?: boolean` (default `true`; reserves `env(safe-area-inset-top)`)                                                                                      |
+| `Drawer`     | `title: string, isOpen: boolean, onOpenChange(v: boolean), side?: "start" \| "end", isDismissable?: boolean, headerEnd?: ReactNode, children` — `Modal` + `Dialog`, animated from `[data-entering]`/`[data-exiting]`  |
+| `Sheet`      | `title: string, isOpen, onOpenChange(v), isDismissable?, children, footer?: ReactNode` — the same build, rising from the bottom, body scrolling inside `max-height`                                                    |
+| `TabBar`     | `label: string, items: { key, label, icon: IconName, href? }[], selectedKey?: string, onSelect?(key), renderItem?(p: TabBarItemRenderProps)` — `renderItem` is how react-router's `NavLink` gets in without a dependency |
+| `Menu`       | `label: string, trigger: ReactNode (a RAC button), items: { key, label, icon?, isDestructive?, isDisabled? }[], onAction(key), placement?: "bottom start" \| "bottom end" \| "top start" \| "top end"`                  |
+| `IconButton` | `label: string` (**required**: it is `aria-label`, and `aria-label` is taken off the accepted props), `icon: IconName, variant?, size?`, plus RAC `Button` props                                                        |
+| `Icon`       | `name: IconName, size?: Size` — a closed set of sixteen glyphs from `tokens/iconPaths.ts`, `currentColor`, always `aria-hidden`                                                                                        |
+| `FilterChip` | `label: string, isSelected: boolean, onChange(v: boolean), count?: number, isDisabled?` — on `ToggleButton`; selected shows a tick and a full border, never colour alone                                               |
+| `ChipGroup`  | `label: string, children` — `role="group"`, scrolls sideways with `scroll-snap`, scrollbar hidden, no `tabindex`: the chips are buttons, so the keyboard already reaches them                                          |
+| `Avatar`     | `initials: string, label?: string, size?: Size` — without `label` the circle is `aria-hidden`, which is right next to the name written in full                                                                         |
+| `Divider`    | `orientation?: "horizontal" \| "vertical"` — RAC's `Separator`                                                                                                                                                        |
+
+Two tokens arrived with them. `safeArea` generates `--nv-safe-area-{top,right,bottom,left}`,
+each with its `, 0px` fallback, and `env()` resolves where the variable is used, so
+they work. `breakpoints` generates `--nv-breakpoint-{sm,md,lg,xl}` **as documentation
+only**: a `@media` cannot read a custom property and drops the whole block in silence,
+so a query writes the number out, in rem, with the token named in a comment above it.

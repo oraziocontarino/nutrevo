@@ -9,6 +9,7 @@
  * assisted search, the rankings — and `baseScenario` everywhere else.
  */
 import {
+  authProvidersMock,
   listProductsMock,
   loginMock,
   productAlternativesMock,
@@ -23,6 +24,9 @@ import type { AnyMock } from "../types";
 
 export const loggedOutScenario: readonly AnyMock[] = [
   loginMock(),
+  // Two providers configured. A test that wants the other world — a deployment with
+  // no keys at all — appends `authProvidersMock([])`, which wins at equal priority.
+  authProvidersMock(),
   listProductsMock([aProduct()]),
   productMock(),
   productEvaluationMock(),

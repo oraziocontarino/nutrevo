@@ -12,6 +12,19 @@ import {
 import type { DietaryPreferences as Preferences } from "@nutrevo/contracts";
 import type { QueryError } from "../queryError.js";
 
+export interface DietaryPreferencesOptions {
+  /**
+   * Don't ask at all.
+   *
+   * `/api/me/preferences` is a **private** endpoint: asked while nobody is signed
+   * in it answers 401, and a 401 is what the api-client reads as an expired
+   * session — a guest would be told they had been signed out of an account they
+   * never had. Whoever mounts this hook outside a guarded screen passes
+   * `skip: !isAuthenticated` and the question is never asked.
+   */
+  skip?: boolean;
+}
+
 export interface DietaryPreferences {
   preferences: Preferences | undefined;
   update: (next: Preferences) => void;
@@ -20,8 +33,12 @@ export interface DietaryPreferences {
   error: QueryError | undefined;
 }
 
-export function useDietaryPreferences(): DietaryPreferences {
-  const { data, isLoading, error } = useGetDietaryPreferencesQuery();
+export function useDietaryPreferences(
+  options: DietaryPreferencesOptions = {},
+): DietaryPreferences {
+  const { data, isLoading, error } = useGetDietaryPreferencesQuery(undefined, {
+    skip: options.skip ?? false,
+  });
   const [updatePreferences, { isLoading: isSaving }] =
     useUpdateDietaryPreferencesMutation();
 

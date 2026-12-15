@@ -138,6 +138,75 @@ describe("listProducts", () => {
     expect(page.items).toStrictEqual([]);
     expect(page.meta.total).toBe(0);
   });
+
+  it("filters on the claims of the label, read from one comma separated parameter", async () => {
+    const { products } = harness.app.repositories;
+    await products.insert(
+      aProduct({
+        brand: "Casa Felina",
+        name: "Indoor Sterilised",
+        species: "cat",
+        targets: ["neutered", "indoor"],
+      }),
+    );
+    await products.insert(
+      aProduct({
+        brand: "Valle Verde",
+        name: "Sterilised",
+        species: "cat",
+        targets: ["neutered"],
+      }),
+    );
+
+    const response = await harness.app.inject({
+      method: "GET",
+      url: "/api/products?targets=neutered,indoor",
+    });
+
+    expect(response.statusCode).toBe(200);
+    const page = ListProductsResponseSchema.parse(response.json());
+    // AND, all the way from the query string: the label that claims only one of the
+    // two is not an answer to «for a neutered cat *and* indoor».
+    expect(page.items.map((item) => item.brand)).toStrictEqual(["Casa Felina"]);
+  });
+
+  it("refuses an unknown target instead of quietly dropping it", async () => {
+    const response = await harness.app.inject({
+      method: "GET",
+      url: "/api/products?targets=neutered,inventato",
+    });
+
+    // A filter that ignores what it did not understand answers a question nobody
+    // asked, and the caller never finds out.
+    expect(response.statusCode).toBe(422);
+    expect(ProblemSchema.parse(response.json()).code).toBe("validation_failed");
+  });
+
+  it("filters on form, life stage and category together", async () => {
+    const { products } = harness.app.repositories;
+    await products.insert(
+      aProduct({ brand: "Secco Adulto", form: "dry", lifeStage: "adult" }),
+    );
+    await products.insert(
+      aProduct({
+        brand: "Umido Adulto",
+        name: "Umido",
+        form: "wet",
+        lifeStage: "adult",
+        category: "wet_complete",
+      }),
+    );
+
+    const response = await harness.app.inject({
+      method: "GET",
+      url: "/api/products?form=dry&lifeStage=adult&category=dry_complete",
+    });
+
+    const page = ListProductsResponseSchema.parse(response.json());
+    expect(page.items.map((item) => item.brand)).toStrictEqual([
+      "Secco Adulto",
+    ]);
+  });
 });
 
 describe("getProduct", () => {

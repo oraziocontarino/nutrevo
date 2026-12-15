@@ -12,6 +12,13 @@
  * released on unmount and whenever `isActive` turns false. A camera left on is
  * a defect that is only noticed on the user's own phone.
  *
+ * **Outside a secure context there is no camera at all.** On plain http, from an
+ * address that is not localhost, the browser does not expose
+ * `navigator.mediaDevices`: the call would throw a bare `TypeError` and the reader
+ * would be told «something went wrong». The component checks first and raises an
+ * error it can be recognised by, so the application can say what to do. The picture
+ * fallback keeps working there, and it is the only thing that does.
+ *
  * No new dependency: browser APIs only.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -41,6 +48,43 @@ const detectorConstructor = (): BarcodeDetectorConstructor | null => {
 
 const FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"] as const;
 const POLL_INTERVAL_MS = 250;
+
+/**
+ * `Error.name` of the two failures the application must word differently. They are
+ * plain names and not exported symbols on purpose: the application matches on the
+ * name, exactly as it already does for `NotAllowedError`.
+ */
+export const INSECURE_CONTEXT_ERROR = "NutrevoInsecureContextError";
+export const PLAYBACK_REFUSED_ERROR = "NutrevoPlaybackRefusedError";
+
+/** Reached through `Reflect`, because the DOM lib swears these always exist. */
+const hasGetUserMedia = (): boolean => {
+  const navigatorObject: unknown = Reflect.get(globalThis, "navigator");
+  if (typeof navigatorObject !== "object" || navigatorObject === null) {
+    return false;
+  }
+  const devices: unknown = Reflect.get(navigatorObject, "mediaDevices");
+  if (typeof devices !== "object" || devices === null) return false;
+  return typeof Reflect.get(devices, "getUserMedia") === "function";
+};
+
+/**
+ * The error to raise instead of touching a camera that cannot be touched, or `null`
+ * when the camera can be asked for. Exported for the test, which is the only way to
+ * see this branch without serving the page over plain http from another machine.
+ */
+export function cameraUnavailableError(): Error | null {
+  const isSecure: unknown = Reflect.get(globalThis, "isSecureContext");
+  const missing = !hasGetUserMedia();
+  if (isSecure !== false && !missing) return null;
+  const error = new Error(
+    isSecure === false
+      ? "Camera unavailable: the page is not a secure context, https is required"
+      : "Camera unavailable: navigator.mediaDevices.getUserMedia is missing",
+  );
+  error.name = INSECURE_CONTEXT_ERROR;
+  return error;
+}
 
 export type BarcodeScannerProps = {
   /** Called once, with the first barcode read. The scanner then stops. */
@@ -81,6 +125,15 @@ export function BarcodeScanner({
     }
 
     doneRef.current = false;
+
+    // Before anything is asked of a camera: on plain http there is none, and saying
+    // so is more useful than any failure further down.
+    const unavailable = cameraUnavailableError();
+    if (unavailable !== null) {
+      onError(unavailable);
+      return;
+    }
+
     const Detector = detectorConstructor();
     if (Detector === null) {
       // No decoder in this browser: only the picture fallback is left, and it
@@ -113,8 +166,27 @@ export function BarcodeScanner({
         return;
       }
       streamRef.current = stream;
-      if (videoRef.current !== null) videoRef.current.srcObject = stream;
+      const video = videoRef.current;
       setIsCameraLive(true);
+      if (video !== null) {
+        // `muted` as a React property does not always become the attribute in time
+        // for the first frame, and iOS refuses to start a video that is not muted.
+        video.muted = true;
+        video.srcObject = stream;
+        // `autoPlay` is not enough when the stream is assigned after mount: iOS
+        // Safari leaves the preview frozen. A refused playback is NOT a refused
+        // permission — the stream is there, only the element did not start — so it
+        // travels under a name of its own and the reader gets a different sentence.
+        try {
+          await video.play();
+        } catch (reason: unknown) {
+          const error = new Error(
+            `Camera preview did not start: ${String(reason)}`,
+          );
+          error.name = PLAYBACK_REFUSED_ERROR;
+          onError(error);
+        }
+      }
       timer = setInterval(() => {
         void readFrame().catch((reason: unknown) => {
           onError(reason instanceof Error ? reason : new Error(String(reason)));

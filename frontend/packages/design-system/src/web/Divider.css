@@ -1,0 +1,20 @@
+/* Divider — one hairline, in either direction. */
+
+.nv-Divider {
+  border: none;
+  margin: 0;
+  background-color: var(--nv-color-border);
+  flex: none;
+}
+
+.nv-Divider--horizontal {
+  width: 100%;
+  height: var(--nv-border-width-hairline);
+}
+
+.nv-Divider--vertical {
+  align-self: stretch;
+  width: var(--nv-border-width-hairline);
+  /* A rule between two controls should not be taller than they are. */
+  min-height: var(--nv-icon-size-lg);
+}

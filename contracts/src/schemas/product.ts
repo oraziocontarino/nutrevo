@@ -73,6 +73,30 @@ export const ProductCategorySchema = z
 
 export type ProductCategory = z.infer<typeof ProductCategorySchema>;
 
+/**
+ * What a label declares the food is targeted at.
+ *
+ * These are the claims a bag actually prints — «per gatti sterilizzati», «indoor»,
+ * «controllo del peso» — not a taste and not a marketing line. The list is closed
+ * because the catalogue filters on it, and a free string would filter on nothing.
+ */
+export const ProductTargetSchema = z
+  .enum([
+    "neutered",
+    "weight_control",
+    "sensitive_digestion",
+    "hairball",
+    "indoor",
+    "hypoallergenic",
+    "joint_support",
+  ])
+  .openapi("ProductTarget", {
+    description: "A claim the label makes about who the food is for",
+    example: "neutered",
+  });
+
+export type ProductTarget = z.infer<typeof ProductTargetSchema>;
+
 /** Where a piece of the product came from, so an evaluation can be traced back. */
 export const SourceRefSchema = z
   .object({
@@ -229,6 +253,11 @@ export const ProductSchema = z
         description: "EAN or UPC, digits only",
         example: "8012345678903",
       }),
+    targets: z.array(ProductTargetSchema).openapi({
+      description:
+        "The claims the label makes about who the food is for. Always present: an empty array means the label declares none. It is never `undefined`, so no client has to tell «missing» from «none».",
+      example: ["neutered", "indoor"],
+    }),
     recipe: RecipeSchema,
     analyticalConstituents: AnalyticalConstituentsSchema,
     sources: z
@@ -283,7 +312,61 @@ export const ProductPathParamsSchema = z
 
 export type ProductPathParams = z.infer<typeof ProductPathParamsSchema>;
 
-/** What `listProducts` accepts. */
+/** How a list of targets travels in the query string. */
+const TARGETS_CSV_EXAMPLE = "neutered,indoor";
+
+/**
+ * The `targets` query parameter: one string, comma separated.
+ *
+ * It stays a single string rather than a repeated parameter because that is what the
+ * RTK Query codegen turns into one plain argument, and because an URL a reader can
+ * copy and send to a friend is part of the feature: `?targets=neutered,indoor`.
+ *
+ * An unknown value is refused, it is not quietly dropped: a filter that silently
+ * ignores what it did not understand answers a question nobody asked.
+ */
+const TargetsCsvSchema = z
+  .string()
+  .transform((value, ctx): ProductTarget[] => {
+    const trimmed = value.trim();
+    if (trimmed === "") {
+      return [];
+    }
+    const targets: ProductTarget[] = [];
+    for (const entry of trimmed.split(",")) {
+      const parsed = ProductTargetSchema.safeParse(entry.trim());
+      if (!parsed.success) {
+        ctx.addIssue({
+          code: "custom",
+          message: `\`${entry.trim()}\` is not one of ${ProductTargetSchema.options.join(", ")}`,
+        });
+        return z.NEVER;
+      }
+      if (!targets.includes(parsed.data)) {
+        targets.push(parsed.data);
+      }
+    }
+    return targets;
+  })
+  // `.optional()` sits outside the transform on purpose: that way the key itself is
+  // optional in the inferred query type, and a caller that filters on nothing writes
+  // nothing at all.
+  .optional()
+  .openapi({
+    type: "string",
+    description: `Comma separated list of \`ProductTarget\`, for example \`${TARGETS_CSV_EXAMPLE}\`. Several targets are combined with **AND**: a product is kept only when its \`targets\` hold **all** of them. An unknown value is a 422, and the order does not matter.`,
+    example: TARGETS_CSV_EXAMPLE,
+  });
+
+/**
+ * What `listProducts` accepts.
+ *
+ * There is **no filter by grade here, and it is a deliberate renunciation.** The
+ * catalogue reads one collection; filtering on the grade would mean joining the
+ * evaluations into this route for a job the rankings already do, since they are
+ * ordered by `overallScore` by definition. Whoever wants «the best dry food for
+ * neutered cats» asks `getRanking`, not `listProducts`.
+ */
 export const ListProductsQuerySchema = PaginationQuerySchema.extend({
   search: z.string().min(1).optional().openapi({
     description: "Free text matched against brand and name",
@@ -292,6 +375,16 @@ export const ListProductsQuerySchema = PaginationQuerySchema.extend({
   species: SpeciesSchema.optional().openapi({
     description: "Keep only the food made for this animal",
   }),
+  form: ProductFormSchema.optional().openapi({
+    description: "Keep only the food presented this way",
+  }),
+  lifeStage: LifeStageSchema.optional().openapi({
+    description: "Keep only the food the label claims for this life stage",
+  }),
+  category: ProductCategorySchema.optional().openapi({
+    description: "Keep only the food of this kind",
+  }),
+  targets: TargetsCsvSchema,
 }).openapi("ListProductsQuery");
 
 export type ListProductsQuery = z.infer<typeof ListProductsQuerySchema>;

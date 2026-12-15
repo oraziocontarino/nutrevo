@@ -100,6 +100,8 @@ describe("the api error middleware", () => {
           email: "sara@example.com",
           displayName: "Sara",
           role: "user",
+          hasPassword: true,
+          linkedProviders: [],
         },
       }),
     );
@@ -168,6 +170,8 @@ describe("the api error middleware", () => {
           email: "sara@example.com",
           displayName: "Sara",
           role: "user",
+          hasPassword: true,
+          linkedProviders: [],
         },
       }),
     );

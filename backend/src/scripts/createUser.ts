@@ -72,7 +72,13 @@ export interface CreateUserInput {
  * must have to be usable at `POST /api/auth/login`. Writing a regular expression here
  * would be writing a second, quietly different, set of rules.
  */
-const CreateUserInputSchema = SessionUserSchema.omit({ id: true }).extend({
+const CreateUserInputSchema = SessionUserSchema.omit({
+  id: true,
+  // The two the command does not ask for: it always opens an account with a
+  // password and no provider linked to it, which is what the repository writes.
+  hasPassword: true,
+  linkedProviders: true,
+}).extend({
   password: LoginRequestSchema.shape.password,
 });
 

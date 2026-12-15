@@ -40,7 +40,11 @@ import { RequireAuth } from "../shell/guards";
 import { Screen, ScreenHeader, Section } from "../components/Screen";
 
 export function PreferencesScreen() {
-  return <RequireAuth>{() => <PreferencesForm />}</RequireAuth>;
+  return (
+    <RequireAuth signInTitle={it.auth.preferencesTitle}>
+      {() => <PreferencesForm />}
+    </RequireAuth>
+  );
 }
 
 function PreferencesForm() {

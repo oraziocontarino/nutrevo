@@ -47,8 +47,8 @@ async function storedHashOf(email: string): Promise<string> {
   const stored = await createRepositories(mongo.db).users.byEmailWithHash(
     email,
   );
-  if (stored === null) {
-    throw new Error(`No account was written for ${email}`);
+  if (stored === null || stored.passwordHash === null) {
+    throw new Error(`No account with a password was written for ${email}`);
   }
   return stored.passwordHash;
 }

@@ -12,6 +12,7 @@
  */
 import {
   addFavoriteMock,
+  authProvidersMock,
   currentUserMock,
   deleteHistoryEntryMock,
   dietaryPreferencesMock,
@@ -33,8 +34,11 @@ import { aUser } from "../factories/auth";
 import type { AnyMock } from "../types";
 
 export const baseScenario: readonly AnyMock[] = [
-  // auth
+  // auth. The providers are asked by the sign in and sign up screens before they
+  // draw themselves, and a session that ends lands on one of the two: without this
+  // brick a test that is about something else fails on a call nobody foresaw.
   loginMock(),
+  authProvidersMock(),
   currentUserMock(aUser()),
 
   // catalogue

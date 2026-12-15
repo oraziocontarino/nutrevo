@@ -1,0 +1,126 @@
+/*
+ * Sheet — backdrop, panel, grabber, heading, scrolling body, footer.
+ * Entrance and exit are drawn from RAC's [data-entering] and [data-exiting].
+ */
+
+.nv-Sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--nv-z-modal);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background-color: var(--nv-color-scrim);
+}
+
+.nv-Sheet-overlay[data-entering] {
+  animation: nv-Sheet-fade-in var(--nv-duration-normal) ease forwards;
+}
+
+.nv-Sheet-overlay[data-exiting] {
+  animation: nv-Sheet-fade-in var(--nv-duration-fast) ease reverse forwards;
+}
+
+.nv-Sheet-modal {
+  display: flex;
+  width: 100%;
+  /* Geometry of the panel: never taller than this, and never wider than a
+     comfortable reading column on a desktop. */
+  max-width: 640px;
+  max-height: 85vh;
+  background-color: var(--nv-color-surface-raised);
+  border-top-left-radius: var(--nv-radius-xl);
+  border-top-right-radius: var(--nv-radius-xl);
+  box-shadow: var(--nv-shadow-lg);
+}
+
+.nv-Sheet-modal[data-entering] {
+  animation: nv-Sheet-up var(--nv-duration-normal) ease forwards;
+}
+
+.nv-Sheet-modal[data-exiting] {
+  animation: nv-Sheet-up var(--nv-duration-fast) ease reverse forwards;
+}
+
+.nv-Sheet {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: var(--nv-space-md);
+  padding: var(--nv-space-sm) var(--nv-space-lg)
+    calc(var(--nv-space-xl) + var(--nv-safe-area-bottom));
+  font-family: var(--nv-type-family-sans);
+  color: var(--nv-color-text);
+  outline: none;
+}
+
+.nv-Sheet[data-focus-visible] {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: calc(-1 * var(--nv-focus-ring-offset));
+}
+
+.nv-Sheet-grabber {
+  flex: none;
+  align-self: center;
+  /* The handle's own geometry: the usual thumb-wide bar. */
+  width: 36px;
+  height: 4px;
+  border-radius: var(--nv-radius-pill);
+  background-color: var(--nv-color-border);
+}
+
+.nv-Sheet-heading {
+  flex: none;
+  margin: 0;
+  font-size: var(--nv-type-size-lg);
+  font-weight: var(--nv-type-weight-semibold);
+  line-height: var(--nv-type-line-height-tight);
+}
+
+.nv-Sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  font-size: var(--nv-type-size-md);
+  line-height: var(--nv-type-line-height-normal);
+}
+
+.nv-Sheet-footer {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--nv-space-sm);
+}
+
+@keyframes nv-Sheet-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nv-Sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* Reduced motion: it fades instead of travelling, and still animates, so the
+   `animationend` RAC waits for before unmounting still fires. */
+@media (prefers-reduced-motion: reduce) {
+  .nv-Sheet-overlay[data-entering],
+  .nv-Sheet-overlay[data-exiting],
+  .nv-Sheet-modal[data-entering],
+  .nv-Sheet-modal[data-exiting] {
+    animation-name: nv-Sheet-fade-in;
+    animation-duration: var(--nv-duration-fast);
+  }
+}

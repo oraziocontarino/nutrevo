@@ -1,0 +1,100 @@
+/* Menu — the popover panel and its entries. */
+
+.nv-Menu-popover {
+  /* The panel's own geometry: wide enough for a label, never a second column. */
+  min-width: 200px;
+  max-width: 320px;
+  background-color: var(--nv-color-surface-raised);
+  border: var(--nv-border-width-hairline) solid var(--nv-color-border);
+  border-radius: var(--nv-radius-md);
+  box-shadow: var(--nv-shadow-lg);
+  overflow: hidden;
+}
+
+.nv-Menu-popover[data-entering] {
+  animation: nv-Menu-in var(--nv-duration-fast) ease forwards;
+}
+
+.nv-Menu-popover[data-exiting] {
+  animation: nv-Menu-in var(--nv-duration-fast) ease reverse forwards;
+}
+
+.nv-Menu {
+  display: flex;
+  flex-direction: column;
+  padding: var(--nv-space-xs);
+  font-family: var(--nv-type-family-sans);
+  outline: none;
+}
+
+.nv-Menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-space-sm);
+  /* A pointer target here, but never below the touch floor on a touch screen. */
+  min-height: var(--nv-control-size-sm);
+  padding: var(--nv-space-xs) var(--nv-space-sm);
+  border-radius: var(--nv-radius-sm);
+  color: var(--nv-color-text);
+  font-size: var(--nv-type-size-sm);
+  line-height: var(--nv-type-line-height-tight);
+  cursor: pointer;
+  outline: none;
+}
+
+@media (pointer: coarse) {
+  .nv-Menu-item {
+    min-height: var(--nv-control-size-lg);
+  }
+}
+
+.nv-Menu-item--destructive {
+  color: var(--nv-color-danger);
+}
+
+.nv-Menu-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nv-Menu-item[data-hovered] {
+    background-color: var(--nv-color-surface-sunken);
+  }
+}
+
+/* RAC moves [data-focused] with the keyboard as well as the pointer: it is
+   what tells the reader which entry Enter would take. */
+.nv-Menu-item[data-focused] {
+  background-color: var(--nv-color-surface-sunken);
+}
+
+.nv-Menu-item[data-focus-visible] {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: calc(-1 * var(--nv-focus-ring-offset));
+}
+
+.nv-Menu-item[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@keyframes nv-Menu-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-Menu-popover[data-entering],
+  .nv-Menu-popover[data-exiting] {
+    animation-duration: var(--nv-duration-instant);
+  }
+}

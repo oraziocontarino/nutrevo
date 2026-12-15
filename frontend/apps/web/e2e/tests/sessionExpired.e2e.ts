@@ -3,8 +3,9 @@
  *
  * The whole chain is under test: the call is refused, the base query spends the
  * refresh token once, the renewal is refused too, the middleware ends the session
- * and says so, and the guard of the route does the rest. No screen writes a line of
- * that.
+ * and says so, and the error bridge of the shell does the rest. No screen writes a
+ * line of that — and no route guard either: a guard now shows the invitation to sign
+ * in where the reader already is, it is the ended session that moves them.
  */
 import { paths } from "../../src/app/paths";
 import { it as words, translate } from "../../src/i18n/it";
@@ -33,7 +34,7 @@ test("a 401 ends the session and sends the reader back to the sign in page", asy
     refreshRefusedMock(),
   ]);
 
-  await page.goto(paths.favorites);
+  await page.goto(paths.mineFavorites);
 
   await expect(page).toHaveURL(paths.login);
   await expect(

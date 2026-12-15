@@ -1,0 +1,19 @@
+/* FilterSheet — four titled rows of chips inside the design system's `Sheet`.
+
+   Nothing here touches the chips themselves: the selected state is drawn by
+   `FilterChip` (tick, full border, colour — in that order), and overriding it from
+   the app would be exactly the mistake of telling a state by colour alone. */
+
+.nvw-FilterSheet-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-xs);
+  padding-block: var(--nv-space-sm);
+}
+
+.nvw-FilterSheet-groupLabel {
+  margin: var(--nv-space-none);
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-sm);
+  font-weight: var(--nv-type-weight-semibold);
+}

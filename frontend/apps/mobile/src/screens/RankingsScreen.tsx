@@ -4,8 +4,16 @@
  * Both screens only read: the server orders by `overallScore` and the client
  * neither sorts nor recomputes. `RankingRow` wants the whole accessible sentence
  * of its gauge, which the app writes because the words are the app's.
+ *
+ * **Only the animal filters here, and there is no sheet.** A ranking *is* the
+ * pair (category, species), and the list of categories already enumerates both:
+ * age, kind and needs would have nothing to narrow. The chosen animal lives in
+ * the route's parameters, like every other filter of this application, so the
+ * back button undoes it and a change of tab does not forget it.
  */
+import { useCallback } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { BottomTabScreenProps } from "@react-navigation/bottom-tabs";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import {
   EmptyState,
@@ -14,17 +22,47 @@ import {
   useTheme,
 } from "@nutrevo/design-system/mobile";
 import { radii, spacing, typography } from "@nutrevo/design-system/tokens";
-import { useRanking, useRankings } from "@nutrevo/business-logic";
+import {
+  useProductFilters,
+  useRanking,
+  useRankings,
+} from "@nutrevo/business-logic";
 import { toScoreBand } from "@nutrevo/contracts";
 import { it, productCount, scoreAccessibleLabel, translate } from "../i18n/it";
-import type { RootStackParamList } from "../shell/routes";
+import type { RootStackParamList, TabParamList } from "../shell/routes";
 import { useAppNavigation } from "../shell/routes";
+import { useRouteFilters } from "../shell/useRouteFilters";
+import { FilterBar } from "../components/FilterBar";
 import { Screen, ScreenHeader, Section } from "../components/Screen";
 
-export function RankingsScreen() {
-  const navigation = useAppNavigation();
+export type RankingsScreenProps = BottomTabScreenProps<
+  TabParamList,
+  "RankingsTab"
+>;
+
+export function RankingsScreen({ route, navigation }: RankingsScreenProps) {
+  const stack = useAppNavigation();
   const theme = useTheme();
   const { categories, isLoading } = useRankings();
+
+  const { filters, setFilters } = useRouteFilters(
+    route.params,
+    navigation.setParams,
+  );
+  const control = useProductFilters({ value: filters, onChange: setFilters });
+  const species = control.filters.species;
+
+  // The whole selection is cleared, not just the animal: this screen shows only
+  // the one chip, but a link arriving with more on it must not keep a filter
+  // the reader has no way of seeing, let alone of taking off.
+  const clear = useCallback(() => {
+    control.clear();
+  }, [control]);
+
+  const shown =
+    species === undefined
+      ? categories
+      : categories.filter((category) => category.species === species);
 
   return (
     <Screen>
@@ -33,13 +71,31 @@ export function RankingsScreen() {
         description={it.rankings.description}
       />
 
+      <FilterBar
+        {...(species === undefined ? {} : { species })}
+        onToggleSpecies={control.toggleSpecies}
+        isEmpty={control.isEmpty}
+        onClear={clear}
+      />
+
+      <Text
+        accessibilityLiveRegion="polite"
+        style={[styles.status, { color: theme.colors.textMuted }]}
+      >
+        {isLoading ? "" : it.filters.resultsCount(shown.length)}
+      </Text>
+
       <Section>
         {isLoading ? (
           <Skeleton shape="block" lines={3} label={it.rankings.loading} />
-        ) : categories.length === 0 ? (
+        ) : shown.length === 0 ? (
           <EmptyState
             title={it.rankings.emptyTitle}
-            description={it.rankings.emptyDescription}
+            description={
+              species === undefined
+                ? it.rankings.emptyDescription
+                : it.filters.noResults
+            }
           />
         ) : (
           <View
@@ -47,7 +103,7 @@ export function RankingsScreen() {
             accessibilityLabel={it.rankings.listLabel}
             style={styles.list}
           >
-            {categories.map((category) => {
+            {shown.map((category) => {
               const title = `${translate.category(category.categoryKey)} · ${translate.species(category.species)}`;
               return (
                 <Pressable
@@ -55,7 +111,7 @@ export function RankingsScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`${title}, ${productCount(category.productCount)}`}
                   onPress={() => {
-                    navigation.navigate("Ranking", {
+                    stack.navigate("Ranking", {
                       categoryKey: category.categoryKey,
                       species: category.species,
                     });
@@ -148,6 +204,10 @@ export function RankingScreen({ route }: RankingProps) {
 
 const styles = StyleSheet.create({
   list: { gap: spacing.sm },
+  status: {
+    fontFamily: typography.family.sans,
+    fontSize: typography.size.sm,
+  },
   category: {
     borderRadius: radii.lg,
     padding: spacing.md,

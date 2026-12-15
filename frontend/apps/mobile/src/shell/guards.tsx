@@ -3,60 +3,45 @@
  * session: `useSession()` of business-logic, which reads the auth slice of
  * api-client. There is no administration panel here to guard — it is web-only.
  *
+ * **It does not navigate.** A private screen *contains* the invitation to sign
+ * in: pushing the sign-in card over the top would make the reader lose their
+ * place, which is what made «la cronologia dice che non sono loggato» feel like
+ * a bug rather than a door. `signInTitle` says what this particular screen is
+ * holding, so the invitation is never the same empty sentence twice.
+ *
  * **The guard is the mounting.** The hooks of `/api/me/*` query as soon as they
  * are mounted, so an anonymous reader must never reach a render that mounts one:
  * `children` is a function, not an element, and it is not called until the
  * session says yes. Passing an already-built element would mount the hook to
  * decide whether to show it, which is the wave-5 bug of the web, in reverse.
+ * It is the one place this guard is stricter than its web twin, and it is why
+ * the prop keeps that shape.
  *
  * While the stored session is being read back out of the secure store, the status
- * is neither signed in nor signed out: showing the sign-in page then would throw
+ * is neither signed in nor signed out: showing the invitation then would throw
  * out a reader who is in fact signed in, so the guard waits.
  */
 import type { ReactElement } from "react";
-import { Button, EmptyState, Spinner } from "@nutrevo/design-system/mobile";
+import { Spinner } from "@nutrevo/design-system/mobile";
 import { useSession } from "@nutrevo/business-logic";
 import { it } from "../i18n/it";
-import { useAppNavigation } from "./routes";
-import { Screen } from "../components/Screen";
+import { SignInInvitation } from "./SignInInvitation";
 
 export type RequireAuthProps = {
+  /** What is behind the door, for whoever is not signed in. */
+  readonly signInTitle: string;
   /** Called only once there is a session: nothing below it mounts before then. */
   readonly children: () => ReactElement;
 };
 
-export function RequireAuth({ children }: RequireAuthProps) {
+export function RequireAuth({ signInTitle, children }: RequireAuthProps) {
   const { isAuthenticated, isLoading } = useSession();
-  const navigation = useAppNavigation();
 
   if (isLoading) {
-    return (
-      <Screen>
-        <Spinner label={it.app.loading} />
-      </Screen>
-    );
+    return <Spinner label={it.app.loading} />;
   }
-
   if (!isAuthenticated) {
-    return (
-      <Screen>
-        <EmptyState
-          title={it.login.requiredTitle}
-          description={it.login.requiredDescription}
-          action={
-            <Button
-              variant="primary"
-              onPress={() => {
-                navigation.navigate("Login");
-              }}
-            >
-              {it.login.goToLogin}
-            </Button>
-          }
-        />
-      </Screen>
-    );
+    return <SignInInvitation title={signInTitle} />;
   }
-
   return children();
 }

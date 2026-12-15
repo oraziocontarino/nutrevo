@@ -7,7 +7,7 @@
  * Fastify, collects what they declared through the `onRoute` hook, and compares.
  *
  * The surface is closed on both sides: the service must declare **exactly** the
- * twenty-six operations of the document, no more and no fewer. An endpoint that is
+ * thirty-three operations of the document, no more and no fewer. An endpoint that is
  * not in `contracts/src/registry.ts` does not exist, and one that is in it and is
  * not served is a hook the frontend already generated against nothing.
  */
@@ -29,7 +29,7 @@ import { productRoutes } from "./products.js";
 import { rankingRoutes } from "./rankings.js";
 import { reviewEditRoutes } from "./reviewEdits.js";
 
-/** Every operation of the API. All twenty-six of them, served. */
+/** Every operation of the API the service serves today. */
 const IMPLEMENTED_OPERATION_IDS = [
   "getHealth",
   "login",
@@ -57,10 +57,27 @@ const IMPLEMENTED_OPERATION_IDS = [
   "deleteHistoryEntry",
   "getDietaryPreferences",
   "updateDietaryPreferences",
+  "register",
+  "requestPasswordReset",
+  "resetPassword",
+  "changePassword",
+  "getAuthProviders",
+  "startOAuth",
+  "completeOAuth",
 ] as const;
 
-/** The document describes this many operations, and the service serves them all. */
-const TOTAL_OPERATIONS = 26;
+/**
+ * The operations the contract describes and nobody serves **yet**.
+ *
+ * **Empty, and it is meant to stay empty.** It held the authentication round while
+ * those seven routes were being written; they are served now. An operation that is
+ * documented and unserved and not named here fails the test below, which is exactly
+ * what should happen: the list is an admission, not a mechanism.
+ */
+const NOT_YET_SERVED: readonly string[] = [];
+
+/** The document describes this many operations. */
+const TOTAL_OPERATIONS = 33;
 
 /** One operation as the service declares it. */
 interface DeclaredRoute {
@@ -200,12 +217,21 @@ describe("the routes match contracts/openapi.json", () => {
     );
   });
 
-  it("covers all twenty-six operations the document describes", () => {
-    expect(IMPLEMENTED_OPERATION_IDS).toHaveLength(TOTAL_OPERATIONS);
+  it("covers every operation the document describes, but the ones still to be written", () => {
+    expect(IMPLEMENTED_OPERATION_IDS).toHaveLength(
+      TOTAL_OPERATIONS - NOT_YET_SERVED.length,
+    );
     expect(documented).toHaveLength(TOTAL_OPERATIONS);
 
     const served = new Set(declared.map((route) => route.operationId));
     for (const route of documented) {
+      if (NOT_YET_SERVED.includes(route.operationId)) {
+        expect(
+          served.has(route.operationId),
+          `${route.operationId} is served: take it out of NOT_YET_SERVED`,
+        ).toBe(false);
+        continue;
+      }
       expect(
         served.has(route.operationId),
         `${route.operationId} is in the document and nobody serves it`,

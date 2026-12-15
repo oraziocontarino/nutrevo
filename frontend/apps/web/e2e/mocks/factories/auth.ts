@@ -7,7 +7,11 @@
  *
  * No password is ever built here: it travels only in the request, never in an answer.
  */
-import type { LoginResponse, SessionUser } from "@nutrevo/contracts";
+import type {
+  LoginResponse,
+  OAuthStart,
+  SessionUser,
+} from "@nutrevo/contracts";
 
 export const A_USER_EMAIL = "sara@example.com";
 export const AN_ADMIN_EMAIL = "admin@example.com";
@@ -21,6 +25,8 @@ export function aUser(overrides: Partial<SessionUser> = {}): SessionUser {
     email: A_USER_EMAIL,
     displayName: "Sara",
     role: "user",
+    hasPassword: true,
+    linkedProviders: [],
     ...overrides,
   };
 }
@@ -31,6 +37,8 @@ export function anAdmin(overrides: Partial<SessionUser> = {}): SessionUser {
     email: AN_ADMIN_EMAIL,
     displayName: "Admin",
     role: "admin",
+    hasPassword: true,
+    linkedProviders: [],
     ...overrides,
   });
 }
@@ -61,4 +69,26 @@ export function anAdminSession(
     user: anAdmin(),
     ...overrides,
   });
+}
+
+/** The `state` the exchange is tied to. One value, so a test can send it back. */
+export const A_OAUTH_STATE = "e2e-oauth-state";
+
+/** The code the provider hands back, spent once by `completeOAuth`. */
+export const AN_OAUTH_CODE = "e2e-oauth-code";
+
+/**
+ * Where a provider would send the user, and the `state` that has to come back.
+ *
+ * `authorizationUrl` is given by whoever builds the mock, because in a test the
+ * «provider» is the application's own callback route: a real address would take the
+ * browser off the page and out of the suite. The default below is a placeholder that
+ * a test overrides with its own origin — see `oauthSignIn.e2e.ts`.
+ */
+export function anOAuthStart(overrides: Partial<OAuthStart> = {}): OAuthStart {
+  return {
+    authorizationUrl: "https://accounts.example.com/o/oauth2/v2/auth?id=e2e",
+    state: A_OAUTH_STATE,
+    ...overrides,
+  };
 }

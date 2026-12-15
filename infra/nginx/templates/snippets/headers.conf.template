@@ -1,6 +1,9 @@
 # Basic security headers, included by the server and by every location that adds headers of its
 # own: in nginx an add_header inside a location drops all the inherited ones.
-# No HSTS: the local gateway is plain http on 8445 (TLS is nginx's job in production, not here).
+# No HSTS, and this is deliberate now that 8445 speaks TLS. The certificate is self-signed:
+# Strict-Transport-Security would turn its warning into a hard failure the browser remembers,
+# with no "continue anyway" left, and getting out of it means clearing the site's data on every
+# phone that ever visited. HSTS belongs with a real certificate, in production, not here.
 # No full Content-Security-Policy yet: the web app still has to declare where it loads images of
 # products from, so a script-src/img-src list is a decision that belongs with that work; what is
 # here costs nothing and breaks nothing.

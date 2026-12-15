@@ -10,6 +10,10 @@ import { useListProductsQuery } from "@nutrevo/api-client";
 import { MIN_LOOKUP_QUERY_LENGTH } from "@nutrevo/contracts";
 import type { PaginationMeta, Product, Species } from "@nutrevo/contracts";
 import type { QueryError } from "../queryError.js";
+import {
+  productFiltersToQuery,
+  type ProductFilters,
+} from "./productFilters.js";
 
 /** How long the typing has to stop before the catalogue is asked. */
 export const DEFAULT_SEARCH_DEBOUNCE_MS = 300;
@@ -18,7 +22,13 @@ export interface ProductSearchOptions {
   debounceMs?: number;
   /** Shorter than this and no request is made. Defaults to the contract's minimum. */
   minLength?: number;
+  /**
+   * The animal alone, for a screen that filters on nothing else. When `filters` names
+   * a species too, that one wins: there is one selection, not two.
+   */
   species?: Species;
+  /** What the filter sheet holds, from `useProductFilters`. */
+  filters?: ProductFilters;
   page?: number;
   pageSize?: number;
 }
@@ -41,9 +51,15 @@ export function useProductSearch(
     debounceMs = DEFAULT_SEARCH_DEBOUNCE_MS,
     minLength = MIN_LOOKUP_QUERY_LENGTH,
     species,
+    filters,
     page,
     pageSize,
   } = options;
+
+  // The filters are written in the terms of `listProducts`, `targets` already joined:
+  // the CSV is spelled in one place, `productFilters.ts`, and never here.
+  const filterQuery =
+    filters === undefined ? undefined : productFiltersToQuery(filters);
 
   const trimmed = query.trim();
   // Empty to begin with, even when the screen mounts with a query already in hand:
@@ -66,6 +82,7 @@ export function useProductSearch(
     {
       search: debounced,
       ...(species !== undefined && { species }),
+      ...filterQuery,
       ...(page !== undefined && { page }),
       ...(pageSize !== undefined && { pageSize }),
     },

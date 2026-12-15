@@ -76,3 +76,23 @@ The rest of the inventory (`TextField`, `TextArea`, `SearchField`, `Select`,
   stays identical.
 - `RankingRow` takes `scoreAccessibleLabel: string`: the gauge's whole sentence,
   written by the app. Neither platform joins score, grade and band itself.
+
+## The shell, and the two components that are not here
+
+`AppBar`, `TabBar`, `IconButton`, `Icon`, `FilterChip`, `ChipGroup`, `Sheet`,
+`Avatar` and `Divider` keep the props listed under "The shell" in
+`../web/README.md`, with three platform differences:
+
+- `AppBar`, `TabBar` and `Sheet` take `safeAreaInset?: number`. React Native has
+  no `env(safe-area-inset-*)` and `SafeAreaView` is deprecated in 0.88, so the
+  inset comes from the application, which owns the safe-area provider.
+- `Icon` takes `color?: string`, defaulting to the body colour of the theme:
+  there is no `currentColor` here, and no colour inheritance.
+- `TabBar`'s `renderItem` is given a `style` where the web gives a `className`.
+
+**`Drawer` and `Menu` have no twin here, and that is a decision.** On a phone the
+primary navigation is the `TabBar`; a drawer stacked over a tab bar gives two
+answers to "where am I", which is what makes an application feel confused. A
+dropdown anchored to a point is a pointer idea — the same choices reach a thumb
+as a `Sheet`. Both are written down in `parity.test.ts`, which turns red if
+somebody quietly adds one.

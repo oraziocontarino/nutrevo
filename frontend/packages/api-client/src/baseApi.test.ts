@@ -28,6 +28,8 @@ const session: StoredSession = {
     email: "sara@example.com",
     displayName: "Sara",
     role: "user",
+    hasPassword: true,
+    linkedProviders: [],
   },
 };
 

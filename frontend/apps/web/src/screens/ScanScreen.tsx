@@ -1,8 +1,10 @@
 /**
  * Scansiona — the design system's `BarcodeScanner` wired to `useBarcodeScan`.
  *
- * Two failures deserve a sentence of their own rather than the generic notice:
- * a refused camera (the reader can grant it, or use a picture) and a browser with
+ * Three failures deserve a sentence of their own rather than the generic notice:
+ * a page that did not arrive over https (there is no camera to refuse, and the only
+ * thing left is the picture — the sentence says to change the address), a refused
+ * camera (the reader can grant it, or use a picture) and a browser with
  * no decoder at all. The second one is what the ponyfill is for — `platform/
  * barcodeDetector` puts a ZXing decoder where the component looks for one — and
  * what is left to say is only said when even that fails to load.
@@ -30,7 +32,23 @@ import "./screens.css";
 /** `NotAllowedError` is what every browser raises when the reader says no. */
 const DENIED_NAMES = new Set(["NotAllowedError", "SecurityError"]);
 
+/**
+ * The two names `BarcodeScanner` gives its own failures. They are matched here and
+ * not imported, because the component exports its pieces through
+ * `@nutrevo/design-system/web` and these are not part of its public surface — the
+ * screen already recognises `NotAllowedError` the same way.
+ *
+ * `NutrevoInsecureContextError`: the page came over plain http, so there is no
+ * camera to open. `NutrevoPlaybackRefusedError`: the stream was granted and the
+ * preview would not start, which is a different thing from a refused permission and
+ * must never be shown as one.
+ */
+const INSECURE_CONTEXT_ERROR = "NutrevoInsecureContextError";
+
 function reasonOf(error: Error): ScanErrorReason {
+  if (error.name === INSECURE_CONTEXT_ERROR) {
+    return "insecure_context";
+  }
   if (error.message.includes("BarcodeDetector")) {
     return "unsupported";
   }
@@ -73,7 +91,13 @@ export function ScanScreen() {
         onPermissionDenied();
         return;
       }
-      onFailed(reasonOf(error));
+      const reason = reasonOf(error);
+      // Nothing will come of asking again: close the preview so the button is not
+      // left disabled and the upload stays the one thing that can still be done.
+      if (reason === "insecure_context" || reason === "unsupported") {
+        setIsActive(false);
+      }
+      onFailed(reason);
     },
     [onFailed, onPermissionDenied],
   );

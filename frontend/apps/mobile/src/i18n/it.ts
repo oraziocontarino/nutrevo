@@ -5,10 +5,14 @@
  * Nothing is reworded here, and nothing is repeated: every sentence the two
  * applications share lives in the package, once, so a correction made for the
  * phone is a correction made for the web too. What is left below is what a
- * browser has no use for — «Indietro» and «Altro», the names a stack navigator
- * puts in its header, the tab bar, the «Altro» page that stands in for the side
- * column of the web, and the two sentences about the camera where there is no
+ * browser has no use for — «Indietro», the names a stack navigator puts in its
+ * header, the tab bar, and the two sentences about the camera where there is no
  * photo to upload.
+ *
+ * `auth`, `mine` and `profile` used to be written out here as well, word for word
+ * the same as on the web — including the «Dal sito» lines, which name where a
+ * feature of Nutrevo lives and not something about a phone. They are in
+ * `@nutrevo/i18n` now: the keys read the same, the sentences exist once.
  */
 import type { ScanErrorReason } from "@nutrevo/business-logic";
 import {
@@ -42,6 +46,8 @@ const scanErrors: Readonly<Record<ScanErrorReason, string>> = {
     "La fotocamera non è disponibile in questo momento: riprova fra poco.",
   unsupported:
     "Questo apparecchio non sa leggere i codici a barre: cerca il prodotto per nome.",
+  insecure_context:
+    "La fotocamera funziona solo su una connessione sicura. Apri l'indirizzo in https, oppure carica una foto del codice.",
 };
 
 export const it = {
@@ -49,7 +55,6 @@ export const it = {
   app: {
     ...shared.app,
     back: "Indietro",
-    menu: "Altro",
   },
   nav: {
     ...shared.nav,
@@ -57,16 +62,6 @@ export const it = {
     product: "Scheda prodotto",
     ranking: "Classifica",
     tabBar: "Destinazioni",
-  },
-  /** La pagina «Altro», che su mobile sostituisce la colonna laterale del web. */
-  more: {
-    title: "Altro",
-    accountTitle: "Account",
-    settingsTitle: "Impostazioni",
-    signedInAs: "Accesso come",
-    signedOut: "Non hai effettuato l'accesso.",
-    signedOutDescription:
-      "Accedi per i preferiti, la cronologia e le preferenze alimentari.",
   },
   scan: {
     ...shared.scan,

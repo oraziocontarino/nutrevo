@@ -63,6 +63,13 @@ export type ProblemCode =
   | "forbidden"
   | "invalid_credentials"
   | "session_expired"
+  | "email_taken"
+  | "reset_token_invalid"
+  | "reset_token_expired"
+  | "wrong_password"
+  | "oauth_state_invalid"
+  | "oauth_provider_unavailable"
+  | "oauth_provider_not_enabled"
   | "not_found"
   | "product_not_found"
   | "evaluation_not_found"
@@ -164,6 +171,14 @@ export type SourceRef = {
   /** Page the information was read from */
   url: string;
 };
+export type ProductTarget =
+  | "neutered"
+  | "weight_control"
+  | "sensitive_digestion"
+  | "hairball"
+  | "indoor"
+  | "hypoallergenic"
+  | "joint_support";
 export type Product = {
   analyticalConstituents: AnalyticalConstituents;
   /** EAN or UPC, digits only */
@@ -181,6 +196,8 @@ export type Product = {
   /** Where the product was read from */
   sources: SourceRef[];
   species: Species;
+  /** The claims the label makes about who the food is for. Always present: an empty array means the label declares none. It is never `undefined`, so no client has to tell «missing» from «none». */
+  targets: ProductTarget[];
   updatedAt: IsoDateTime;
 };
 export type RankingEntry = {

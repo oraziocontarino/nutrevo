@@ -1,7 +1,7 @@
 {
   "name": "@nutrevo/web",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "Nutrevo — the web application: React + Vite, the hooks of business-logic mounted in the components of design-system/web",
   "main": "./src/main.tsx",

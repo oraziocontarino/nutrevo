@@ -34,10 +34,17 @@ import { authRoutes } from "./routes/auth.js";
 import { healthRoutes } from "./routes/health.js";
 import { lookupRoutes } from "./routes/lookups.js";
 import { meRoutes } from "./routes/me.js";
+import { fakeOAuthRoutes } from "./routes/oauthFake.js";
 import { productRoutes } from "./routes/products.js";
 import { rankingRoutes } from "./routes/rankings.js";
 import { reviewEditRoutes } from "./routes/reviewEdits.js";
 import type { AiProvider } from "./services/ai/index.js";
+import { createOAuthProviders } from "./services/oauth/index.js";
+import {
+  consolePasswordResetDelivery,
+  noopPasswordResetDelivery,
+  type PasswordResetDelivery,
+} from "./services/passwordResetDelivery.js";
 import type { TaskRunner } from "./services/taskRunner.js";
 
 /** The document the frontend generates its client from, as it is served. */
@@ -71,6 +78,41 @@ export interface BuildAppOptions {
    * on a clock and production still answers `pending` at once.
    */
   readonly taskRunner?: TaskRunner;
+  /**
+   * Where a password reset link goes. Nowhere by default — there is no mailer in
+   * this project yet — and a recorder in the tests, which is how the token they
+   * spend reaches them without ever being written down.
+   */
+  readonly passwordResetDelivery?: PasswordResetDelivery;
+}
+
+/**
+ * The delivery the configuration asks for, with the warning that goes with it.
+ *
+ * `console` prints a live reset token on the terminal, so it says so out loud at
+ * every boot: a line nobody can claim not to have seen. It cannot reach production
+ * at all — `parseConfig` refuses to build a configuration that pairs it with
+ * `NODE_ENV=production` — so this warning is addressed to a developer, and the
+ * refusal is what addresses everybody else.
+ */
+function passwordResetDeliveryOf(
+  config: AppConfig,
+  app: FastifyInstance,
+): PasswordResetDelivery {
+  if (config.passwordReset.delivery !== "console") {
+    return noopPasswordResetDelivery();
+  }
+
+  app.log.warn(
+    { linkBase: config.passwordReset.linkBase },
+    "NUTREVO_PASSWORD_RESET_DELIVERY=console: password reset links are printed " +
+      "on standard output, token included. This is for local development only " +
+      "and is never an acceptable setting anywhere else.",
+  );
+
+  return consolePasswordResetDelivery({
+    linkBase: config.passwordReset.linkBase,
+  });
 }
 
 /**
@@ -131,7 +173,12 @@ export async function buildApp(
     ...(overrides.mongo === undefined ? {} : { connection: overrides.mongo }),
   });
 
-  registerAuth(app, app.repositories);
+  registerAuth(app, app.repositories, {
+    oauth: createOAuthProviders(config),
+    allowedRedirectUris: config.oauth.redirectUris,
+    delivery:
+      overrides.passwordResetDelivery ?? passwordResetDeliveryOf(config, app),
+  });
   registerServices(app, {
     config,
     repositories: app.repositories,
@@ -149,6 +196,13 @@ export async function buildApp(
   await app.register(adminRoutes);
   await app.register(rankingRoutes);
   await app.register(meRoutes);
+
+  // The stand-in authorization page, and only where there are no real keys: in
+  // `fake` mode the whole provider round has to be walkable, and that round needs a
+  // page to come back from. It is not an operation of the contract.
+  if (config.oauth.mode === "fake") {
+    await app.register(fakeOAuthRoutes);
+  }
 
   // Not `ready()`: a caller may still add to the instance, and `listen` and `inject`
   // both ready it on their own.

@@ -7,14 +7,22 @@
  * origin — a phone is not behind our reverse proxy, so unlike the web it cannot
  * pass `""` — and a `TokenStorage`, which here is `expo-secure-store`. Everything
  * above that line is shared code mounted twice.
+ *
+ * `SafeAreaProvider` sits here because the **application** owns the safe area:
+ * React Native has no `env(safe-area-inset-*)` and `SafeAreaView` is deprecated,
+ * so `AppBar`, `TabBar` and `Sheet` take the inset as a number and something
+ * above them has to know it. `AppThemeProvider` wraps the design system's own:
+ * which theme is in force is a choice the reader makes in «Profilo», and the
+ * design system deliberately does not decide it.
  */
 import { Provider } from "react-redux";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { createNutrevoStore } from "@nutrevo/api-client";
-import { ThemeProvider, useTheme } from "@nutrevo/design-system/mobile";
+import { useTheme } from "@nutrevo/design-system/mobile";
 import { Navigation } from "./src/shell/Navigation";
+import { AppThemeProvider } from "./src/shell/ThemeProvider";
 import { secureStoreTokenStorage } from "./src/platform/secureStoreTokenStorage";
 
 /**
@@ -44,9 +52,9 @@ export default function App() {
   return (
     <Provider store={store}>
       <SafeAreaProvider>
-        <ThemeProvider>
+        <AppThemeProvider>
           <Shell />
-        </ThemeProvider>
+        </AppThemeProvider>
       </SafeAreaProvider>
     </Provider>
   );

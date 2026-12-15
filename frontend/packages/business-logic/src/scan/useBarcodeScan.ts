@@ -18,8 +18,16 @@ import {
 } from "../lookup/useProductLookup.js";
 import type { LookupState } from "../lookup/lookupState.js";
 
-/** Why a scan did not produce a usable code, as a stable key. */
-export type ScanErrorReason = "unreadable" | "camera_failed" | "unsupported";
+/**
+ * Why a scan did not produce a usable code, as a stable key.
+ *
+ * `insecure_context` is the one the user meets first and understands last: a page
+ * served over plain http from an address that is not localhost gets no camera at
+ * all, by a rule of the platform. It is not a failure of the camera, it is a
+ * failure of the address, and the sentence the app shows must say so.
+ */
+export type ScanErrorReason =
+  "unreadable" | "camera_failed" | "unsupported" | "insecure_context";
 
 export type BarcodeScanState =
   | { status: "idle" }

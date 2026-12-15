@@ -8,7 +8,15 @@
 export const I18N_VERSION = "0.0.0";
 
 export { it } from "./it.js";
-export { scanUnreadable } from "./text/scan.js";
+export {
+  changePassword,
+  forgotPassword,
+  oauth,
+  register,
+  resetPassword,
+} from "./text/auth.js";
+export { filters, showResultsLabel } from "./text/filters.js";
+export { scanInsecureContext, scanUnreadable } from "./text/scan.js";
 export { translate } from "./translate.js";
 export {
   formatDateTime,
@@ -48,6 +56,7 @@ export {
   ingredientFlags,
   lifeStages,
   productForms,
+  productTargets,
   species,
 } from "./lexicon/product.js";
 export {

@@ -26,6 +26,7 @@ import {
   INGREDIENT_CATEGORIES,
   IngredientFlagCodeSchema,
   LifeStageSchema,
+  ProductTargetSchema,
   LookupFailureReasonSchema,
   MeasureUnitSchema,
   ProblemCodeSchema,
@@ -53,6 +54,7 @@ import {
   ingredientFlags,
   lifeStages,
   productForms,
+  productTargets,
   species,
 } from "./lexicon/product.js";
 import { additiveCategories, additiveRisks } from "./lexicon/additives.js";
@@ -107,6 +109,11 @@ const DICTIONARIES: ReadonlyArray<{
     entries: productForms,
   },
   { name: "LifeStage", values: LifeStageSchema.options, entries: lifeStages },
+  {
+    name: "ProductTarget",
+    values: ProductTargetSchema.options,
+    entries: productTargets,
+  },
   {
     name: "ProductCategory",
     values: ProductCategorySchema.options,

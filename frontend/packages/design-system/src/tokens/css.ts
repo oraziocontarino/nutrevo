@@ -13,11 +13,13 @@
  */
 import { darkColors, lightColors, type ThemeColors } from "./colors";
 import { borderWidths } from "./borderWidths";
+import { breakpoints } from "./breakpoints";
 import { controlSizes } from "./controlSizes";
 import { durations } from "./durations";
 import { focusRing } from "./focusRing";
 import { iconSizes } from "./iconSizes";
 import { radii } from "./radii";
+import { safeArea } from "./safeArea";
 import { shadows } from "./shadows";
 import { spacing } from "./spacing";
 import { typography } from "./typography";
@@ -40,6 +42,7 @@ const unitFor = (path: readonly string[]): string => {
   if (group === "space" || group === "radius") return "px";
   if (group === "border-width" || group === "focus-ring") return "px";
   if (group === "control-size" || group === "icon-size") return "px";
+  if (group === "breakpoint") return "px";
   if (group === "duration") return "ms";
   if (group === "type" && subgroup === "size") return "px";
   return "";
@@ -71,6 +74,14 @@ const invariantTokens: TokenTree = {
   shadow: shadows,
   duration: durations,
   z: zIndex,
+  /**
+   * Documentation only, and on purpose: a `@media` cannot read a custom
+   * property, so a breakpoint is written out as a number in the query and
+   * named in the comment above it. See `breakpoints.ts`.
+   */
+  breakpoint: breakpoints,
+  /** `env()` resolves where the variable is used, so these do work anywhere. */
+  safeArea,
 };
 
 const colorTokens = (colors: ThemeColors): TokenTree => ({ color: colors });

@@ -21,6 +21,7 @@ import type {
   ProblemCode,
   ProductCategory,
   ProductForm,
+  ProductTarget,
   ScoreBand,
   ScoreCriterion,
   Species,
@@ -39,6 +40,7 @@ import {
   ingredientFlags,
   lifeStages,
   productForms,
+  productTargets,
   species,
 } from "./lexicon/product.js";
 import {
@@ -58,6 +60,8 @@ export const translate = {
   species: (value: Species): string => species[value],
   productForm: (value: ProductForm): string => productForms[value],
   lifeStage: (value: LifeStage): string => lifeStages[value],
+  /** «Sterilizzato», «Boli di pelo»: le esigenze su cui filtra il catalogo. */
+  productTarget: (value: ProductTarget): string => productTargets[value],
   category: (value: ProductCategory): string => categories[value],
   additiveCategory: (value: AdditiveCategory): string =>
     additiveCategories[value],

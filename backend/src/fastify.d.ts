@@ -51,5 +51,13 @@ declare module "fastify" {
   interface FastifyRequest {
     /** The user behind the token, once `requireUser` or `requireAdmin` has run. */
     user?: SessionUser;
+    /**
+     * The session the token belongs to, set by the same hook.
+     *
+     * Read by `changePassword`, which revokes every session of the user but this
+     * one: without it the person would be thrown out of the screen they just typed
+     * their new password into.
+     */
+    sessionId?: string;
   }
 }

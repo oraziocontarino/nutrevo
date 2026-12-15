@@ -40,6 +40,19 @@ export const apiErrors: Readonly<Record<ApiErrorMessageKey, string>> = {
     "Questa voce di cronologia non esiste più.",
   "apiError.code.conflict": "Qualcun altro ha cambiato questi dati nel mentre.",
   "apiError.code.duplicate_product": "Questo prodotto è già a catalogo.",
+  "apiError.code.email_taken":
+    "Questo indirizzo è già registrato. Prova ad accedere, oppure recupera la password.",
+  "apiError.code.reset_token_invalid":
+    "Questo collegamento per reimpostare la password non è valido. Chiedine uno nuovo.",
+  "apiError.code.reset_token_expired":
+    "Questo collegamento è scaduto. Chiedine uno nuovo.",
+  "apiError.code.wrong_password": "La password attuale non è corretta.",
+  "apiError.code.oauth_state_invalid":
+    "L'accesso non è andato a buon fine. Riprova dall'inizio.",
+  "apiError.code.oauth_provider_unavailable":
+    "Il servizio di accesso non risponde. Riprova fra poco.",
+  "apiError.code.oauth_provider_not_enabled":
+    "Questo modo di accedere non è attivo.",
   "apiError.code.rate_limited": "Troppe richieste: aspetta qualche istante.",
   "apiError.code.payload_too_large": "I dati inviati sono troppo grandi.",
   "apiError.code.ai_unavailable":

@@ -39,12 +39,18 @@ ruolo `admin` è l'unico modo di entrare nel pannello di amministrazione.
 
 Quando lo stack è su:
 
-| Cosa                 | Dove                                      |
-| -------------------- | ----------------------------------------- |
-| Applicazione web     | http://localhost:8445                     |
-| API attraverso nginx | http://localhost:8445/api/                |
-| Backend diretto      | http://127.0.0.1:3002 (solo da localhost) |
-| Salute               | http://localhost:8445/api/health          |
+| Cosa                 | Dove                                       |
+| -------------------- | ------------------------------------------ |
+| Applicazione web     | https://localhost:8445                     |
+| API attraverso nginx | https://localhost:8445/api/                |
+| Backend diretto      | http://127.0.0.1:3002 (solo da localhost)  |
+| Salute               | https://localhost:8445/api/health          |
+
+Il gateway parla **TLS** con un certificato autofirmato generato da `tools/stack` in
+`infra/secrets/`: al primo accesso il browser avvisa e l'eccezione va accettata una volta. Non è
+pignoleria — `getUserMedia` esiste solo in un contesto sicuro, quindi **senza https la scansione del
+codice a barre non funziona da telefono**. Un vecchio collegamento in `http://` viene rimandato da
+solo sulla porta giusta.
 
 `tools/stack status` dice se tutto risponde, `tools/stack logs` mostra i log, `tools/stack down`
 spegne. Per far girare il backend sul Mac invece che nel contenitore:
@@ -99,8 +105,8 @@ superficie è di **26 operazioni HTTP**; `docs/tech/API.md` le elenca.
 | `npm run lint`                                   | Biome su tutto il repository (`lint:fix` corregge)                  |
 | `npm run format:check`                           | Formattazione (`npm run format` riscrive)                           |
 | `npm run contracts:check`                        | Contratti e client generati allineati alla sorgente                 |
-| `npm run test:unit`                              | Vitest su sei progetti: **702 test**                                        |
-| `npm run test:e2e`                               | Playwright headless, API tutte finte: **23 percorsi**               |
+| `npm run test:unit`                              | Vitest su sei progetti: **867 test**                                        |
+| `npm run test:e2e`                               | Playwright headless, API tutte finte: **48 percorsi**               |
 | `npm run dev:web` · `dev:backend` · `dev:mobile` | Le tre superfici in watch                                           |
 | `npm run graph`                                  | Il grafo Nx delle dipendenze                                        |
 

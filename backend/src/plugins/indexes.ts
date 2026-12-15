@@ -56,6 +56,24 @@ export const INDEX_DECLARATIONS: readonly IndexDeclaration[] = [
     why: "Rankings and alternatives are drawn inside one category.",
   },
   {
+    collection: COLLECTIONS.products,
+    name: "nv_products_species_category_form_life_stage",
+    key: { species: 1, category: 1, form: 1, lifeStage: 1 },
+    // One compound index rather than four single ones: `listProducts` combines these
+    // filters, and Mongo uses one index per query. The order is the order the
+    // catalogue narrows in — the animal first, then the kind of food — so a query on
+    // `species` alone, or on `species` plus `category`, uses the same index through
+    // its prefix.
+    why: "`listProducts` filters by species, category, form and life stage together.",
+  },
+  {
+    collection: COLLECTIONS.products,
+    name: "nv_products_targets",
+    key: { targets: 1 },
+    // Multikey: `targets` is an array, and `$all` reads this one.
+    why: "`listProducts` filters on the claims of the label, combined with AND.",
+  },
+  {
     collection: COLLECTIONS.evaluations,
     name: "nv_evaluations_product_version",
     key: { productId: 1, version: -1 },
@@ -107,6 +125,67 @@ export const INDEX_DECLARATIONS: readonly IndexDeclaration[] = [
     key: { accessTokenHash: 1 },
     options: { unique: true },
     why: "Every authenticated request resolves its token through this one.",
+  },
+  {
+    collection: COLLECTIONS.identities,
+    name: "nv_identities_provider_user_unique",
+    key: { provider: 1, providerUserId: 1 },
+    options: { unique: true },
+    why: "One account of a provider belongs to one user of ours, and to no other.",
+  },
+  {
+    collection: COLLECTIONS.identities,
+    name: "nv_identities_user",
+    key: { userId: 1 },
+    why: "«Which providers is this account linked to», for the account page.",
+  },
+  {
+    collection: COLLECTIONS.passwordResets,
+    name: "nv_password_resets_expires_ttl",
+    key: { expiresAt: 1 },
+    options: { expireAfterSeconds: 0 },
+    why: "A reset link that was never used stops taking room on its own.",
+  },
+  {
+    collection: COLLECTIONS.passwordResets,
+    name: "nv_password_resets_selector_unique",
+    key: { selector: 1 },
+    options: { unique: true },
+    why: "`resetPassword` finds the row by the public half of its token.",
+  },
+  {
+    collection: COLLECTIONS.passwordResets,
+    name: "nv_password_resets_user",
+    key: { userId: 1 },
+    why: "A successful reset spends every other outstanding link of that user.",
+  },
+  {
+    collection: COLLECTIONS.oauthStates,
+    name: "nv_oauth_states_expires_ttl",
+    key: { expiresAt: 1 },
+    options: { expireAfterSeconds: 0 },
+    why: "An authorization nobody completed is gone ten minutes later.",
+  },
+  {
+    collection: COLLECTIONS.oauthStates,
+    name: "nv_oauth_states_state_unique",
+    key: { state: 1 },
+    options: { unique: true },
+    why: "The callback finds its state by this one, and spends it once.",
+  },
+  {
+    collection: COLLECTIONS.rateLimits,
+    name: "nv_rate_limits_key_unique",
+    key: { key: 1 },
+    options: { unique: true },
+    why: "One counter per target, and the upsert of `hit` relies on it being one.",
+  },
+  {
+    collection: COLLECTIONS.rateLimits,
+    name: "nv_rate_limits_expires_ttl",
+    key: { expiresAt: 1 },
+    options: { expireAfterSeconds: 0 },
+    why: "A window that has closed stops taking room on its own.",
   },
   {
     collection: COLLECTIONS.additives,

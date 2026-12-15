@@ -25,9 +25,21 @@ import {
   type HistoryRepository,
 } from "./historyRepository.js";
 import {
+  createIdentityRepository,
+  type IdentityRepository,
+} from "./identityRepository.js";
+import {
   createLookupRepository,
   type LookupRepository,
 } from "./lookupRepository.js";
+import {
+  createOAuthStateRepository,
+  type OAuthStateRepository,
+} from "./oauthStateRepository.js";
+import {
+  createPasswordResetRepository,
+  type PasswordResetRepository,
+} from "./passwordResetRepository.js";
 import {
   createPreferencesRepository,
   type PreferencesRepository,
@@ -36,6 +48,10 @@ import {
   createProductRepository,
   type ProductRepository,
 } from "./productRepository.js";
+import {
+  createRateLimitRepository,
+  type RateLimitRepository,
+} from "./rateLimitRepository.js";
 import {
   createReviewEditRepository,
   type ReviewEditRepository,
@@ -71,6 +87,22 @@ export type {
   HistoryRepository,
 } from "./historyRepository.js";
 export type {
+  Identity,
+  IdentityRepository,
+  NewIdentity,
+} from "./identityRepository.js";
+export type {
+  NewOAuthState,
+  OAuthStateClaim,
+  OAuthStateRepository,
+} from "./oauthStateRepository.js";
+export type {
+  NewPasswordReset,
+  PasswordReset,
+  PasswordResetLookup,
+  PasswordResetRepository,
+} from "./passwordResetRepository.js";
+export type {
   LookupOutcome,
   LookupRepository,
   NewLookup,
@@ -84,6 +116,10 @@ export type {
   ProductPage,
   ProductRepository,
 } from "./productRepository.js";
+export type {
+  RateLimitRepository,
+  RateLimitState,
+} from "./rateLimitRepository.js";
 export type {
   DecidedReviewEditPage,
   NewReviewEdit,
@@ -109,6 +145,10 @@ export interface Repositories {
   readonly evaluations: EvaluationRepository;
   readonly users: UserRepository;
   readonly sessions: SessionRepository;
+  readonly identities: IdentityRepository;
+  readonly passwordResets: PasswordResetRepository;
+  readonly oauthStates: OAuthStateRepository;
+  readonly rateLimits: RateLimitRepository;
   readonly additives: AdditiveRepository;
   readonly lookups: LookupRepository;
   readonly reviewEdits: ReviewEditRepository;
@@ -125,6 +165,10 @@ export function createRepositories(db: Db): Repositories {
     evaluations: createEvaluationRepository(db),
     users: createUserRepository(db),
     sessions: createSessionRepository(db),
+    identities: createIdentityRepository(db),
+    passwordResets: createPasswordResetRepository(db),
+    oauthStates: createOAuthStateRepository(db),
+    rateLimits: createRateLimitRepository(db),
     additives: createAdditiveRepository(db),
     lookups: createLookupRepository(db),
     reviewEdits: createReviewEditRepository(db),

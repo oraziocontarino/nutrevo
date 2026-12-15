@@ -1,13 +1,18 @@
 /**
- * Accesso — `useLoginForm` of business-logic, bound to two fields.
+ * Accesso — `useLoginForm` of business-logic, bound to two fields, and the
+ * providers underneath it.
  *
  * The wrong-credentials case is not an alert: the hook puts it on the password
  * field with the problem code as its `type`, and the whitelist of api-client says
  * so. Turning that code into a sentence is the app's job, which is what the
  * fallback below does.
+ *
+ * The provider buttons are `OAuthProviderButtons`, shared with the sign up screen:
+ * the whole rule about an empty list — no buttons and no separator — lives there,
+ * once, and the two screens cannot drift apart on it.
  */
 import { useEffect } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Controller } from "react-hook-form";
 import { Alert, Button, TextField } from "@nutrevo/design-system/web";
 import {
@@ -17,6 +22,7 @@ import {
 } from "@nutrevo/business-logic";
 import { it, translate } from "../i18n/it";
 import { paths } from "../app/paths";
+import { OAuthProviderButtons } from "../components/OAuthProviderButtons";
 import { ScreenHeader } from "../components/ProductCard";
 import "./screens.css";
 
@@ -65,58 +71,76 @@ export function LoginScreen() {
       {isAuthenticated ? (
         <Alert tone="info" title={it.login.alreadySignedIn} />
       ) : (
-        <form
-          className="nvw-Screen-form"
-          onSubmit={(event) => {
-            void onSubmit(event);
-          }}
-        >
-          <Controller
-            control={control}
-            name="email"
-            render={({ field, fieldState }) => {
-              const message = fieldMessage(fieldState.error);
-              return (
-                <TextField
-                  label={it.login.emailLabel}
-                  type="email"
-                  autoComplete="email"
-                  value={field.value}
-                  onChange={field.onChange}
-                  isRequired
-                  isInvalid={fieldState.invalid}
-                  {...(message === undefined ? {} : { errorMessage: message })}
-                />
-              );
+        <>
+          <form
+            className="nvw-Screen-form"
+            onSubmit={(event) => {
+              void onSubmit(event);
             }}
-          />
+          >
+            <Controller
+              control={control}
+              name="email"
+              render={({ field, fieldState }) => {
+                const message = fieldMessage(fieldState.error);
+                return (
+                  <TextField
+                    label={it.login.emailLabel}
+                    type="email"
+                    autoComplete="email"
+                    value={field.value}
+                    onChange={field.onChange}
+                    isRequired
+                    isInvalid={fieldState.invalid}
+                    {...(message === undefined
+                      ? {}
+                      : { errorMessage: message })}
+                  />
+                );
+              }}
+            />
 
-          <Controller
-            control={control}
-            name="password"
-            render={({ field, fieldState }) => {
-              const message = fieldMessage(fieldState.error);
-              return (
-                <TextField
-                  label={it.login.passwordLabel}
-                  type="password"
-                  autoComplete="current-password"
-                  value={field.value}
-                  onChange={field.onChange}
-                  isRequired
-                  isInvalid={fieldState.invalid}
-                  {...(message === undefined ? {} : { errorMessage: message })}
-                />
-              );
-            }}
-          />
+            <Controller
+              control={control}
+              name="password"
+              render={({ field, fieldState }) => {
+                const message = fieldMessage(fieldState.error);
+                return (
+                  <TextField
+                    label={it.login.passwordLabel}
+                    type="password"
+                    autoComplete="current-password"
+                    value={field.value}
+                    onChange={field.onChange}
+                    isRequired
+                    isInvalid={fieldState.invalid}
+                    {...(message === undefined
+                      ? {}
+                      : { errorMessage: message })}
+                  />
+                );
+              }}
+            />
 
-          <div className="nvw-Screen-actions">
-            <Button type="submit" variant="primary" isPending={isSubmitting}>
-              {it.login.submit}
-            </Button>
-          </div>
-        </form>
+            <div className="nvw-Screen-actions">
+              <Button type="submit" variant="primary" isPending={isSubmitting}>
+                {it.login.submit}
+              </Button>
+            </div>
+          </form>
+
+          <OAuthProviderButtons />
+
+          <p className="nvw-Screen-text">
+            {it.auth.noAccount}{" "}
+            <Link to={paths.register} state={location.state}>
+              {it.nav.register}
+            </Link>
+          </p>
+          <p className="nvw-Screen-text">
+            <Link to={paths.forgotPassword}>{it.forgotPassword.link}</Link>
+          </p>
+        </>
       )}
     </>
   );

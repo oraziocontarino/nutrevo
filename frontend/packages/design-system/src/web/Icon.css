@@ -1,0 +1,22 @@
+/* Icon — a square glyph that takes the colour of the text around it. */
+
+.nv-Icon {
+  display: block;
+  flex: none;
+  color: currentColor;
+}
+
+.nv-Icon--sm {
+  width: var(--nv-icon-size-md);
+  height: var(--nv-icon-size-md);
+}
+
+.nv-Icon--md {
+  width: var(--nv-icon-size-lg);
+  height: var(--nv-icon-size-lg);
+}
+
+.nv-Icon--lg {
+  width: var(--nv-icon-size-xl);
+  height: var(--nv-icon-size-xl);
+}

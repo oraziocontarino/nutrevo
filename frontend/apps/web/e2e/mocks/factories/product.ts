@@ -66,6 +66,7 @@ export function aProduct(overrides: Partial<Product> = {}): Product {
     species: "dog",
     form: "dry",
     lifeStage: "adult",
+    targets: [],
     category: "dry_complete",
     barcode: A_BARCODE,
     recipe: {

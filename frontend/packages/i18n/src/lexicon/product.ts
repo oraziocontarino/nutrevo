@@ -9,6 +9,7 @@ import type {
   LifeStage,
   ProductCategory,
   ProductForm,
+  ProductTarget,
   Species,
 } from "@nutrevo/contracts";
 
@@ -30,6 +31,17 @@ export const lifeStages: Readonly<Record<LifeStage, string>> = {
   adult: "Adulto",
   senior: "Anziano",
   all: "Tutte le età",
+};
+
+/** Short filter labels: what the product is made for. */
+export const productTargets: Readonly<Record<ProductTarget, string>> = {
+  neutered: "Sterilizzato",
+  weight_control: "Controllo del peso",
+  sensitive_digestion: "Digestione sensibile",
+  hairball: "Boli di pelo",
+  indoor: "Vive in casa",
+  hypoallergenic: "Ipoallergenico",
+  joint_support: "Articolazioni",
 };
 
 export const categories: Readonly<Record<ProductCategory, string>> = {

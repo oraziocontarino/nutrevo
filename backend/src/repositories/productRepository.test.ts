@@ -145,3 +145,155 @@ describe("byBarcode", () => {
     await expect(products.byBarcode("0000000000000")).resolves.toBeNull();
   });
 });
+
+/**
+ * The filters of `listProducts`, and the one thing that makes them worth a test:
+ * they are conditions of the **Mongo query**, not a sieve applied to what came back.
+ * A filter applied after the paging hands out pages of the wrong size and a `total`
+ * that does not match them — a defect that only shows up once the catalogue is
+ * bigger than one page, which is to say in production.
+ */
+describe("the filters of the catalogue", () => {
+  beforeEach(async () => {
+    await products.insert(
+      aProduct({
+        brand: "Uno",
+        name: "Secco adulto gatto sterilizzato",
+        species: "cat",
+        form: "dry",
+        lifeStage: "adult",
+        category: "dry_complete",
+        targets: ["neutered", "indoor"],
+      }),
+    );
+    await products.insert(
+      aProduct({
+        brand: "Due",
+        name: "Umido adulto gatto",
+        species: "cat",
+        form: "wet",
+        lifeStage: "adult",
+        category: "wet_complete",
+        targets: ["neutered"],
+      }),
+    );
+    await products.insert(
+      aProduct({
+        brand: "Tre",
+        name: "Secco cucciolo cane",
+        species: "dog",
+        form: "dry",
+        lifeStage: "puppy_kitten",
+        category: "dry_complete",
+        targets: [],
+      }),
+    );
+  });
+
+  /** The brands of a page, which is the shortest way to say which products came. */
+  function brandsOf(page: { items: { brand: string }[] }): string[] {
+    return page.items.map((item) => item.brand).sort();
+  }
+
+  it("keeps only one form", async () => {
+    const page = await products.list({ page: 1, pageSize: 20, form: "wet" });
+    expect(brandsOf(page)).toStrictEqual(["Due"]);
+  });
+
+  it("keeps only one life stage", async () => {
+    const page = await products.list({
+      page: 1,
+      pageSize: 20,
+      lifeStage: "puppy_kitten",
+    });
+    expect(brandsOf(page)).toStrictEqual(["Tre"]);
+  });
+
+  it("keeps only one category", async () => {
+    const page = await products.list({
+      page: 1,
+      pageSize: 20,
+      category: "dry_complete",
+    });
+    expect(brandsOf(page)).toStrictEqual(["Tre", "Uno"]);
+  });
+
+  it("combines two filters with AND", async () => {
+    const page = await products.list({
+      page: 1,
+      pageSize: 20,
+      species: "cat",
+      form: "dry",
+    });
+    expect(brandsOf(page)).toStrictEqual(["Uno"]);
+  });
+
+  it("keeps a product that carries one of the targets asked for", async () => {
+    const page = await products.list({
+      page: 1,
+      pageSize: 20,
+      targets: ["neutered"],
+    });
+    expect(brandsOf(page)).toStrictEqual(["Due", "Uno"]);
+  });
+
+  it("combines several targets with AND, not with OR", async () => {
+    const page = await products.list({
+      page: 1,
+      pageSize: 20,
+      targets: ["neutered", "indoor"],
+    });
+
+    // «Due» claims `neutered` and not `indoor`: with an OR it would be here, and
+    // the filter would be answering a question nobody asked.
+    expect(brandsOf(page)).toStrictEqual(["Uno"]);
+  });
+
+  it("answers an empty page for a combination nothing matches", async () => {
+    const page = await products.list({
+      page: 1,
+      pageSize: 20,
+      species: "dog",
+      targets: ["hairball"],
+    });
+
+    expect(page.items).toStrictEqual([]);
+    expect(page.meta.total).toBe(0);
+  });
+
+  it("pages what the filter kept, not what the collection holds", async () => {
+    // A fourth cat, so the filter keeps three of four products and the pages of two
+    // are a page of two and a page of one.
+    await products.insert(
+      aProduct({
+        brand: "Quattro",
+        name: "Snack gatto",
+        species: "cat",
+        form: "treat",
+        lifeStage: "all",
+        category: "treats",
+        targets: [],
+      }),
+    );
+
+    const first = await products.list({ page: 1, pageSize: 2, species: "cat" });
+    const second = await products.list({
+      page: 2,
+      pageSize: 2,
+      species: "cat",
+    });
+
+    expect(first.meta.total).toBe(3);
+    expect(first.meta.totalPages).toBe(2);
+    expect(first.items).toHaveLength(2);
+    expect(second.items).toHaveLength(1);
+
+    // And the two pages are three different products, not three of four: a filter
+    // applied after the paging would have left a page short and the total wrong.
+    expect([...brandsOf(first), ...brandsOf(second)].sort()).toStrictEqual([
+      "Due",
+      "Quattro",
+      "Uno",
+    ]);
+  });
+});

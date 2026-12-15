@@ -115,8 +115,8 @@ describe("the OpenAPI document", () => {
     ]);
   });
 
-  it("describes the twenty-six operations of Nutrevo", () => {
-    expect(operations).toHaveLength(26);
+  it("describes the thirty-three operations of Nutrevo", () => {
+    expect(operations).toHaveLength(33);
   });
 
   it("resolves every $ref it holds", () => {
@@ -199,10 +199,18 @@ describe("every operation", () => {
   );
 
   it("keeps every personal endpoint, and every write, behind the bearer token", () => {
-    // The catalogue is open on purpose. Signing in is not: `login` and
-    // `refreshSession` are the two writes that exist to get a token in the first
-    // place, so they are named here and nowhere else.
-    const PUBLIC_WRITES = ["login", "refreshSession"];
+    // The catalogue is open on purpose. Signing in is not: these are the writes
+    // that exist to get a token in the first place — one cannot send a token one
+    // does not have yet, nor one whose password has been forgotten — so they are
+    // named here and nowhere else.
+    const PUBLIC_WRITES = [
+      "login",
+      "refreshSession",
+      "register",
+      "requestPasswordReset",
+      "resetPassword",
+      "completeOAuth",
+    ];
     const WRITING_METHODS = ["post", "put", "patch", "delete"];
 
     const unprotected = operations

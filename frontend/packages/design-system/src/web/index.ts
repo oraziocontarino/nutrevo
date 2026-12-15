@@ -57,4 +57,41 @@ export { Tabs, type TabItem, type TabsProps } from "./Tabs";
 export { Tag, type TagProps } from "./Tag";
 export { TextArea, type TextAreaProps } from "./TextArea";
 export { TextField, type TextFieldProps } from "./TextField";
+/*
+ * The shell: the pieces a responsive layout is built from. A drawer, a bottom
+ * tab bar and a sheet are what let a narrow screen stop being a squashed
+ * desktop. `Drawer` and `Menu` have no mobile twin on purpose — see the
+ * platform note at the top of each file.
+ */
+export { AppBar, type AppBarProps } from "./AppBar";
+export { Avatar, type AvatarProps } from "./Avatar";
+export { ChipGroup, type ChipGroupProps } from "./ChipGroup";
+export {
+  Divider,
+  type DividerOrientation,
+  type DividerProps,
+} from "./Divider";
+export { Drawer, type DrawerProps, type DrawerSide } from "./Drawer";
+export { FilterChip, type FilterChipProps } from "./FilterChip";
+export { Icon, type IconName, type IconProps, type IconSize } from "./Icon";
+export {
+  IconButton,
+  type IconButtonProps,
+  type IconButtonSize,
+  type IconButtonVariant,
+} from "./IconButton";
+export {
+  Menu,
+  type MenuItemSpec,
+  type MenuPlacement,
+  type MenuProps,
+} from "./Menu";
+export { Sheet, type SheetProps } from "./Sheet";
+export {
+  TabBar,
+  type TabBarItem,
+  type TabBarItemRenderProps,
+  type TabBarProps,
+} from "./TabBar";
+
 export type { AdditiveRisk, Direction, Grade, Level, Size } from "./types";

@@ -6,6 +6,13 @@
  * field with the problem code as its `type`, and the whitelist of api-client says
  * so. Turning that code into a sentence is the app's job, which is what the
  * fallback below does.
+ *
+ * **No provider buttons and no «password dimenticata» here, and that is written
+ * down rather than forgotten.** Both need the device to come back into the app
+ * from somewhere else — a registered URL scheme and an in-app browser
+ * (`expo-web-browser` or `expo-auth-session`) — which is a new dependency and
+ * native configuration, a decision above this screen. «Profilo» says where the
+ * two are done; see the report.
  */
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
@@ -19,7 +26,7 @@ import {
 } from "@nutrevo/business-logic";
 import { it, translate } from "../i18n/it";
 import { useAppNavigation } from "../shell/routes";
-import { Screen, ScreenHeader } from "../components/Screen";
+import { Paragraph, Screen, ScreenHeader } from "../components/Screen";
 
 /**
  * The message of a field error: the schema's words, or the code turned into one.
@@ -107,6 +114,16 @@ export function LoginScreen() {
             }}
           >
             {it.login.submit}
+          </Button>
+
+          <Paragraph tone="muted">{it.auth.noAccount}</Paragraph>
+          <Button
+            variant="ghost"
+            onPress={() => {
+              navigation.navigate("Register");
+            }}
+          >
+            {it.nav.register}
           </Button>
         </View>
       )}

@@ -8,13 +8,10 @@
  * in form, everything else the middleware has already dealt with.
  */
 import { useCallback } from "react";
-import {
-  sessionStarted,
-  useAppDispatch,
-  useLoginMutation,
-} from "@nutrevo/api-client";
+import { useLoginMutation } from "@nutrevo/api-client";
 import type { LoginRequest, LoginResponse } from "@nutrevo/contracts";
 import type { QueryError } from "../queryError.js";
+import { useSessionOpener } from "./useSessionOpener.js";
 
 export type LoginOutcome =
   { ok: true; session: LoginResponse } | { ok: false; error: QueryError };
@@ -26,7 +23,7 @@ export interface Login {
 }
 
 export function useLogin(): Login {
-  const dispatch = useAppDispatch();
+  const openSession = useSessionOpener();
   const [loginMutation, { isLoading, error }] = useLoginMutation();
 
   const login = useCallback(
@@ -35,10 +32,10 @@ export function useLogin(): Login {
       if ("error" in result) {
         return { ok: false, error: result.error };
       }
-      dispatch(sessionStarted(result.data));
+      openSession(result.data);
       return { ok: true, session: result.data };
     },
-    [dispatch, loginMutation],
+    [openSession, loginMutation],
   );
 
   return { login, isPending: isLoading, error };

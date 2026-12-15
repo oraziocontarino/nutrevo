@@ -1,7 +1,7 @@
 {
   "name": "nutrevo",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "Nutrevo — pet food evaluation: contracts, backend, web and mobile in one monorepo",
   "workspaces": [

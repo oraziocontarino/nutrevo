@@ -21,6 +21,38 @@ import { z } from "zod";
 /** How the AI is reached. Without a key the fake provider answers, and that is fine. */
 export const AI_PROVIDERS = ["fake", "http"] as const;
 
+/**
+ * How the identity providers are reached.
+ *
+ * `fake` is the default, and it is the same bargain the AI makes: without keys the
+ * project still works end to end, deterministically and without spending anything.
+ * `real` uses Google and Apple, and offers only the ones whose keys are actually
+ * there. `none` offers nothing, which is what `getAuthProviders` answers with an
+ * empty list — and an interface that shows no button that cannot work.
+ */
+export const OAUTH_MODES = ["fake", "real", "none"] as const;
+
+/** How long an authorization in flight lives, in minutes. Short on purpose. */
+export const OAUTH_STATE_TTL_MINUTES = 10;
+
+/**
+ * How a password reset link reaches whoever asked for it.
+ *
+ * `none` is the default and drops it: there is no mailer in this project yet, and a
+ * link that goes nowhere is at least honest. `console` prints it on the terminal of
+ * the backend, which makes the round walkable by a person on a development machine —
+ * and which `parseConfig` refuses outright under `NODE_ENV=production`, because it
+ * means writing a live credential to standard output.
+ */
+export const PASSWORD_RESET_DELIVERIES = ["none", "console"] as const;
+
+/** Where the `console` delivery points its link when nothing says otherwise. */
+export const DEFAULT_PASSWORD_RESET_URL =
+  "https://localhost:8445/auth/password/reset";
+
+/** How long a password reset link is good for, in minutes. */
+export const DEFAULT_PASSWORD_RESET_TTL_MINUTES = 60;
+
 /** Where the service listens when the environment does not say. */
 export const DEFAULT_PORT = 3002;
 
@@ -135,6 +167,22 @@ const EnvSchema = z.object({
   NUTREVO_AI_MODEL: optionalText(),
   NUTREVO_AI_API_KEY: optionalText(),
 
+  NUTREVO_PASSWORD_RESET_DELIVERY: optionalText().pipe(
+    z.enum(PASSWORD_RESET_DELIVERIES).optional(),
+  ),
+  NUTREVO_PASSWORD_RESET_URL: optionalText(),
+
+  NUTREVO_OAUTH_PROVIDER: optionalText().pipe(z.enum(OAUTH_MODES).optional()),
+  NUTREVO_PUBLIC_URL: optionalText(),
+  NV_OAUTH_REDIRECT_URIS: optionalText(),
+  NUTREVO_OAUTH_REDIRECT_URIS: optionalText(),
+  NUTREVO_GOOGLE_CLIENT_ID: optionalText(),
+  NUTREVO_GOOGLE_CLIENT_SECRET: optionalText(),
+  NUTREVO_APPLE_CLIENT_ID: optionalText(),
+  NUTREVO_APPLE_TEAM_ID: optionalText(),
+  NUTREVO_APPLE_KEY_ID: optionalText(),
+  NUTREVO_APPLE_PRIVATE_KEY: optionalText(),
+
   NV_CORS_ORIGINS: optionalText(),
   NUTREVO_CORS_ORIGINS: optionalText(),
 
@@ -153,12 +201,17 @@ const EnvSchema = z.object({
  * said nothing», and the service falls back on the rule below.
  */
 export function parseCorsOrigins(value: string | undefined): string[] {
+  return commaSeparated(value);
+}
+
+/** A comma separated list from the environment, empty entries dropped. */
+function commaSeparated(value: string | undefined): string[] {
   return value === undefined
     ? []
     : value
         .split(",")
-        .map((origin) => origin.trim())
-        .filter((origin) => origin !== "");
+        .map((entry) => entry.trim())
+        .filter((entry) => entry !== "");
 }
 
 /** How the AI provider is configured. */
@@ -168,6 +221,55 @@ export interface AiConfig {
   readonly model: string | undefined;
   /** Never logged, never echoed, never part of a problem detail. */
   readonly apiKey: string | undefined;
+}
+
+/** The keys of Google, when there are any. */
+export interface GoogleOAuthConfig {
+  readonly clientId: string;
+  /** Never logged, never echoed, never part of a problem detail. */
+  readonly clientSecret: string;
+}
+
+/**
+ * The keys of Apple, when there are any.
+ *
+ * Four values and not two because Apple does not hand out a client secret at all:
+ * see `services/oauth/appleOAuthProvider.ts`, which builds one for every exchange.
+ */
+export interface AppleOAuthConfig {
+  /** The Services ID, which plays the part of the client id. */
+  readonly clientId: string;
+  readonly teamId: string;
+  readonly keyId: string;
+  /** The contents of the `.p8` file. A secret: never logged, never echoed. */
+  readonly privateKey: string;
+}
+
+/** How a reset link is delivered, and where it points. */
+export interface PasswordResetConfig {
+  readonly delivery: (typeof PASSWORD_RESET_DELIVERIES)[number];
+  /** The page of the web app that spends the token. Only `console` reads it. */
+  readonly linkBase: string;
+}
+
+/** How the identity providers are configured. */
+export interface OAuthConfig {
+  readonly mode: (typeof OAUTH_MODES)[number];
+  /**
+   * Where this service answers from, used by the fake provider to build the page it
+   * sends the user to. Absent, it falls back to the interface it listens on, which
+   * is right in development and worth setting anywhere else.
+   */
+  readonly publicUrl: string;
+  /**
+   * The redirects the server accepts. **Empty means «any», and that is only safe
+   * where the deployment is not public**: a redirect the server does not check is a
+   * way of sending somebody else's authorization code to a page of one's choosing.
+   * `NV_OAUTH_REDIRECT_URIS` names them, comma separated.
+   */
+  readonly redirectUris: readonly string[];
+  readonly google: GoogleOAuthConfig | undefined;
+  readonly apple: AppleOAuthConfig | undefined;
 }
 
 /** What a lookup costs, and how often one user may pay it. */
@@ -197,6 +299,8 @@ export interface AppConfig {
    */
   readonly corsOrigins: readonly string[];
   readonly lookups: LookupConfig;
+  readonly oauth: OAuthConfig;
+  readonly passwordReset: PasswordResetConfig;
 }
 
 /** A configuration that cannot be used, said in one sentence. */
@@ -236,6 +340,59 @@ function mongoUriFromParts(env: z.infer<typeof EnvSchema>): string {
   );
 }
 
+/**
+ * How the identity providers are configured, from what the environment says.
+ *
+ * A provider is **configured or absent**, never half configured: Google needs both of
+ * its values, Apple all four. A missing key is not an error that stops the boot — it
+ * simply means that provider is not offered, and `getAuthProviders` will not name it.
+ */
+function oauthConfigOf(env: z.infer<typeof EnvSchema>): OAuthConfig {
+  const mode = env.NUTREVO_OAUTH_PROVIDER ?? "fake";
+
+  const googleId = env.NUTREVO_GOOGLE_CLIENT_ID;
+  const googleSecret = env.NUTREVO_GOOGLE_CLIENT_SECRET;
+  const google =
+    mode === "real" && googleId !== undefined && googleSecret !== undefined
+      ? { clientId: googleId, clientSecret: googleSecret }
+      : undefined;
+
+  const appleId = env.NUTREVO_APPLE_CLIENT_ID;
+  const appleTeam = env.NUTREVO_APPLE_TEAM_ID;
+  const appleKeyId = env.NUTREVO_APPLE_KEY_ID;
+  const applePrivateKey = env.NUTREVO_APPLE_PRIVATE_KEY;
+  const apple =
+    mode === "real" &&
+    appleId !== undefined &&
+    appleTeam !== undefined &&
+    appleKeyId !== undefined &&
+    applePrivateKey !== undefined
+      ? {
+          clientId: appleId,
+          teamId: appleTeam,
+          keyId: appleKeyId,
+          // A `.p8` survives an environment variable only with its newlines escaped,
+          // which is how every deployment system carries one.
+          privateKey: applePrivateKey.replace(/\\n/g, "\n"),
+        }
+      : undefined;
+
+  const port = env.NUTREVO_PORT ?? env.NV_BACKEND_PORT ?? DEFAULT_PORT;
+
+  return {
+    mode,
+    publicUrl: (
+      env.NUTREVO_PUBLIC_URL ??
+      `http://${env.NUTREVO_HOST ?? DEFAULT_HOST}:${String(port)}`
+    ).replace(/\/+$/, ""),
+    redirectUris: commaSeparated(
+      env.NUTREVO_OAUTH_REDIRECT_URIS ?? env.NV_OAUTH_REDIRECT_URIS,
+    ),
+    google,
+    apple,
+  };
+}
+
 /** The database name, whether the URI was given whole or built from the parts. */
 function mongoDbNameOf(env: z.infer<typeof EnvSchema>): string {
   return env.NUTREVO_APP_DB ?? env.NV_APP_DB ?? DEFAULT_APP_DB;
@@ -268,6 +425,27 @@ export function parseConfig(source: NodeJS.ProcessEnv): AppConfig {
     );
   }
 
+  const nodeEnv = env.NODE_ENV ?? "development";
+  const oauth = oauthConfigOf(env);
+
+  const passwordReset: PasswordResetConfig = {
+    delivery: env.NUTREVO_PASSWORD_RESET_DELIVERY ?? "none",
+    linkBase: env.NUTREVO_PASSWORD_RESET_URL ?? DEFAULT_PASSWORD_RESET_URL,
+  };
+
+  // A refusal, not a warning. `console` writes a live reset token to standard
+  // output: it is what makes the round walkable on a laptop, and it is exactly what
+  // must never be switched on by accident on a machine other people can reach. A
+  // protection that can be left on in production by forgetting about it protects
+  // nothing, so this one stops the boot instead.
+  if (nodeEnv === "production" && passwordReset.delivery === "console") {
+    throw new ConfigError(
+      "NUTREVO_PASSWORD_RESET_DELIVERY=console writes password reset links to " +
+        "standard output and is for development only. Under NODE_ENV=production " +
+        "set it to `none`, or wire a real mailer.",
+    );
+  }
+
   const ai: AiConfig = {
     provider: env.NUTREVO_AI_PROVIDER ?? "fake",
     baseUrl: env.NUTREVO_AI_BASE_URL,
@@ -282,7 +460,7 @@ export function parseConfig(source: NodeJS.ProcessEnv): AppConfig {
   }
 
   return {
-    nodeEnv: env.NODE_ENV ?? "development",
+    nodeEnv,
     host: env.NUTREVO_HOST ?? DEFAULT_HOST,
     port: env.NUTREVO_PORT ?? env.NV_BACKEND_PORT ?? DEFAULT_PORT,
     mongoUri,
@@ -292,6 +470,8 @@ export function parseConfig(source: NodeJS.ProcessEnv): AppConfig {
     corsOrigins: parseCorsOrigins(
       env.NUTREVO_CORS_ORIGINS ?? env.NV_CORS_ORIGINS,
     ),
+    oauth,
+    passwordReset,
     lookups: {
       rateLimit:
         env.NUTREVO_LOOKUP_RATE_LIMIT ??
@@ -329,6 +509,19 @@ export function redactConfig(config: AppConfig): Record<string, unknown> {
     corsOrigins:
       config.corsOrigins.length === 0 ? "unset" : [...config.corsOrigins],
     lookups: config.lookups,
+    passwordReset: config.passwordReset,
+    oauth: {
+      mode: config.oauth.mode,
+      publicUrl: config.oauth.publicUrl,
+      redirectUris:
+        config.oauth.redirectUris.length === 0
+          ? "any (not for production)"
+          : [...config.oauth.redirectUris],
+      // Only whether the keys are there. Never a client id, never a key: an id is
+      // not much of a secret, and a boot log is not the place to find out.
+      google: hidden(config.oauth.google === undefined ? undefined : "yes"),
+      apple: hidden(config.oauth.apple === undefined ? undefined : "yes"),
+    },
   };
 }
 

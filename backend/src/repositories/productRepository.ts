@@ -10,10 +10,13 @@ import {
   ProductCategorySchema,
   ProductSchema,
   SpeciesSchema,
+  type LifeStage,
   type ListProductsQuery,
   type PaginationMeta,
   type Product,
   type ProductCategory,
+  type ProductForm,
+  type ProductTarget,
   type Recipe,
   type Species,
 } from "@nutrevo/contracts";
@@ -59,15 +62,46 @@ function toProduct(document: ProductDocument): Product {
   });
 }
 
-/** The filter a list query turns into. */
+/**
+ * The filter a list query turns into.
+ *
+ * Every filter is a condition of the **Mongo query**, never a `filter()` on what came
+ * back: `list` pages with `skip` and `limit` and counts with the same filter, so a
+ * condition applied afterwards would hand out pages of the wrong size and a `total`
+ * that does not match them. It is the kind of defect that only shows up once the
+ * catalogue is bigger than one page.
+ */
 function filterOf(query: {
   search?: string | undefined;
   species?: Species | undefined;
+  form?: ProductForm | undefined;
+  lifeStage?: LifeStage | undefined;
+  category?: ProductCategory | undefined;
+  targets?: readonly ProductTarget[] | undefined;
 }): Filter<ProductDocument> {
   const filter: Filter<ProductDocument> = {};
 
   if (query.species !== undefined) {
     filter.species = query.species;
+  }
+
+  if (query.form !== undefined) {
+    filter.form = query.form;
+  }
+
+  if (query.lifeStage !== undefined) {
+    filter.lifeStage = query.lifeStage;
+  }
+
+  if (query.category !== undefined) {
+    filter.category = query.category;
+  }
+
+  // `$all`, so several targets are an **AND**: «for a neutered cat *and* indoor»
+  // keeps a product whose label claims both, not either. `$in` would answer a
+  // different question, and a wider one.
+  if (query.targets !== undefined && query.targets.length > 0) {
+    filter.targets = { $all: [...query.targets] };
   }
 
   if (query.search !== undefined && query.search.trim() !== "") {

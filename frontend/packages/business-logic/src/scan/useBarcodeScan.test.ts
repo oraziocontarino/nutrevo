@@ -55,6 +55,24 @@ describe("useBarcodeScan", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("keeps an insecure context apart from a camera that failed", () => {
+    installFetch(() => json({}, 201));
+
+    const { result } = renderHookWithStore(() => useBarcodeScan());
+
+    // http from a phone: there is no camera to fail. The reason must survive as its
+    // own key, or the screen falls back to «la fotocamera non è disponibile», which
+    // tells the reader nothing they can act on.
+    act(() => {
+      result.current.onFailed("insecure_context");
+    });
+
+    expect(result.current.state).toEqual({
+      status: "error",
+      reason: "insecure_context",
+    });
+  });
+
   it("keeps the refused permission apart from a failure", () => {
     installFetch(() => json({}, 201));
 

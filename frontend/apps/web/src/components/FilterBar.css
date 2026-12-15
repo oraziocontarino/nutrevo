@@ -1,0 +1,54 @@
+/* FilterBar — pills on one side, the sheet and «Azzera» on the other.
+
+   On a narrow screen the pills keep their own line and scroll sideways inside
+   `ChipGroup` (which is why this file never sets `overflow` on them: the group
+   already does, and a second scroll container would eat the keyboard's
+   scroll-into-view). The actions wrap underneath instead of squeezing. */
+
+.nvw-FilterBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nv-space-sm);
+  align-items: center;
+  justify-content: space-between;
+  margin-block-start: var(--nv-space-md);
+}
+
+/* The pills take the room that is left; the actions keep theirs. */
+.nvw-FilterBar > .nv-ChipGroup {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.nvw-FilterBar-actions {
+  display: flex;
+  flex: none;
+  gap: var(--nv-space-xs);
+  align-items: center;
+}
+
+.nvw-FilterBar-buttonLabel {
+  margin-inline-start: var(--nv-space-xxs);
+}
+
+/* The line that says a filter was applied for the reader rather than by them,
+   and the way out of it. It lives here because it belongs to the bar above the
+   results, not to any one screen. */
+
+.nvw-FilterHint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nv-space-xs);
+  align-items: center;
+  margin: var(--nv-space-xs) var(--nv-space-none) var(--nv-space-none);
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-sm);
+}
+
+/* The live region. It is always in the document so the browser is listening
+   before the first change; it only ever holds one short sentence. */
+.nvw-FilterHint-status {
+  margin: var(--nv-space-xs) var(--nv-space-none) var(--nv-space-none);
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-sm);
+}

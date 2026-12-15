@@ -21,15 +21,28 @@ import {
 } from "../components/ProductCard";
 import "./screens.css";
 
-export function HistoryScreen() {
+/**
+ * Mounted inside the tabs of «I miei prodotti», where the page already has its
+ * own `<h1>`: `showHeader` is how the tab asks for the list without a second
+ * heading. On its own the screen keeps its header.
+ */
+export function HistoryScreen({
+  showHeader = true,
+}: {
+  readonly showHeader?: boolean;
+}) {
   const { entries, remove, pendingIds, isLoading } = useHistory();
 
   return (
     <>
-      <ScreenHeader
-        title={it.history.title}
-        description={it.history.description}
-      />
+      {showHeader ? (
+        <ScreenHeader
+          title={it.history.title}
+          description={it.history.description}
+        />
+      ) : (
+        <p className="nvw-Screen-text">{it.history.description}</p>
+      )}
 
       {isLoading ? (
         <Skeleton shape="block" lines={3} label={it.history.loading} />

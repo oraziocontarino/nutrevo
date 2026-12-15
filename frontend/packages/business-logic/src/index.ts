@@ -51,6 +51,28 @@ export {
 } from "./products/ingredientRows.js";
 export { useProduct, type ProductView } from "./products/useProduct.js";
 export {
+  countActiveProductFilters,
+  isEmptyProductFilters,
+  productFiltersFromParams,
+  productFiltersToParams,
+  productFiltersToQuery,
+  EMPTY_PRODUCT_FILTERS,
+  PRODUCT_FILTER_PARAMS,
+  type ProductFilterParams,
+  type ProductFilters,
+  type ProductFiltersQuery,
+} from "./products/productFilters.js";
+export {
+  useProductFilters,
+  type ProductFiltersControl,
+  type ProductFiltersOptions,
+} from "./products/useProductFilters.js";
+export {
+  useSuggestedSpecies,
+  type SuggestedSpecies,
+  type SuggestedSpeciesOptions,
+} from "./products/useSuggestedSpecies.js";
+export {
   useProductSearch,
   DEFAULT_SEARCH_DEBOUNCE_MS,
   type ProductSearch,
@@ -101,6 +123,7 @@ export {
 export {
   useDietaryPreferences,
   type DietaryPreferences,
+  type DietaryPreferencesOptions,
 } from "./me/useDietaryPreferences.js";
 export { useRecordProductView } from "./me/useRecordProductView.js";
 
@@ -123,6 +146,21 @@ export {
 export { useSession, type Session } from "./session/useSession.js";
 export { useLogin, type Login, type LoginOutcome } from "./session/useLogin.js";
 export { useLogout, type Logout } from "./session/useLogout.js";
+export {
+  useSessionOpener,
+  type OpenSession,
+} from "./session/useSessionOpener.js";
+export {
+  useAuthProviders,
+  type AuthProvidersView,
+} from "./session/useAuthProviders.js";
+export {
+  useOAuthSignIn,
+  type OAuthCallback,
+  type OAuthCompleteOutcome,
+  type OAuthSignIn,
+  type OAuthStartOutcome,
+} from "./session/useOAuthSignIn.js";
 
 /* forms */
 export { applyValidationProblem } from "./forms/applyValidationProblem.js";
@@ -134,6 +172,23 @@ export {
   speciesOf,
 } from "./forms/selectOption.js";
 export { useLoginForm, type LoginFormOptions } from "./forms/useLoginForm.js";
+export {
+  useRegisterForm,
+  type RegisterFormOptions,
+} from "./forms/useRegisterForm.js";
+export {
+  useForgotPasswordForm,
+  type ForgotPasswordFormOptions,
+} from "./forms/useForgotPasswordForm.js";
+export {
+  useResetPasswordForm,
+  type ResetPasswordFailure,
+  type ResetPasswordFormOptions,
+} from "./forms/useResetPasswordForm.js";
+export {
+  useChangePasswordForm,
+  type ChangePasswordFormOptions,
+} from "./forms/useChangePasswordForm.js";
 export { useProductLookupForm } from "./forms/useProductLookupForm.js";
 export {
   useDietaryPreferencesForm,

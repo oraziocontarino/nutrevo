@@ -11,9 +11,11 @@ import {
   ADDITIVE_RISK_ORDER,
   INGREDIENT_CATEGORIES,
   LifeStageSchema,
+  ProductTargetSchema,
   SCORE_CRITERIA,
   SpeciesSchema,
 } from "@nutrevo/contracts";
+import { productTargets } from "./lexicon/product.js";
 import { translate } from "./translate.js";
 
 /** One entry of a closed list: the key of the contract and its Italian label. */
@@ -31,6 +33,12 @@ export const LIFE_STAGE_ITEMS: readonly OptionItem[] =
   LifeStageSchema.options.map((id) => ({
     id,
     label: translate.lifeStage(id),
+  }));
+
+export const PRODUCT_TARGET_ITEMS: readonly OptionItem[] =
+  ProductTargetSchema.options.map((id) => ({
+    id,
+    label: productTargets[id],
   }));
 
 export const ADDITIVE_RISK_ITEMS: readonly OptionItem[] =

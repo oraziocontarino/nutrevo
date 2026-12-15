@@ -120,6 +120,9 @@ function toNewProduct(extraction: AiExtraction): NewProduct {
     form: extraction.form,
     lifeStage: extraction.lifeStage,
     category: extraction.category,
+    // The extraction does not read the claims of the label yet: an empty array says
+    // «none declared», which is the truth until the AI is taught to look for them.
+    targets: [],
     recipe: extraction.recipe,
     analyticalConstituents: extraction.analyticalConstituents,
     sources: extraction.sources,

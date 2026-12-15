@@ -22,9 +22,12 @@ import { sessionEnded, sessionStarted } from "./slices/authSlice.js";
 import { StoredSessionSchema } from "./tokenStorage.js";
 
 /**
- * Operations called without a token, by their `operationId`. They are the ten open
- * operations of `docs/tech/API.md`: the catalogue and the rankings are public, and
- * `login` and `refreshSession` exist in order to get a token.
+ * Operations called without a token, by their `operationId`. The catalogue and the
+ * rankings are public, and the whole way **into** a session is open by nature: you
+ * cannot be asked for a token in order to get one.
+ *
+ * `changePassword` is the one door of `/api/auth/` that is **not** here: it changes the
+ * password of whoever is signed in, so it needs the token of that very session.
  *
  * A 401 on one of these starts no renewal: there was no session to renew.
  * `baseApi.test.ts` checks this set against `contracts/openapi.json`, so an operation
@@ -34,6 +37,12 @@ export const PUBLIC_ENDPOINTS: ReadonlySet<string> = new Set([
   "getHealth",
   "login",
   "refreshSession",
+  "register",
+  "requestPasswordReset",
+  "resetPassword",
+  "getAuthProviders",
+  "startOAuth",
+  "completeOAuth",
   "listProducts",
   "getProduct",
   "listProductAlternatives",

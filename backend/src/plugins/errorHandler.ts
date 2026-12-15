@@ -39,6 +39,13 @@ const PROBLEM_TITLES: Readonly<Record<ProblemCode, string>> = {
   forbidden: "The user is not allowed to do this",
   invalid_credentials: "Email and password do not match",
   session_expired: "The session is over",
+  email_taken: "That address is already registered",
+  reset_token_invalid: "The reset token is not usable",
+  reset_token_expired: "The reset token has expired",
+  wrong_password: "The current password is not right",
+  oauth_state_invalid: "The sign in could not be matched to its request",
+  oauth_provider_unavailable: "The identity provider cannot be reached",
+  oauth_provider_not_enabled: "That identity provider is not configured",
   not_found: "Not found",
   product_not_found: "Product not found",
   evaluation_not_found: "Evaluation not found",
@@ -66,6 +73,13 @@ const PROBLEM_STATUSES: Readonly<Record<ProblemCode, number>> = {
   forbidden: 403,
   invalid_credentials: 401,
   session_expired: 401,
+  email_taken: 409,
+  reset_token_invalid: 400,
+  reset_token_expired: 410,
+  wrong_password: 422,
+  oauth_state_invalid: 400,
+  oauth_provider_unavailable: 502,
+  oauth_provider_not_enabled: 404,
   not_found: 404,
   product_not_found: 404,
   evaluation_not_found: 404,
@@ -104,6 +118,11 @@ export interface AppErrorOptions {
   readonly status?: number;
   /** The failure underneath, for the log only. */
   readonly cause?: unknown;
+  /**
+   * How long the caller is asked to wait, in seconds: becomes a `Retry-After`
+   * header. Only a `429` has any business carrying one.
+   */
+  readonly retryAfterSeconds?: number;
 }
 
 /**
@@ -117,12 +136,14 @@ export class AppError extends Error {
   public readonly code: ProblemCode;
   public readonly status: number;
   public readonly detail: string | undefined;
+  public readonly retryAfterSeconds: number | undefined;
 
   constructor(code: ProblemCode, options: AppErrorOptions = {}) {
     super(`${code}: ${options.detail ?? PROBLEM_TITLES[code]}`);
     this.code = code;
     this.status = options.status ?? PROBLEM_STATUSES[code];
     this.detail = options.detail;
+    this.retryAfterSeconds = options.retryAfterSeconds;
     if (options.cause !== undefined) {
       this.cause = options.cause;
     }
@@ -132,6 +153,33 @@ export class AppError extends Error {
 /** Whether a value is one of ours. */
 export function isAppError(value: unknown): value is AppError {
   return value instanceof AppError;
+}
+
+/**
+ * A `422` raised by the service rather than by the schema of a route.
+ *
+ * Zod covers the shape of a request; a rule like «this redirect is not one the
+ * server knows» it cannot. Such a rule still has to come out as a
+ * `ValidationProblem` with its `issues`, because that is what the route declares and
+ * what the form on the other side reads — a plain `AppError("validation_failed")`
+ * would build a body without `issues`, which does not match the schema and would
+ * leave the client with a `500` in place of a field message.
+ */
+export class ValidationError extends AppError {
+  public readonly issues: readonly ValidationIssue[];
+
+  constructor(
+    issues: readonly ValidationIssue[],
+    options: AppErrorOptions = {},
+  ) {
+    super("validation_failed", options);
+    this.issues = issues;
+  }
+}
+
+/** Whether a value is one of those. */
+export function isValidationError(value: unknown): value is ValidationError {
+  return value instanceof ValidationError;
 }
 
 /**
@@ -217,6 +265,8 @@ interface ProblemAnswer {
   readonly body: Problem;
   /** What goes to the log and nowhere else. */
   readonly logDetail: string | undefined;
+  /** Seconds for a `Retry-After` header, when the answer carries one. */
+  readonly retryAfterSeconds?: number | undefined;
 }
 
 /** Turns anything that was thrown into the answer the client gets. */
@@ -252,6 +302,14 @@ export function toProblemAnswer(
     };
   }
 
+  if (isValidationError(error)) {
+    return {
+      status: 422,
+      body: validationProblemBody(request, traceId, [...error.issues]),
+      logDetail: undefined,
+    };
+  }
+
   if (isAppError(error)) {
     return {
       status: error.status,
@@ -263,6 +321,9 @@ export function toProblemAnswer(
         error.detail,
       ),
       logDetail: error.message,
+      ...(error.retryAfterSeconds === undefined
+        ? {}
+        : { retryAfterSeconds: error.retryAfterSeconds }),
     };
   }
 
@@ -315,7 +376,15 @@ function notFoundAnswer(request: FastifyRequest): ProblemAnswer {
 
 /** Sends a problem, with the media type RFC 9457 asks for. */
 function send(reply: FastifyReply, answer: ProblemAnswer): FastifyReply {
-  return reply.status(answer.status).type(PROBLEM_MEDIA_TYPE).send(answer.body);
+  const replying = reply.status(answer.status).type(PROBLEM_MEDIA_TYPE);
+
+  // `Retry-After` is the standard way of saying «not now, but later»: a client that
+  // reads it waits instead of hammering, and the body says the same thing in `code`.
+  if (answer.retryAfterSeconds !== undefined) {
+    replying.header("retry-after", String(answer.retryAfterSeconds));
+  }
+
+  return replying.send(answer.body);
 }
 
 /**

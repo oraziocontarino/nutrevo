@@ -7,10 +7,12 @@
  * is a correction made for the phone too. What is left below is what a phone has
  * no use for — the skip link and the landmarks of a page, the administration
  * panel, and the two sentences about the camera that only make sense where a photo
- * can be uploaded instead.
+ * can be uploaded instead. `auth`, `mine` and `profile` used to be here, word for
+ * word the same as on the phone: they live in the package now.
  */
 import type { ScanErrorReason } from "@nutrevo/business-logic";
 import {
+  scanInsecureContext,
   scanUnreadable,
   it as shared,
   translate as sharedTranslate,
@@ -31,11 +33,13 @@ export {
 
 /**
  * Perché una scansione non ha prodotto un codice. Le frasi sono quelle del
- * browser: qui c'è il ripiego sul caricamento di una foto, e `unsupported` vuol
- * dire che questo browser non sa leggere codici a barre dal vivo.
+ * browser: qui c'è il ripiego sul caricamento di una foto, `unsupported` vuol dire
+ * che questo browser non sa leggere codici a barre dal vivo, e `insecure_context`
+ * che la pagina è arrivata in `http://`, dove la fotocamera non esiste affatto.
  */
 const scanErrors: Readonly<Record<ScanErrorReason, string>> = {
   unreadable: scanUnreadable,
+  insecure_context: scanInsecureContext,
   camera_failed:
     "La fotocamera non è disponibile: puoi caricare una foto del codice.",
   unsupported:
@@ -49,6 +53,12 @@ export const it = {
     skipToContent: "Vai al contenuto",
     mainLandmark: "Contenuto principale",
     navigation: "Navigazione principale",
+    moreNavigation: "Altre sezioni",
+    openMenu: "Apri il menù",
+    closeMenu: "Chiudi il menù",
+    menuTitle: "Menù",
+    accountMenu: "Account",
+    buildLabel: (builtAt: string): string => `Build del ${builtAt}`,
   },
   nav: {
     ...shared.nav,

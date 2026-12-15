@@ -1,0 +1,93 @@
+/* TabBar — icon over label, 44px minimum, clear of the home indicator. */
+
+.nv-TabBar {
+  background-color: var(--nv-color-surface-raised);
+  border-top: var(--nv-border-width-hairline) solid var(--nv-color-border);
+  font-family: var(--nv-type-family-sans);
+  /* The home indicator: zero on anything that has not got one. */
+  padding-bottom: var(--nv-safe-area-bottom);
+  padding-left: var(--nv-safe-area-left);
+  padding-right: var(--nv-safe-area-right);
+}
+
+.nv-TabBar-list {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nv-TabBar-item {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.nv-TabBar-link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nv-space-xxs);
+  width: 100%;
+  /* `touchTargets.minimum` is 44: never less, pointer coarse or fine. */
+  min-height: 56px;
+  padding: var(--nv-space-xs) var(--nv-space-xxs);
+  border: none;
+  background: none;
+  color: var(--nv-color-text-muted);
+  font-family: inherit;
+  font-size: var(--nv-type-size-xs);
+  font-weight: var(--nv-type-weight-medium);
+  line-height: var(--nv-type-line-height-tight);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* The current destination: an indicator bar, a heavier label and a colour —
+   in that order of importance. Never the colour on its own. */
+.nv-TabBar-link--selected {
+  color: var(--nv-color-accent);
+  font-weight: var(--nv-type-weight-semibold);
+}
+
+.nv-TabBar-indicator {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  /* The indicator's own geometry: a short bar over the icon. */
+  width: 24px;
+  height: 3px;
+  border-radius: var(--nv-radius-pill);
+  background-color: transparent;
+}
+
+.nv-TabBar-link--selected .nv-TabBar-indicator {
+  background-color: var(--nv-color-accent);
+}
+
+.nv-TabBar-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nv-TabBar-link[data-hovered] {
+    background-color: var(--nv-color-surface-sunken);
+  }
+}
+
+.nv-TabBar-link[data-pressed] {
+  background-color: var(--nv-color-surface-sunken);
+}
+
+/* [data-focus-visible] is RAC's; :focus-visible covers an element the
+   application brought itself through `renderItem`, such as a NavLink. */
+.nv-TabBar-link[data-focus-visible],
+.nv-TabBar-link:focus-visible {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: calc(-1 * var(--nv-focus-ring-offset));
+}

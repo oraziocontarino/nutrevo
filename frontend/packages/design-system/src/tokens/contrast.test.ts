@@ -91,6 +91,17 @@ const pairsFor = (colors: ThemeColors): Pair[] => {
         minimum: TEXT_MINIMUM,
       });
     }
+    /*
+     * `accent` is read as text, not only painted: it is the label of the
+     * selected tab, of the selected chip and of the current destination of
+     * the tab bar. So it is measured at 4.5:1, like any other text.
+     */
+    pairs.push({
+      label: `accent on ${surface}`,
+      foreground: colors.accent,
+      background: colors[surface],
+      minimum: TEXT_MINIMUM,
+    });
     // Graphic elements: the dot, the band of the bar, the outline, the ring.
     for (const level of ["good", "moderate", "bad"] as const) {
       pairs.push({
@@ -161,7 +172,7 @@ describe("colour tokens meet WCAG contrast", () => {
       const pairs = pairsFor(colorThemes[themeName]);
 
       it("checks every pair of the theme", () => {
-        expect(pairs.length).toBe(57);
+        expect(pairs.length).toBe(60);
       });
 
       for (const pair of pairs) {

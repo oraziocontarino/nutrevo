@@ -18,7 +18,10 @@
   background-color: var(--nv-color-surface-inverted);
 }
 
-/* Without a live stream the element is an empty black box: hide it. */
+/* Without a live stream the element is an empty black box, so it is faded out —
+   never `display: none`. Safari on iOS will not start a video that is not laid out,
+   and the stream is assigned exactly while this attribute still reads "false": the
+   element must keep its place in the flow, or the preview stays frozen. */
 .nv-BarcodeScanner-video[data-live="false"] {
-  display: none;
+  opacity: 0;
 }

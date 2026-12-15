@@ -166,6 +166,24 @@
         ],
         "type": "object"
       },
+      "AuthProviders": {
+        "properties": {
+          "providers": {
+            "description": "The providers configured on this server, in no particular order. Empty is a normal answer.",
+            "example": [
+              "google"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OAuthProvider"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "providers"
+        ],
+        "type": "object"
+      },
       "CandidateChoice": {
         "discriminator": {
           "mapping": {
@@ -220,6 +238,26 @@
         "required": [
           "kind",
           "candidateId"
+        ],
+        "type": "object"
+      },
+      "ChangePasswordRequest": {
+        "properties": {
+          "currentPassword": {
+            "description": "The password in force, required only when the account already has one",
+            "example": "una-password",
+            "minLength": 8,
+            "type": "string"
+          },
+          "newPassword": {
+            "description": "The password that takes its place",
+            "example": "una-password",
+            "minLength": 8,
+            "type": "string"
+          }
+        },
+        "required": [
+          "newPassword"
         ],
         "type": "object"
       },
@@ -1086,6 +1124,36 @@
           },
           {
             "properties": {
+              "category": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProductCategory"
+                  },
+                  {
+                    "description": "Keep only the food of this kind"
+                  }
+                ]
+              },
+              "form": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProductForm"
+                  },
+                  {
+                    "description": "Keep only the food presented this way"
+                  }
+                ]
+              },
+              "lifeStage": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LifeStage"
+                  },
+                  {
+                    "description": "Keep only the food the label claims for this life stage"
+                  }
+                ]
+              },
               "search": {
                 "description": "Free text matched against brand and name",
                 "example": "chicken",
@@ -1101,6 +1169,11 @@
                     "description": "Keep only the food made for this animal"
                   }
                 ]
+              },
+              "targets": {
+                "description": "Comma separated list of `ProductTarget`, for example `neutered,indoor`. Several targets are combined with **AND**: a product is kept only when its `targets` hold **all** of them. An unknown value is a 422, and the order does not matter.",
+                "example": "neutered,indoor",
+                "type": "string"
               }
             },
             "type": "object"
@@ -1517,6 +1590,86 @@
         ],
         "type": "object"
       },
+      "OAuthCallbackRequest": {
+        "properties": {
+          "code": {
+            "description": "The authorization code the provider handed the client",
+            "minLength": 1,
+            "type": "string"
+          },
+          "redirectUri": {
+            "description": "The very redirect the authorization was started with",
+            "example": "https://nutrevo.local/auth/callback/google",
+            "format": "uri",
+            "type": "string"
+          },
+          "state": {
+            "description": "The `state` of `startOAuth`, unchanged",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "state",
+          "redirectUri"
+        ],
+        "type": "object"
+      },
+      "OAuthProvider": {
+        "description": "An identity provider the user can sign in with",
+        "enum": [
+          "google",
+          "apple"
+        ],
+        "example": "google",
+        "type": "string"
+      },
+      "OAuthProviderPathParams": {
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/OAuthProvider"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "type": "object"
+      },
+      "OAuthStart": {
+        "properties": {
+          "authorizationUrl": {
+            "description": "The page of the provider the user is sent to",
+            "example": "https://accounts.example.com/o/oauth2/v2/auth?client_id=...",
+            "format": "uri",
+            "type": "string"
+          },
+          "state": {
+            "description": "Opaque value to hand back in the callback. It is what ties the answer to this request.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorizationUrl",
+          "state"
+        ],
+        "type": "object"
+      },
+      "OAuthStartQuery": {
+        "properties": {
+          "redirectUri": {
+            "description": "Where the provider sends the user back. The server accepts only the ones it knows.",
+            "example": "https://nutrevo.local/auth/callback/google",
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "redirectUri"
+        ],
+        "type": "object"
+      },
       "PaginationMeta": {
         "properties": {
           "page": {
@@ -1570,6 +1723,21 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "PasswordResetRequested": {
+        "properties": {
+          "ok": {
+            "description": "Always true. It says the request was taken, never whether the address is known.",
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
         "type": "object"
       },
       "Problem": {
@@ -1628,6 +1796,13 @@
           "forbidden",
           "invalid_credentials",
           "session_expired",
+          "email_taken",
+          "reset_token_invalid",
+          "reset_token_expired",
+          "wrong_password",
+          "oauth_state_invalid",
+          "oauth_provider_unavailable",
+          "oauth_provider_not_enabled",
           "not_found",
           "product_not_found",
           "evaluation_not_found",
@@ -1706,6 +1881,17 @@
           "species": {
             "$ref": "#/components/schemas/Species"
           },
+          "targets": {
+            "description": "The claims the label makes about who the food is for. Always present: an empty array means the label declares none. It is never `undefined`, so no client has to tell «missing» from «none».",
+            "example": [
+              "neutered",
+              "indoor"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ProductTarget"
+            },
+            "type": "array"
+          },
           "updatedAt": {
             "$ref": "#/components/schemas/IsoDateTime"
           }
@@ -1718,6 +1904,7 @@
           "form",
           "lifeStage",
           "category",
+          "targets",
           "recipe",
           "analyticalConstituents",
           "sources",
@@ -1823,6 +2010,20 @@
           "productId"
         ],
         "type": "object"
+      },
+      "ProductTarget": {
+        "description": "A claim the label makes about who the food is for",
+        "enum": [
+          "neutered",
+          "weight_control",
+          "sensitive_digestion",
+          "hairball",
+          "indoor",
+          "hypoallergenic",
+          "joint_support"
+        ],
+        "example": "neutered",
+        "type": "string"
       },
       "Ranking": {
         "properties": {
@@ -2042,6 +2243,33 @@
         ],
         "type": "object"
       },
+      "RegisterRequest": {
+        "properties": {
+          "displayName": {
+            "description": "Name to show in the interface",
+            "example": "Sara",
+            "minLength": 1,
+            "type": "string"
+          },
+          "email": {
+            "example": "sara@example.com",
+            "format": "email",
+            "type": "string"
+          },
+          "password": {
+            "description": "Never echoed back, never logged",
+            "example": "una-password",
+            "minLength": 8,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "displayName",
+          "password"
+        ],
+        "type": "object"
+      },
       "RejectReviewEditRequest": {
         "properties": {
           "reason": {
@@ -2053,6 +2281,39 @@
         },
         "required": [
           "reason"
+        ],
+        "type": "object"
+      },
+      "RequestPasswordResetRequest": {
+        "properties": {
+          "email": {
+            "example": "sara@example.com",
+            "format": "email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
+      "ResetPasswordRequest": {
+        "properties": {
+          "password": {
+            "description": "The new password. Never echoed back, never logged.",
+            "example": "una-password",
+            "minLength": 8,
+            "type": "string"
+          },
+          "token": {
+            "description": "The one time token the reset email carried",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "password"
         ],
         "type": "object"
       },
@@ -2302,8 +2563,23 @@
             "format": "email",
             "type": "string"
           },
+          "hasPassword": {
+            "description": "Whether this account has a password at all. Whoever came in through a provider only has none, so the «change password» screen must not ask for a current one.",
+            "example": true,
+            "type": "boolean"
+          },
           "id": {
             "$ref": "#/components/schemas/Id"
+          },
+          "linkedProviders": {
+            "description": "The providers this account is linked to. Always present: an empty array means «email and password only».",
+            "example": [
+              "google"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OAuthProvider"
+            },
+            "type": "array"
           },
           "role": {
             "$ref": "#/components/schemas/Role"
@@ -2313,7 +2589,9 @@
           "id",
           "email",
           "displayName",
-          "role"
+          "role",
+          "hasPassword",
+          "linkedProviders"
         ],
         "type": "object"
       },
@@ -2953,6 +3231,417 @@
         ]
       }
     },
+    "/api/auth/oauth/{provider}/callback": {
+      "post": {
+        "operationId": "completeOAuth",
+        "parameters": [
+          {
+            "description": "An identity provider the user can sign in with",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OAuthProvider"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthCallbackRequest"
+              }
+            }
+          },
+          "description": "The code, the `state` of `startOAuth` and the same redirect",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "The session the provider vouched for"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The `state` does not match the one the exchange started with (`oauth_state_invalid`)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "This server has no keys for that provider (`oauth_provider_not_enabled`)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The address the provider gave belongs to an account that is not linked to it (`email_taken`)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "The request does not pass validation (`validation_failed`)"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The service failed in a way it did not foresee (`internal_error`)"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The provider could not be reached, or answered something unusable (`oauth_provider_unavailable`)"
+          }
+        },
+        "security": [],
+        "summary": "Trade the provider's code for a session",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/oauth/{provider}/start": {
+      "get": {
+        "description": "Answers where to send the user and the `state` that must come back with the code.",
+        "operationId": "startOAuth",
+        "parameters": [
+          {
+            "description": "An identity provider the user can sign in with",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OAuthProvider"
+            }
+          },
+          {
+            "description": "Where the provider sends the user back. The server accepts only the ones it knows.",
+            "in": "query",
+            "name": "redirectUri",
+            "required": true,
+            "schema": {
+              "description": "Where the provider sends the user back. The server accepts only the ones it knows.",
+              "example": "https://nutrevo.local/auth/callback/google",
+              "format": "uri",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthStart"
+                }
+              }
+            },
+            "description": "Where to send the user"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "This server has no keys for that provider (`oauth_provider_not_enabled`)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "The request does not pass validation (`validation_failed`)"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The service failed in a way it did not foresee (`internal_error`)"
+          }
+        },
+        "security": [],
+        "summary": "Begin signing in with a provider",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/password/change": {
+      "post": {
+        "description": "`currentPassword` is required only when the account has one: whoever came in through a provider is setting a first password. Answers no body.",
+        "operationId": "changePassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "description": "The password in force, when there is one, and the new one",
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The password has been replaced"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No token, or a token that is no longer accepted (`unauthorized`)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The account has a password and the one given is not it (`wrong_password`)"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The service failed in a way it did not foresee (`internal_error`)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Change the password of the signed in user",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/password/reset": {
+      "post": {
+        "operationId": "resetPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "description": "The token of the email and the password that replaces the old one",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "The new session"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The token is unknown or has already been spent (`reset_token_invalid`)"
+          },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The token is past its time (`reset_token_expired`)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "The request does not pass validation (`validation_failed`)"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The service failed in a way it did not foresee (`internal_error`)"
+          }
+        },
+        "security": [],
+        "summary": "Spend a reset token and set a new password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/password/reset-request": {
+      "post": {
+        "description": "Answers 202 for every well formed address, known or not: a different answer would tell a stranger which addresses are registered here.",
+        "operationId": "requestPasswordReset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestPasswordResetRequest"
+              }
+            }
+          },
+          "description": "The address to send the link to",
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResetRequested"
+                }
+              }
+            },
+            "description": "The request was taken"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "The request does not pass validation (`validation_failed`)"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many attempts from this address (`rate_limited`)"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The service failed in a way it did not foresee (`internal_error`)"
+          }
+        },
+        "security": [],
+        "summary": "Ask for the email that resets a password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/providers": {
+      "get": {
+        "description": "Open, and asked before the sign in screen is drawn: without the keys the list is empty and no «sign in with» button is shown. A button that cannot work is worse than no button.",
+        "operationId": "getAuthProviders",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthProviders"
+                }
+              }
+            },
+            "description": "The providers that are really configured"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The service failed in a way it did not foresee (`internal_error`)"
+          }
+        },
+        "security": [],
+        "summary": "The identity providers this server is configured for",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/refresh": {
       "post": {
         "operationId": "refreshSession",
@@ -3011,6 +3700,80 @@
         },
         "security": [],
         "summary": "Trade a refresh token for a new session",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "description": "Answers a `LoginResponse`: whoever registers is signed in already, and is not sent back through the form they just left.",
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "description": "The address, the name to show and the password",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "The account, and the session that starts with it"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An account with this address already exists (`email_taken`)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "The request does not pass validation (`validation_failed`)"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many attempts from this address (`rate_limited`)"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The service failed in a way it did not foresee (`internal_error`)"
+          }
+        },
+        "security": [],
+        "summary": "Open an account",
         "tags": [
           "auth"
         ]
@@ -4141,6 +4904,65 @@
                   "description": "Keep only the food made for this animal"
                 }
               ]
+            }
+          },
+          {
+            "description": "Keep only the food presented this way",
+            "in": "query",
+            "name": "form",
+            "required": false,
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ProductForm"
+                },
+                {
+                  "description": "Keep only the food presented this way"
+                }
+              ]
+            }
+          },
+          {
+            "description": "Keep only the food the label claims for this life stage",
+            "in": "query",
+            "name": "lifeStage",
+            "required": false,
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/LifeStage"
+                },
+                {
+                  "description": "Keep only the food the label claims for this life stage"
+                }
+              ]
+            }
+          },
+          {
+            "description": "Keep only the food of this kind",
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ProductCategory"
+                },
+                {
+                  "description": "Keep only the food of this kind"
+                }
+              ]
+            }
+          },
+          {
+            "description": "Comma separated list of `ProductTarget`, for example `neutered,indoor`. Several targets are combined with **AND**: a product is kept only when its `targets` hold **all** of them. An unknown value is a 422, and the order does not matter.",
+            "in": "query",
+            "name": "targets",
+            "required": false,
+            "schema": {
+              "description": "Comma separated list of `ProductTarget`, for example `neutered,indoor`. Several targets are combined with **AND**: a product is kept only when its `targets` hold **all** of them. An unknown value is a 422, and the order does not matter.",
+              "example": "neutered,indoor",
+              "type": "string"
             }
           }
         ],

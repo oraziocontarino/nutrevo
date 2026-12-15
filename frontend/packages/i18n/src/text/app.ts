@@ -22,6 +22,11 @@ export const nav = {
   scan: "Scansiona",
   rankings: "Classifiche",
   search: "Cerca",
+  /** The container that holds history and favourites, on both platforms. */
+  mine: "I miei prodotti",
+  /** Account, dietary preferences, method, theme, administration. */
+  profile: "Profilo",
+  register: "Registrati",
   favorites: "Preferiti",
   preferences: "Preferenze alimentari",
   method: "Metodo di valutazione",

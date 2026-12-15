@@ -1,157 +1,317 @@
 /**
- * The frame of the web application: the side navigation, the main landmark and
- * the error bridge.
+ * The frame of the web application, in three shapes.
  *
- * The five destinations are the ones of the architecture — Cronologia, Alternative,
- * Scansiona, Classifiche, Cerca — shown as a side rail here and as a bottom bar on
- * mobile. The three extra entries (preferiti, preferenze, amministrazione) hang
- * below them, and the administration one only exists on the web.
+ * The old frame had one: a sidebar that, under 52rem, turned into a row of
+ * wrapped links — eight of them, all the same weight. That is the defect this
+ * file fixes, and it was structural, not cosmetic.
+ *
+ *   < 48rem (phone)   `AppBar` at the top with the drawer button and the
+ *                     avatar, `TabBar` at the bottom with the five
+ *                     destinations, everything else in the `Drawer`.
+ *   48–64rem (tablet) a narrow rail: icon over label, the secondary entries
+ *                     under a divider, the account menu at the foot.
+ *   ≥ 64rem (desktop) the same rail, full width, labels beside the icons.
+ *
+ * The numbers are `breakpoints.md` (768px = 48rem) and `breakpoints.lg`
+ * (1024px = 64rem). They are written out in the media queries of `AppLayout.css`
+ * because a `@media` cannot read a custom property — it drops the whole block
+ * without a word.
+ *
+ * Only one `<nav>` is in the accessibility tree at a time: the rail and the tab
+ * bar are `display: none` to each other, and the drawer's own navigation only
+ * exists while the drawer is open. `aria-current="page"` comes from `NavLink`.
+ *
+ * Scansiona is the middle destination and is drawn larger and raised: the
+ * barcode is a first class way in, not the third item of a list.
  */
-import { useCallback, useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
-import { Button, Switch } from "@nutrevo/design-system/web";
+import { useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import {
+  AppBar,
+  Avatar,
+  Button,
+  Divider,
+  Drawer,
+  Icon,
+  IconButton,
+  Menu,
+  TabBar,
+  type IconName,
+  type MenuItemSpec,
+} from "@nutrevo/design-system/web";
 import { useLogout, useSession } from "@nutrevo/business-logic";
 import { it } from "../i18n/it";
-import {
-  applyTheme,
-  rememberTheme,
-  storedTheme,
-  systemTheme,
-  watchSystemTheme,
-  type Theme,
-} from "../platform/theme";
 import { ApiErrorBridge } from "./ApiErrorBridge";
+import { buildInfo, buildLine } from "./buildInfo";
 import { paths } from "./paths";
+import { ThemeProvider } from "./ThemeProvider";
 import "./AppLayout.css";
 
 const MAIN_ID = "nvw-main";
 
-type Destination = { readonly to: string; readonly label: string };
+type Destination = {
+  readonly key: string;
+  readonly to: string;
+  readonly label: string;
+  readonly icon: IconName;
+};
 
+/** The five primary destinations, in the order they are read. */
 const destinations: readonly Destination[] = [
-  { to: paths.history, label: it.nav.history },
-  { to: paths.alternatives, label: it.nav.alternatives },
-  { to: paths.scan, label: it.nav.scan },
-  { to: paths.rankings, label: it.nav.rankings },
-  { to: paths.search, label: it.nav.search },
+  { key: "search", to: paths.search, label: it.nav.search, icon: "search" },
+  {
+    key: "rankings",
+    to: paths.rankings,
+    label: it.nav.rankings,
+    icon: "ranking",
+  },
+  { key: "scan", to: paths.scan, label: it.nav.scan, icon: "scan" },
+  { key: "mine", to: paths.mine, label: it.nav.mine, icon: "history" },
+  { key: "profile", to: paths.profile, label: it.nav.profile, icon: "user" },
 ];
 
-/** The chosen theme, or the system one for as long as nothing has been chosen. */
-function useTheme(): readonly [Theme, (next: Theme) => void] {
-  const [chosen, setChosen] = useState<Theme | null>(() => storedTheme());
-  const [system, setSystem] = useState<Theme>(() => systemTheme());
+/** The destination a path belongs to, or `undefined` on a page that is nobody's. */
+const destinationOf = (pathname: string): string | undefined =>
+  destinations.find(
+    (destination) =>
+      pathname === destination.to || pathname.startsWith(`${destination.to}/`),
+  )?.key;
 
-  useEffect(() => watchSystemTheme(setSystem), []);
+/** One or two letters for the avatar: the name itself is written next to it. */
+const initialsOf = (displayName: string): string =>
+  displayName
+    .split(" ")
+    .filter((part) => part.length > 0)
+    .slice(0, 2)
+    .map((part) => part.slice(0, 1).toUpperCase())
+    .join("");
 
-  const theme = chosen ?? system;
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
-
-  const choose = useCallback((next: Theme) => {
-    setChosen(next);
-    rememberTheme(next);
-  }, []);
-
-  return [theme, choose];
+function BuildStamp() {
+  return (
+    <p
+      className="nvw-AppLayout-build"
+      title={it.app.buildLabel(buildInfo.builtAt)}
+    >
+      {buildLine}
+    </p>
+  );
 }
 
 export function AppLayout() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const { isAuthenticated, isAdmin, user } = useSession();
   const { logout, isPending } = useLogout();
-  const [theme, chooseTheme] = useTheme();
+  /**
+   * A drawer left open over the page that was just opened is the classic defect
+   * of this layout. It is closed here by construction rather than by an effect:
+   * the drawer remembers the page it was opened on, so the first navigation —
+   * from one of its own entries or from anywhere else — closes it.
+   */
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  const isDrawerOpen = openedOn === location.pathname;
+  const setDrawerOpen = (open: boolean): void => {
+    setOpenedOn(open ? location.pathname : null);
+  };
+
+  const selectedKey = destinationOf(location.pathname);
+
+  const accountItems: readonly MenuItemSpec[] = isAuthenticated
+    ? [
+        { key: "profile", label: it.nav.profile, icon: "user" },
+        {
+          key: "logout",
+          label: it.nav.logout,
+          icon: "logout",
+          isDestructive: true,
+        },
+      ]
+    : [{ key: "login", label: it.nav.login, icon: "user" }];
+
+  const onAccountAction = (key: string): void => {
+    if (key === "logout") {
+      void logout();
+      return;
+    }
+    void navigate(key === "login" ? paths.login : paths.profile);
+  };
+
+  const secondaryEntries = (
+    <>
+      <li>
+        <NavLink className="nvw-AppLayout-link" to={paths.method}>
+          {it.nav.method}
+        </NavLink>
+      </li>
+      {isAdmin ? (
+        <li>
+          <NavLink className="nvw-AppLayout-link" to={paths.admin}>
+            {it.nav.admin}
+          </NavLink>
+        </li>
+      ) : null}
+    </>
+  );
 
   return (
-    <div className="nvw-AppLayout">
-      <a className="nvw-AppLayout-skip" href={`#${MAIN_ID}`}>
-        {it.app.skipToContent}
-      </a>
+    <ThemeProvider>
+      <div className="nvw-AppLayout">
+        <a className="nvw-AppLayout-skip" href={`#${MAIN_ID}`}>
+          {it.app.skipToContent}
+        </a>
 
-      <header className="nvw-AppLayout-header">
-        <span className="nvw-AppLayout-brand">{it.app.name}</span>
-      </header>
-
-      <nav className="nvw-AppLayout-nav" aria-label={it.app.navigation}>
-        <ul className="nvw-AppLayout-list">
-          {destinations.map((destination) => (
-            <li key={destination.to}>
-              <NavLink className="nvw-AppLayout-link" to={destination.to}>
-                {destination.label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-
-        <ul className="nvw-AppLayout-list nvw-AppLayout-list--secondary">
-          <li>
-            <NavLink className="nvw-AppLayout-link" to={paths.method}>
-              {it.nav.method}
-            </NavLink>
-          </li>
-          {isAuthenticated ? (
-            <>
-              <li>
-                <NavLink className="nvw-AppLayout-link" to={paths.favorites}>
-                  {it.nav.favorites}
-                </NavLink>
-              </li>
-              <li>
-                <NavLink className="nvw-AppLayout-link" to={paths.preferences}>
-                  {it.nav.preferences}
-                </NavLink>
-              </li>
-            </>
-          ) : null}
-          {isAdmin ? (
-            <li>
-              <NavLink className="nvw-AppLayout-link" to={paths.admin}>
-                {it.nav.admin}
-              </NavLink>
-            </li>
-          ) : null}
-        </ul>
-
-        <div className="nvw-AppLayout-foot">
-          <Switch
-            label={it.app.themeToggle}
-            isSelected={theme === "dark"}
-            onChange={(isDark) => {
-              chooseTheme(isDark ? "dark" : "light");
-            }}
-          />
-          {isAuthenticated ? (
-            <>
-              {user === null ? null : (
-                <span className="nvw-AppLayout-user">{user.displayName}</span>
-              )}
-              <Button
-                variant="secondary"
-                size="sm"
-                isPending={isPending}
+        {/* Phone only: the rail carries the brand on anything wider. */}
+        <div className="nvw-AppLayout-bar">
+          <AppBar
+            start={
+              <IconButton
+                label={it.app.openMenu}
+                icon="menu"
                 onPress={() => {
-                  void logout();
+                  setDrawerOpen(true);
                 }}
-              >
-                {it.nav.logout}
-              </Button>
-            </>
-          ) : (
-            <NavLink className="nvw-AppLayout-link" to={paths.login}>
-              {it.nav.login}
-            </NavLink>
-          )}
+              />
+            }
+            title={<span className="nvw-AppLayout-brand">{it.app.name}</span>}
+            end={
+              isAuthenticated && user !== null ? (
+                <Avatar
+                  initials={initialsOf(user.displayName)}
+                  label={user.displayName}
+                  size="sm"
+                />
+              ) : null
+            }
+          />
         </div>
-      </nav>
 
-      <main
-        className="nvw-AppLayout-main"
-        id={MAIN_ID}
-        aria-label={it.app.mainLandmark}
-      >
-        <Outlet />
-      </main>
+        {/* Tablet and desktop. Hidden from everything, keyboard included, on a phone. */}
+        <nav className="nvw-AppLayout-rail" aria-label={it.app.navigation}>
+          <span className="nvw-AppLayout-brand nvw-AppLayout-brand--rail">
+            {it.app.name}
+          </span>
 
-      <ApiErrorBridge />
-    </div>
+          <ul className="nvw-AppLayout-list">
+            {destinations.map((destination) => (
+              <li key={destination.key}>
+                <NavLink
+                  className={`nvw-AppLayout-link nvw-AppLayout-link--rail${
+                    destination.key === "scan"
+                      ? " nvw-AppLayout-link--scan"
+                      : ""
+                  }`}
+                  to={destination.to}
+                >
+                  <Icon name={destination.icon} size="md" />
+                  <span className="nvw-AppLayout-linkLabel">
+                    {destination.label}
+                  </span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+
+          <Divider />
+
+          <ul className="nvw-AppLayout-list nvw-AppLayout-list--secondary">
+            {secondaryEntries}
+          </ul>
+
+          <div className="nvw-AppLayout-foot">
+            <Menu
+              label={it.app.accountMenu}
+              placement="top start"
+              items={accountItems}
+              onAction={onAccountAction}
+              trigger={
+                <Button variant="ghost" size="sm" isPending={isPending}>
+                  {isAuthenticated && user !== null
+                    ? user.displayName
+                    : it.nav.login}
+                </Button>
+              }
+            />
+            <BuildStamp />
+          </div>
+        </nav>
+
+        <main
+          className="nvw-AppLayout-main"
+          id={MAIN_ID}
+          aria-label={it.app.mainLandmark}
+        >
+          <Outlet />
+        </main>
+
+        {/* Phone only: the five destinations, thumb height, over the content. */}
+        <div className="nvw-AppLayout-tabs">
+          <TabBar
+            label={it.app.navigation}
+            {...(selectedKey === undefined ? {} : { selectedKey })}
+            items={destinations.map((destination) => ({
+              key: destination.key,
+              label: destination.label,
+              icon: destination.icon,
+              href: destination.to,
+            }))}
+            renderItem={({ item, className, children }) => (
+              <NavLink
+                to={item.href ?? paths.home}
+                className={`${className}${
+                  item.key === "scan" ? " nvw-AppLayout-tab--scan" : ""
+                }`}
+              >
+                {children}
+              </NavLink>
+            )}
+          />
+        </div>
+
+        <Drawer
+          title={it.app.menuTitle}
+          isOpen={isDrawerOpen}
+          onOpenChange={setDrawerOpen}
+          headerEnd={
+            <IconButton
+              label={it.app.closeMenu}
+              icon="close"
+              onPress={() => {
+                setDrawerOpen(false);
+              }}
+            />
+          }
+        >
+          <nav aria-label={it.app.moreNavigation}>
+            <ul className="nvw-AppLayout-list">
+              {secondaryEntries}
+              {isAuthenticated ? null : (
+                <li>
+                  <NavLink className="nvw-AppLayout-link" to={paths.login}>
+                    {it.nav.login}
+                  </NavLink>
+                </li>
+              )}
+            </ul>
+          </nav>
+
+          {isAuthenticated ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              isPending={isPending}
+              onPress={() => {
+                void logout();
+              }}
+            >
+              {it.nav.logout}
+            </Button>
+          ) : null}
+
+          <BuildStamp />
+        </Drawer>
+
+        <ApiErrorBridge />
+      </div>
+    </ThemeProvider>
   );
 }

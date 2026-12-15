@@ -1,0 +1,43 @@
+/* Profilo — a list of places, and the two settings that are not places. */
+
+.nvw-Profile-list {
+  display: flex;
+  flex-direction: column;
+  margin: var(--nv-space-lg) var(--nv-space-none);
+  padding: var(--nv-space-none);
+  list-style: none;
+  max-inline-size: 36rem;
+}
+
+.nvw-Profile-item {
+  border-block-end: var(--nv-border-width-hairline) solid var(--nv-color-border);
+}
+
+.nvw-Profile-link {
+  display: flex;
+  align-items: center;
+  /* `touchTargets.minimum` is 44: a row of a settings list is a finger target. */
+  min-block-size: 44px;
+  padding: var(--nv-space-sm) var(--nv-space-xs);
+  color: var(--nv-color-text);
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nvw-Profile-link:hover {
+    background: var(--nv-color-surface-raised);
+  }
+}
+
+.nvw-Profile-link:focus-visible {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: var(--nv-focus-ring-offset);
+}
+
+.nvw-Profile-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nv-space-md);
+  align-items: center;
+  margin-block-start: var(--nv-space-lg);
+}

@@ -67,6 +67,15 @@ export interface SessionRepository {
   deleteById(id: string): Promise<boolean>;
   /** Revokes every session of a user. */
   deleteForUser(userId: string): Promise<number>;
+  /**
+   * Revokes every session of a user but one, and says how many it ended.
+   *
+   * It is what changing a password does. Whoever changes one is often doing it
+   * because they think somebody else is inside: leaving the other sessions alive
+   * would make the change pointless, and the one they are typing in has to survive
+   * or they are thrown out of the screen they are standing on.
+   */
+  deleteForUserExcept(userId: string, keepSessionId: string): Promise<number>;
   count(): Promise<number>;
 }
 
@@ -140,6 +149,14 @@ export function createSessionRepository(db: Db): SessionRepository {
 
     async deleteForUser(userId) {
       const result = await collection.deleteMany({ userId });
+      return result.deletedCount;
+    },
+
+    async deleteForUserExcept(userId, keepSessionId) {
+      const kept = toObjectId(keepSessionId);
+      const result = await collection.deleteMany(
+        kept === null ? { userId } : { userId, _id: { $ne: kept } },
+      );
       return result.deletedCount;
     },
 

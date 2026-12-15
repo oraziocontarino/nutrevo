@@ -1,37 +1,52 @@
 # Nutrevo — stato tecnico
 
-Aggiornato il 2026-12-15. Numeri verificati con `npm run verify` sui progetti indicati.
+Aggiornato il 2026-12-16. Numeri verificati con `npm run verify` sui progetti indicati.
 
 ## Oggi, per area
 
-| Area           | Stato                                                                                                                                                        |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Impianto       | Monorepo npm workspaces + Nx, 9 progetti. Node 24.16.0. TypeScript 7.0.2 via `nutrevo-tsc`, 6.0.3 per gli strumenti. CI su typecheck/lint/contracts/unit     |
-| Contratti      | Sorgente di verità in Zod, **26 operazioni** in `contracts/openapi.json`. Motore di punteggio sui sette criteri qui dentro. 242 test                         |
-| Backend        | Fastify + MongoDB completo: rotte, repository `nv_`, lookup, fornitore AI (`fake` e `http`), proposte di modifica e approvazione, seed idempotente. 157 test |
-| api-client     | RTK Query generato dal codegen, `enhanceEndpoints`, rinnovo di sessione, middleware degli errori con whitelist. 57 test                                      |
-| business-logic | Hook condivisi web/mobile, nessun JSX. 70 test                                                                                                               |
-| design-system  | Token più `web/` (react-aria-components) e `mobile/`, nomi in parità. 132 test                                                                               |
-| i18n           | Dizionario italiano completo, chiavi dai contratti. 25 test                                                                                                  |
-| Web            | Cinque destinazioni più il pannello di amministrazione. Nessun test di unità proprio: lo coprono **23 percorsi end-to-end** Playwright con API finte                                |
-| Mobile         | Expo, stessi hook, una sola copia di React nel monorepo. Nessun test di unità proprio                                                                        |
-| Infra          | `infra/compose.yaml` (nginx 8445, backend 127.0.0.1:3002), `tools/stack`, Mongo condiviso `db_nutrevo`                                                       |
-| Documentazione | `README.md`, `CLAUDE.md`, `docs/tech/API.md`, undici skill in `.claude/skills/`                                                                              |
+| Area           | Stato                                                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Impianto       | Monorepo npm workspaces + Nx, 9 progetti. Node 24.16.0. TypeScript 7.0.2 via `nutrevo-tsc`, 6.0.3 per gli strumenti. CI su typecheck/lint/contracts/unit                   |
+| Contratti      | Sorgente di verità in Zod, **33 operazioni** in `contracts/openapi.json`. Motore di punteggio sui sette criteri qui dentro. Filtri del catalogo e giro di accesso. 270 test |
+| Backend        | Fastify + MongoDB: catalogo con filtri nella query, lookup, fornitore AI, proposte e approvazione, **sette rotte di accesso** (registrazione, password, OAuth), limiti sui tentativi. 245 test |
+| api-client     | RTK Query generato dal codegen, `enhanceEndpoints`, rinnovo di sessione, middleware degli errori con whitelist. 65 test                                                   |
+| business-logic | Hook condivisi web/mobile, nessun JSX: filtri serializzabili, form di accesso, specie suggerita. 102 test                                                                 |
+| design-system  | Token più `web/` (react-aria-components) e `mobile/`, nomi in parità. `AppBar`, `Drawer`, `Sheet`, `TabBar`, `Menu`, `Icon`, `FilterChip`, `ChipGroup`. 159 test          |
+| i18n           | Dizionario italiano unico per web e mobile, chiavi dai contratti. 26 test                                                                                                |
+| Web            | Guscio responsive su tre soglie, cinque destinazioni, area privata completa. Nessun test di unità proprio: lo coprono **48 percorsi end-to-end** Playwright con API finte  |
+| Mobile         | Expo, stessi hook e stessa architettura dell'informazione. Nessun test di unità proprio                                                                                  |
+| Infra          | `infra/compose.yaml` (nginx **8445 in TLS**, backend 127.0.0.1:3002), `tools/stack`, Mongo condiviso `db_nutrevo`                                                        |
+| Documentazione | `README.md`, `CLAUDE.md`, `docs/tech/API.md`, undici skill in `.claude/skills/`                                                                                          |
 
-**Totale:** 702 test di unità verdi su sei progetti (contracts 242, backend 174, design-system 132,
-business-logic 72, api-client 57, i18n 25), 23 percorsi end-to-end, `npm run verify` verde per intero.
+**Totale:** 867 test di unità verdi su sei progetti (contracts 270, backend 245, design-system 159,
+business-logic 102, api-client 65, i18n 26), 48 percorsi end-to-end, `npm run verify` verde per intero.
 
 ## Aperto
 
-- **Il primo account lo crea una persona.** `npm run user:create` è interattivo per costruzione e
-  serve un terminale: finché non lo si lancia con ruolo `admin`, il pannello di amministrazione non
-  ha nessuno che possa entrarci.
+- **Il primo amministratore lo crea una persona.** Chiunque può ora registrarsi dall'app, ma il
+  ruolo `admin` no: `npm run user:create` è interattivo per costruzione e serve un terminale.
+  Finché non lo si lancia, il pannello di amministrazione non ha nessuno che possa entrarci.
+- **Le chiavi di Google e Apple non ci sono**, quindi il giro di accesso con un fornitore gira sul
+  **fornitore finto**: cammina per intero, non ha mai parlato con un servizio vero. Apple in più
+  vuole un `client_secret` che è un JWT ES256 firmato con una chiave `.p8`, non una stringa fissa:
+  la configurazione è pronta, la chiave manca.
+- **Non c'è un servizio di posta.** «Password dimenticata» genera un token valido e non lo consegna
+  a nessuno. Per camminare il percorso in locale c'è `NUTREVO_PASSWORD_RESET_DELIVERY=console`, che
+  scrive il collegamento sul terminale del backend: spenta di default, e **l'avvio fallisce** se la
+  si lascia accesa con `NODE_ENV=production`. È una deroga voluta alla regola «nessun token nei
+  log», e non può sopravvivere al passaggio in produzione.
+- **Sul telefono mancano reimpostazione password e accesso con Google/Apple.** Servono uno schema
+  URL registrato, configurazione nativa su iOS e Android e due dipendenze nuove: è una decisione da
+  prendere, non un lavoro da fare di nascosto. In «Profilo» due righe dicono «dal sito».
+- **Il certificato del gateway è autofirmato.** Serve perché senza contesto sicuro il browser non
+  concede la fotocamera; al primo accesso da un telefono va accettata l'eccezione, una volta sola
+  (dura 397 giorni, il massimo che iOS accetta, e si rigenera solo se manca, scade o non copre più
+  l'indirizzo).
 - **La licenza AI non è stata comprata**, quindi `httpAiProvider` non è mai stato provato contro un
   servizio vero. Tutto quello che è verde oggi gira sul fornitore finto.
 - **L'app mobile non ha test di unità propri.** È una scelta: le schermate sono sottili per
   costruzione, perché la logica vive in `@nutrevo/business-logic` (72 test) e nei contratti (242).
   Aggiungere ora uno stack di test per React Native costerebbe molto per coprire poco.
-- **Il tema su mobile segue solo quello di sistema**, mentre il web ha l'interruttore.
 - **Sei vulnerabilità moderate, tutte nella catena Expo/React Native** (`css-what` e `css-select`
   via `react-native-svg`, `minimatch` e `@expo/fingerprint` via `expo`). Nessuna è raggiungibile
   qui: chiedono selettori CSS o glob scelti da un attaccante, e noi non ne accettiamo da nessuno.
@@ -80,6 +95,48 @@ in RFC 9457 con `traceId`. Tre difetti sono usciti, nessuno dei quali visibile a
   uscita 2 senza terminale); `upsertByEmail` rinominato `ensureByEmail` perché era un get-or-create
   travestito, e nuovo `upsertCredentialsByEmail` che riscrive le credenziali lasciando `createdAt`.
 
+### Il menù, i filtri, la fotocamera e l'area privata
+
+Quattro cose segnalate dall'utente, e nessuna era una rifinitura.
+
+- **Il menù responsive era brutto per un motivo strutturale.** Sotto i 52rem la barra laterale da
+  desktop diventava una fila di link a capo: otto voci indifferenziate, nessuna gerarchia, bersagli
+  piccoli. Ora il guscio ha **tre forme** — barra in basso più `Drawer` sotto i 48rem, rail stretto
+  fino a 64rem, barra laterale piena sopra — e le destinazioni sono cinque ripensate: **Cerca,
+  Classifiche, Scansiona** (centrale e in evidenza), **I miei prodotti** (cronologia e preferiti,
+  che erano la stessa domanda in due posti) e **Profilo**. «Alternative» è uscita dalla navigazione
+  perché senza un prodotto quella pagina è vuota per definizione.
+- **I filtri non esistevano.** Il prodotto porta ora i `targets`, le dichiarazioni che un'etichetta
+  fa davvero (sterilizzato, controllo del peso, digestione sensibile, boli di pelo, vive in casa,
+  ipoallergenico, articolazioni), e il catalogo si filtra su quelle più specie, formato, età e
+  categoria. Lo stato sta **nell'URL** sul web e nei parametri di rotta sul mobile, serializzato
+  dallo stesso modulo puro: un filtro che non si può mandare a un amico con un link non è un filtro.
+- **La fotocamera non si apriva, e non era il componente.** `getUserMedia` esiste **solo in un
+  contesto sicuro**: dal telefono su `http://<ip>:8445` il browser non espone nemmeno
+  `navigator.mediaDevices`, e il `TypeError` che ne usciva finiva nel ramo generico «la fotocamera
+  non ha funzionato». Il gateway ora parla **TLS** sulla stessa porta, con un 497 che corregge da
+  solo i collegamenti vecchi. Nello stesso componente sono emersi altri tre difetti che si sarebbero
+  visti comunque: nessuna chiamata a `video.play()`, il video `display: none` **proprio nell'istante**
+  in cui gli si assegna lo stream (iOS non avvia un video non visualizzato), e `muted` da mettere
+  via `ref` prima di `srcObject`. Chi resta in `http` legge ora una frase che dice **cosa fare**, e
+  il caricamento di una foto continua a funzionare.
+- **«La cronologia dice che non sono loggato» era un difetto di disegno.** La guardia sbatteva chi
+  non era autenticato su `/accesso` facendogli perdere il posto. Ora **una schermata privata
+  contiene l'invito ad accedere**, dice cosa si sta perdendo e ricorda da dove si veniva. Attorno è
+  nato il giro completo: registrazione, password dimenticata, reimpostazione, cambio password e
+  accesso con Google e Apple — con un fornitore finto che permette di camminarlo tutto senza chiavi.
+
+Tre regole di sicurezza sono state scritte una volta e provate rompendole: «password dimenticata»
+risponde **202 sempre**, anche per un indirizzo che non esiste **e anche sotto limite** (il contatore
+sta sull'indirizzo chiesto e ciò che si ferma è l'invio, non la risposta: altrimenti bastavano sei
+tentativi per sapere chi è registrato); il token di reimpostazione è **monouso** e non si scrive mai
+in chiaro; cambiare la password **revoca tutte le altre sessioni**, perché chi lo fa teme spesso che
+qualcun altro sia dentro.
+
+E un difetto che nessun test avrebbe potuto vedere, trovato da un agente che leggeva il proprio
+lavoro: **`infra/compose.yaml` non inoltrava al contenitore le tre variabili nuove**, quindi il
+backend ignorava `infra/.env` e la consegna del reset sarebbe sembrata rotta.
+
 ## Storico
 
 Un commit per tappa, dal primo all'ultimo.
@@ -93,3 +150,4 @@ Un commit per tappa, dal primo all'ultimo.
 | app mobile, una sola copia di React e il dizionario condiviso | Expo, `overrides` su React, `@nutrevo/i18n`                                                       |
 | README e chiusura della documentazione                        | Questo file e `README.md`                                                                         |
 | Biome al posto di ESLint e Prettier, e Nx Console                | `biome.jsonc` con 14 regole di architettura, target `lint`/`format` per progetto, `seed`         |
+| navigazione responsive, filtri, fotocamera e area privata      | Guscio a tre forme, `targets` e filtri nell'URL, TLS sul gateway, registrazione/password/OAuth   |

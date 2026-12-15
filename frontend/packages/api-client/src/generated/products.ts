@@ -13,6 +13,10 @@ const injectedRtkApi = api.injectEndpoints({
           pageSize: queryArg.pageSize,
           search: queryArg.search,
           species: queryArg.species,
+          form: queryArg.form,
+          lifeStage: queryArg.lifeStage,
+          category: queryArg.category,
+          targets: queryArg.targets,
         },
       }),
     }),
@@ -54,6 +58,14 @@ export type ListProductsApiArg = {
   search?: string;
   /** Keep only the food made for this animal */
   species?: Species & unknown;
+  /** Keep only the food presented this way */
+  form?: ProductForm & unknown;
+  /** Keep only the food the label claims for this life stage */
+  lifeStage?: LifeStage & unknown;
+  /** Keep only the food of this kind */
+  category?: ProductCategory & unknown;
+  /** Comma separated list of `ProductTarget`, for example `neutered,indoor`. Several targets are combined with **AND**: a product is kept only when its `targets` hold **all** of them. An unknown value is a 422, and the order does not matter. */
+  targets?: string;
 };
 export type GetProductApiResponse = /** status 200 The product */ Product;
 export type GetProductApiArg = {
@@ -151,6 +163,14 @@ export type SourceRef = {
   url: string;
 };
 export type Species = "dog" | "cat";
+export type ProductTarget =
+  | "neutered"
+  | "weight_control"
+  | "sensitive_digestion"
+  | "hairball"
+  | "indoor"
+  | "hypoallergenic"
+  | "joint_support";
 export type Product = {
   analyticalConstituents: AnalyticalConstituents;
   /** EAN or UPC, digits only */
@@ -168,6 +188,8 @@ export type Product = {
   /** Where the product was read from */
   sources: SourceRef[];
   species: Species;
+  /** The claims the label makes about who the food is for. Always present: an empty array means the label declares none. It is never `undefined`, so no client has to tell «missing» from «none». */
+  targets: ProductTarget[];
   updatedAt: IsoDateTime;
 };
 export type PaginationMeta = {
@@ -190,6 +212,13 @@ export type ProblemCode =
   | "forbidden"
   | "invalid_credentials"
   | "session_expired"
+  | "email_taken"
+  | "reset_token_invalid"
+  | "reset_token_expired"
+  | "wrong_password"
+  | "oauth_state_invalid"
+  | "oauth_provider_unavailable"
+  | "oauth_provider_not_enabled"
   | "not_found"
   | "product_not_found"
   | "evaluation_not_found"

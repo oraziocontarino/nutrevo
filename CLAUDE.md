@@ -180,7 +180,7 @@ Dalla radice.
 | Controlla che generato e sorgente siano allineati (lo fa anche la CI) | `npm run contracts:check` |
 | Tipi (tutti i progetti, con cache Nx) | `npm run typecheck` |
 | Lint · formattazione (Biome, tutto il repository) | `npm run lint` · `npm run format` |
-| Lint · formattazione di **un solo progetto** | `npx nx lint @nutrevo/web` · `npx nx format @nutrevo/web` |
+| Lint · formattazione di **un solo progetto** | `npx nx run @nutrevo/web:lint` · `npx nx run @nutrevo/web:format` |
 | Popola `db_nutrevo` con i dati di esempio | `npm run seed` |
 | Crea un account in `nv_users` (chiede email, nome, ruolo e password; **richiede un terminale**) | `npm run user:create` |
 | Test di unità (Vitest) | `npm run test:unit` |
@@ -211,7 +211,12 @@ terminano (`dev`, `start`, `preview`, `ios`, `android`) sono dichiarati `continu
 Il vocabolario sta in `contracts/src/schemas/`; qui solo la forma del ragionamento.
 
 - **Product** — marca, nome, specie, formato, codice a barre, **ricetta** (ingredienti in ordine, con
-  percentuali quando dichiarate) e costituenti analitici, più le fonti da cui è stato ricavato.
+  percentuali quando dichiarate) e costituenti analitici, più le fonti da cui è stato ricavato. Porta anche
+  i **`targets`**, le dichiarazioni che un'etichetta fa davvero (sterilizzato, controllo del peso,
+  digestione sensibile, boli di pelo, vive in casa, ipoallergenico, articolazioni): è su quelle che si
+  filtra il catalogo, insieme a specie, formato, età e categoria. Lo stato dei filtri sta **nell'URL** sul
+  web e nei parametri di rotta sul mobile, serializzato dallo stesso modulo puro: un filtro che non si può
+  mandare a un amico con un link non è un filtro.
 - **Evaluation** — il giudizio di un prodotto: punteggio complessivo 0–100, voto A–E con la sua fascia
   verbale, i **sette criteri** e la motivazione. Nasce dal **motore di punteggio deterministico**
   (`contracts/src/domain/`); l'AI estrae la ricetta e scrive la motivazione, **non** decide il voto. Così un
@@ -229,15 +234,40 @@ Il vocabolario sta in `contracts/src/schemas/`; qui solo la forma del ragionamen
 - **ReviewEdit** — la proposta di modifica di una valutazione («Un problema con questo prodotto?»). Nasce
   `pending`, l'amministratore la approva o la rifiuta dal pannello. Una proposta approvata genera una nuova
   versione della valutazione; la precedente resta.
+- **Account** — si entra con email e password, oppure con **Google o Apple**. Chi arriva da un fornitore
+  può non avere una password: `SessionUser` porta `hasPassword` e `linkedProviders` apposta, e la
+  schermata «cambia password» chiede quella attuale **solo** a chi ne ha una. Tre regole che non si
+  discutono perché proteggono persone e non codice: «password dimenticata» risponde **202 sempre**, anche
+  per un indirizzo che non esiste e anche sotto limite (una risposta diversa direbbe a un estraneo chi è
+  registrato); il token di reimpostazione è **monouso** e non si scrive mai in chiaro; cambiare o
+  reimpostare la password **revoca tutte le altre sessioni**, perché chi lo fa teme spesso che qualcun
+  altro sia dentro. I limiti sui tentativi sono **per obiettivo** (email, token), non per chiamante:
+  quello per indirizzo lo fa già nginx e non ferma chi prova mille password da mille indirizzi.
+  Senza chiavi il giro funziona lo stesso: parte il fornitore OAuth finto, come per l'AI.
 - **Attorno alla valutazione** vivono quattro cose che non la cambiano ma che fanno l'app: le **alternative**
   (stessa categoria, voto migliore), le **classifiche** per categoria, la **cronologia** di ciò che si è
   guardato e i **preferiti**, più le **preferenze alimentari** dell'utente. Nessuna di queste tocca il
   punteggio: filtrano e ordinano, non giudicano.
 
 ## Le superfici, in breve
-Cinque destinazioni, le stesse su web e mobile: **Cronologia**, **Alternative**, **Scansiona**,
-**Classifiche**, **Cerca**. Su mobile sono una barra in basso; sul web la stessa struttura in navigazione
-laterale. Il **pannello di amministrazione** (approvazione delle proposte di modifica) è **solo web**.
+Cinque destinazioni, le stesse su web e mobile: **Cerca**, **Classifiche**, **Scansiona**, **I miei
+prodotti** (cronologia e preferiti, due schede) e **Profilo** (preferenze, metodo, tema, account). Il
+**pannello di amministrazione** (approvazione delle proposte di modifica) è **solo web**, sotto Profilo.
+
+**Scansiona sta in mezzo ed è disegnata più in grande**: è una via d'ingresso di primo livello, non una
+voce come le altre. **Alternative non è una destinazione**: vive dentro la scheda prodotto, perché senza
+un prodotto quella pagina è vuota per definizione — la rotta `/alternative/:productId` resta per i
+collegamenti.
+
+Il guscio ha **tre forme**, dalle soglie del token `breakpoints`: sotto i 48rem barra in basso più
+`Drawer` per il resto, fra 48 e 64rem un rail stretto, sopra la barra laterale piena. Sul telefono il rail
+non è *nascosto* con una classe ma **rimosso dal layout**, o chi naviga da tastiera trova due navigazioni
+invece di una; e il contenuto riserva esattamente l'altezza della barra più la *safe area*, o l'ultima riga
+di ogni pagina resta coperta.
+
+**Una schermata privata contiene l'invito ad accedere, non rimbalza su `/accesso`.** Mandare altrove chi
+non è autenticato gli fa perdere il posto ed è ostile; il riquadro dice **cosa si sta perdendo** («Accedi
+per vedere la tua cronologia») e ricorda da dove si veniva.
 
 La **scansione del codice a barre** è una via d'ingresso di primo livello, non una comodità: su mobile con la
 fotocamera (`expo-camera`), sul web con `BarcodeDetector` e ripiego sul caricamento di un'immagine. Il

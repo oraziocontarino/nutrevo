@@ -13,6 +13,18 @@
 export const scanUnreadable =
   "Non si legge nessun codice: riprova inquadrando meglio.";
 
+/**
+ * La connessione non è sicura, quindi la fotocamera non esiste: non è un guasto, è
+ * una regola del browser, e l'unica cosa che l'utente può fare è cambiare indirizzo.
+ * La frase sta qui perché è la stessa ovunque la si incontri, e dice che cosa fare
+ * invece di limitarsi a dire che è andata male. Il telefono, dentro l'app, non la
+ * incontra mai: ci arriva solo chi apre il sito da un indirizzo in `http://`.
+ */
+export const scanInsecureContext =
+  "La fotocamera funziona solo su una connessione sicura. Apri lo stesso indirizzo " +
+  "scrivendo «https://» davanti, accetta l'avviso sul certificato e riprova. " +
+  "Intanto puoi caricare una foto del codice a barre: funziona comunque.";
+
 export const scan = {
   title: "Scansiona un codice a barre",
   start: "Accendi la fotocamera",

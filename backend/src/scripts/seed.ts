@@ -27,6 +27,7 @@ import {
   type LifeStage,
   type ProductCategory,
   type ProductForm,
+  type ProductTarget,
   type Recipe,
   type Species,
 } from "@nutrevo/contracts";
@@ -53,6 +54,8 @@ interface SeedProduct {
   readonly form: ProductForm;
   readonly lifeStage: LifeStage;
   readonly category: ProductCategory;
+  /** The claims of the label, so the catalogue filters have something to filter. */
+  readonly targets: readonly ProductTarget[];
   readonly barcode: string;
   readonly sourceUrl: string;
   readonly ingredients: readonly SeedIngredient[];
@@ -77,6 +80,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     form: "dry",
     lifeStage: "adult",
     category: "dry_complete",
+    targets: [],
     barcode: "8012345678903",
     sourceUrl: "https://example.com/buona-crocchetta/adult-chicken-rice",
     ingredients: [
@@ -108,6 +112,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     form: "dry",
     lifeStage: "puppy_kitten",
     category: "dry_complete",
+    targets: [],
     barcode: "8012345678910",
     sourceUrl: "https://example.com/buona-crocchetta/puppy-agnello-avena",
     ingredients: [
@@ -139,6 +144,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     form: "dry",
     lifeStage: "senior",
     category: "dry_complete",
+    targets: ["joint_support"],
     barcode: "8023456789014",
     sourceUrl: "https://example.com/valle-verde/senior-salmone-patate",
     ingredients: [
@@ -170,6 +176,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     form: "wet",
     lifeStage: "adult",
     category: "wet_complete",
+    targets: ["sensitive_digestion"],
     barcode: "8023456789021",
     sourceUrl: "https://example.com/valle-verde/adult-manzo-in-salsa",
     ingredients: [
@@ -199,6 +206,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     form: "wet",
     lifeStage: "adult",
     category: "wet_complete",
+    targets: ["neutered", "indoor"],
     barcode: "8034567890129",
     sourceUrl: "https://example.com/casa-felina/adult-pollo-tacchino",
     ingredients: [
@@ -229,6 +237,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     form: "dry",
     lifeStage: "adult",
     category: "dry_complete",
+    targets: ["neutered", "weight_control", "hairball"],
     barcode: "8034567890136",
     sourceUrl: "https://example.com/casa-felina/sterilised-tonno-riso",
     ingredients: [
@@ -259,6 +268,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     form: "dry",
     lifeStage: "all",
     category: "dry_complete",
+    targets: [],
     barcode: "8045678901233",
     sourceUrl: "https://example.com/primo-morso/crocchette-classiche-cane",
     ingredients: [
@@ -287,6 +297,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     form: "dry",
     lifeStage: "adult",
     category: "dry_complete",
+    targets: ["indoor"],
     barcode: "8045678901240",
     sourceUrl: "https://example.com/primo-morso/crocchette-classiche-gatto",
     ingredients: [
@@ -314,6 +325,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     form: "dry",
     lifeStage: "adult",
     category: "dry_complete",
+    targets: ["hypoallergenic", "sensitive_digestion"],
     barcode: "8056789012342",
     sourceUrl: "https://example.com/fonte-alpina/grain-free-anatra-piselli",
     ingredients: [
@@ -345,6 +357,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     form: "wet",
     lifeStage: "puppy_kitten",
     category: "wet_complete",
+    targets: [],
     barcode: "8056789012359",
     sourceUrl: "https://example.com/fonte-alpina/kitten-pollo-uovo",
     ingredients: [
@@ -405,6 +418,7 @@ function toNewProduct(seed: SeedProduct): NewProduct {
     form: seed.form,
     lifeStage: seed.lifeStage,
     category: seed.category,
+    targets: [...seed.targets],
     barcode: seed.barcode,
     recipe: toRecipe(seed.ingredients),
     analyticalConstituents: { basis: "per_100g", ...seed.constituents },

@@ -28,7 +28,10 @@ export function testConfig(): AppConfig {
 }
 
 /** What a test may replace in the service it builds. */
-export type TestAppOptions = Pick<BuildAppOptions, "ai" | "taskRunner"> & {
+export type TestAppOptions = Pick<
+  BuildAppOptions,
+  "ai" | "taskRunner" | "passwordResetDelivery"
+> & {
   /** A configuration of its own, for the tests of the cost guard. */
   readonly config?: AppConfig;
 };
@@ -54,6 +57,9 @@ export async function startTestApp(
     ...(overrides.taskRunner === undefined
       ? {}
       : { taskRunner: overrides.taskRunner }),
+    ...(overrides.passwordResetDelivery === undefined
+      ? {}
+      : { passwordResetDelivery: overrides.passwordResetDelivery }),
   });
 
   return {
