@@ -1,0 +1,112 @@
+/* AdditiveCard — the risk reads as a word first, the dot only seconds it. */
+
+.nv-AdditiveCard {
+  --nv-risk-color: var(--nv-color-level-good);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-md);
+  padding: var(--nv-space-lg);
+  background-color: var(--nv-color-surface-raised);
+  border: var(--nv-border-width-hairline) solid var(--nv-color-border);
+  border-radius: var(--nv-radius-lg);
+  box-shadow: var(--nv-shadow-sm);
+  font-family: var(--nv-type-family-sans);
+  color: var(--nv-color-text);
+}
+
+/* Presentation only: the four risk bands over the three level colours. */
+.nv-AdditiveCard--none,
+.nv-AdditiveCard--limited {
+  --nv-risk-color: var(--nv-color-level-good);
+}
+
+.nv-AdditiveCard--moderate {
+  --nv-risk-color: var(--nv-color-level-moderate);
+}
+
+.nv-AdditiveCard--high {
+  --nv-risk-color: var(--nv-color-level-bad);
+}
+
+.nv-AdditiveCard-header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--nv-space-sm);
+}
+
+.nv-AdditiveCard-code {
+  padding: var(--nv-space-xxs) var(--nv-space-sm);
+  border-radius: var(--nv-radius-sm);
+  background-color: var(--nv-color-surface-sunken);
+  font-family: var(--nv-type-family-mono);
+  font-size: var(--nv-type-size-xs);
+}
+
+.nv-AdditiveCard-name {
+  margin: 0;
+  font-size: var(--nv-type-size-lg);
+  font-weight: var(--nv-type-weight-semibold);
+  line-height: var(--nv-type-line-height-tight);
+}
+
+.nv-AdditiveCard-category {
+  font-size: var(--nv-type-size-xs);
+  color: var(--nv-color-text-muted);
+}
+
+.nv-AdditiveCard-description {
+  margin: 0;
+  font-size: var(--nv-type-size-sm);
+  line-height: var(--nv-type-line-height-normal);
+  color: var(--nv-color-text-muted);
+}
+
+.nv-AdditiveCard-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nv-space-md);
+}
+
+.nv-AdditiveCard-risk {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nv-space-xs);
+  font-size: var(--nv-type-size-sm);
+  font-weight: var(--nv-type-weight-medium);
+}
+
+.nv-AdditiveCard-dot {
+  width: var(--nv-icon-size-sm);
+  height: var(--nv-icon-size-sm);
+  border-radius: var(--nv-radius-pill);
+  background-color: var(--nv-risk-color);
+}
+
+.nv-AdditiveCard-open {
+  padding: var(--nv-space-xs) var(--nv-space-md);
+  background: none;
+  border: var(--nv-border-width-hairline) solid var(--nv-color-border-strong);
+  border-radius: var(--nv-radius-md);
+  color: var(--nv-color-text);
+  font: inherit;
+  font-size: var(--nv-type-size-sm);
+  cursor: pointer;
+}
+
+.nv-AdditiveCard-open[data-focus-visible] {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: var(--nv-focus-ring-offset);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nv-AdditiveCard-open[data-hovered] {
+    background-color: var(--nv-color-surface-sunken);
+  }
+}
+
+.nv-AdditiveCard-open[data-pressed] {
+  background-color: var(--nv-color-surface-sunken);
+}

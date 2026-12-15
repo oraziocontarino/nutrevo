@@ -1,0 +1,38 @@
+/* Card — surface, border, padding and elevation. */
+
+.nv-Card {
+  box-sizing: border-box;
+  border: var(--nv-border-width-hairline) solid var(--nv-color-border);
+  border-radius: var(--nv-radius-lg);
+  background-color: var(--nv-color-surface-raised);
+  color: var(--nv-color-text);
+  font-family: var(--nv-type-family-sans);
+}
+
+.nv-Card--padding-sm {
+  padding: var(--nv-space-sm);
+}
+
+.nv-Card--padding-md {
+  padding: var(--nv-space-lg);
+}
+
+.nv-Card--padding-lg {
+  padding: var(--nv-space-xl);
+}
+
+.nv-Card--elevation-none {
+  box-shadow: var(--nv-shadow-none);
+}
+
+.nv-Card--elevation-sm {
+  box-shadow: var(--nv-shadow-sm);
+}
+
+.nv-Card--elevation-md {
+  box-shadow: var(--nv-shadow-md);
+}
+
+.nv-Card--elevation-lg {
+  box-shadow: var(--nv-shadow-lg);
+}

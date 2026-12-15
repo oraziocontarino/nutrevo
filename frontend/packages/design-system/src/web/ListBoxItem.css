@@ -1,0 +1,49 @@
+/* ListBoxItem — a row with a trailing tick when selected. */
+
+.nv-ListBoxItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nv-space-sm);
+  padding: var(--nv-space-sm) var(--nv-space-md);
+  border-radius: var(--nv-radius-sm);
+  color: var(--nv-color-text);
+  cursor: pointer;
+  outline: none;
+}
+
+.nv-ListBoxItem-content {
+  min-width: 0;
+}
+
+.nv-ListBoxItem-tick {
+  flex-shrink: 0;
+  width: var(--nv-icon-size-md);
+  height: var(--nv-icon-size-md);
+  color: var(--nv-color-accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nv-ListBoxItem[data-hovered] {
+    background-color: var(--nv-color-surface-sunken);
+  }
+}
+
+.nv-ListBoxItem[data-pressed] {
+  background-color: var(--nv-color-surface-sunken);
+}
+
+.nv-ListBoxItem[data-selected] {
+  background-color: var(--nv-color-surface-sunken);
+  font-weight: var(--nv-type-weight-semibold);
+}
+
+.nv-ListBoxItem[data-focus-visible] {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: calc(-1 * var(--nv-focus-ring-offset));
+}
+
+.nv-ListBoxItem[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

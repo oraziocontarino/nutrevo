@@ -1,0 +1,85 @@
+/* ScoreGauge — dial, number, letter, word. The colour is the last of the four. */
+
+.nv-ScoreGauge {
+  --nv-gauge-color: var(--nv-color-grade-c);
+
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--nv-space-sm);
+  font-family: var(--nv-type-family-sans);
+  color: var(--nv-color-text);
+}
+
+.nv-ScoreGauge[data-grade="A"] {
+  --nv-gauge-color: var(--nv-color-grade-a);
+}
+
+.nv-ScoreGauge[data-grade="B"] {
+  --nv-gauge-color: var(--nv-color-grade-b);
+}
+
+.nv-ScoreGauge[data-grade="C"] {
+  --nv-gauge-color: var(--nv-color-grade-c);
+}
+
+.nv-ScoreGauge[data-grade="D"] {
+  --nv-gauge-color: var(--nv-color-grade-d);
+}
+
+.nv-ScoreGauge[data-grade="E"] {
+  --nv-gauge-color: var(--nv-color-grade-e);
+}
+
+.nv-ScoreGauge-dial {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  width: var(--nv-gauge-size);
+  border-radius: var(--nv-radius-pill);
+  background: conic-gradient(
+      var(--nv-gauge-color) var(--nv-gauge-fill),
+      var(--nv-color-surface-sunken) var(--nv-gauge-fill)
+    )
+    border-box;
+  box-shadow: inset 0 0 0 var(--nv-gauge-ring) var(--nv-color-surface-raised);
+}
+
+.nv-ScoreGauge-score {
+  font-size: var(--nv-gauge-score-size);
+  font-weight: var(--nv-type-weight-bold);
+  line-height: var(--nv-type-line-height-tight);
+}
+
+.nv-ScoreGauge-grade {
+  font-size: var(--nv-type-size-sm);
+  font-weight: var(--nv-type-weight-semibold);
+  color: var(--nv-color-text-muted);
+  letter-spacing: 0.08em;
+}
+
+.nv-ScoreGauge-band {
+  font-size: var(--nv-type-size-md);
+  font-weight: var(--nv-type-weight-medium);
+}
+
+/* Geometry of the dial: the three diameters and the ring that hollows them. */
+.nv-ScoreGauge--sm {
+  --nv-gauge-size: 64px;
+  --nv-gauge-ring: 8px;
+  --nv-gauge-score-size: var(--nv-type-size-lg);
+}
+
+.nv-ScoreGauge--md {
+  --nv-gauge-size: 104px;
+  --nv-gauge-ring: 12px;
+  --nv-gauge-score-size: var(--nv-type-size-xl);
+}
+
+.nv-ScoreGauge--lg {
+  --nv-gauge-size: 152px;
+  --nv-gauge-ring: 16px;
+  --nv-gauge-score-size: var(--nv-type-size-xxl);
+}

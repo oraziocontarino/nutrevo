@@ -1,0 +1,52 @@
+/* TextField — the single-line input. */
+
+.nv-TextField {
+  display: block;
+}
+
+.nv-TextField-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--nv-control-size-md);
+  padding: var(--nv-space-sm) var(--nv-space-md);
+  border: var(--nv-border-width-hairline) solid var(--nv-color-border-strong);
+  border-radius: var(--nv-radius-md);
+  background-color: var(--nv-color-surface);
+  color: var(--nv-color-text);
+  font-family: var(--nv-type-family-sans);
+  font-size: var(--nv-type-size-md);
+  line-height: var(--nv-type-line-height-normal);
+  transition: border-color var(--nv-duration-fast) ease;
+}
+
+.nv-TextField-input::placeholder {
+  color: var(--nv-color-text-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nv-TextField-input[data-hovered] {
+    border-color: var(--nv-color-text-muted);
+  }
+}
+
+.nv-TextField-input[data-focus-visible] {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: var(--nv-focus-ring-offset);
+}
+
+/* The message is the signal; the red border is only its echo. */
+.nv-TextField[data-invalid] .nv-TextField-input {
+  border-color: var(--nv-color-danger);
+}
+
+.nv-TextField[data-disabled] .nv-TextField-input {
+  background-color: var(--nv-color-surface-sunken);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-TextField-input {
+    transition-duration: var(--nv-duration-instant);
+  }
+}

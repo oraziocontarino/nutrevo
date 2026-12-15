@@ -24,8 +24,8 @@
   ],
   "scripts": {
     "build": "tsx src/openapi.ts",
-    "build:dist": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build:dist": "nutrevo-tsc -p tsconfig.build.json",
+    "typecheck": "nutrevo-tsc --noEmit -p tsconfig.json",
     "test:unit": "vitest run"
   },
   "dependencies": {

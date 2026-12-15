@@ -1,0 +1,84 @@
+/* Switch — track, thumb, label. */
+
+.nv-Switch {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-space-sm);
+  color: var(--nv-color-text);
+  font-family: var(--nv-type-family-sans);
+  font-size: var(--nv-type-size-md);
+  line-height: var(--nv-type-line-height-normal);
+  cursor: pointer;
+}
+
+.nv-Switch--label-start {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+
+.nv-Switch-track {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  box-sizing: border-box;
+  width: 2.25em;
+  height: 1.25em;
+  padding: var(--nv-space-xxs);
+  border: var(--nv-border-width-hairline) solid var(--nv-color-border-strong);
+  border-radius: var(--nv-radius-pill);
+  background-color: var(--nv-color-surface-sunken);
+  transition:
+    background-color var(--nv-duration-fast) ease,
+    border-color var(--nv-duration-fast) ease;
+}
+
+.nv-Switch-thumb {
+  width: 0.875em;
+  height: 0.875em;
+  border-radius: var(--nv-radius-pill);
+  background-color: var(--nv-color-text-muted);
+  transition:
+    transform var(--nv-duration-fast) ease,
+    background-color var(--nv-duration-fast) ease;
+}
+
+.nv-Switch[data-selected] .nv-Switch-track {
+  border-color: var(--nv-color-accent);
+  background-color: var(--nv-color-accent);
+}
+
+.nv-Switch[data-selected] .nv-Switch-thumb {
+  background-color: var(--nv-color-text-inverted);
+  transform: translateX(1em);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nv-Switch[data-hovered]:not([data-selected]) .nv-Switch-track {
+    border-color: var(--nv-color-text-muted);
+  }
+}
+
+.nv-Switch[data-pressed] .nv-Switch-thumb {
+  background-color: var(--nv-color-text);
+}
+
+.nv-Switch[data-selected][data-pressed] .nv-Switch-track {
+  background-color: var(--nv-color-accent-pressed);
+}
+
+.nv-Switch[data-focus-visible] .nv-Switch-track {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: var(--nv-focus-ring-offset);
+}
+
+.nv-Switch[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-Switch-track,
+  .nv-Switch-thumb {
+    transition-duration: var(--nv-duration-instant);
+  }
+}

@@ -3,43 +3,47 @@
 nginx serving frontend/apps/web/dist and fronting /api/ (nutrevo-nginx, 0.0.0.0:8445) and, with
 --backend, the API in watch mode (nutrevo-backend, 127.0.0.1:3002).
 
-There is no database here: nutrevo is a guest on the MongoDB of ../runecat (container
-runecat-mongo, replica set rs0), where it owns the user nutrevo_app, the databases nutrevo_dev and
-nutrevo_test and nothing else; every collection it writes is prefixed nv_. Nothing in ../runecat
-or ../trip-planner is ever started, stopped, changed or deleted from here: this script only reads
-runecat's .env and runs mongosh inside its container.
+There is no database here: nutrevo uses the MongoDB shared by the projects of this machine
+(container casita-mongodb, mongo 8.0, replica set rs0, 127.0.0.1:27017). The convention is one
+database per project, named db_<project>: nutrevo owns db_nutrevo, the user nutrevo_app and
+nothing else, and every collection it writes is prefixed nv_. That container is never started,
+stopped, restarted, recreated or changed from here, and no database of another project is ever
+read or written: the only thing this script does over there is run mongosh inside it.
 
 Usage: tools/stack <command>
 
   up [--backend]
-                 creates infra/.env if missing (random secrets, mode 600), checks that runecat's
-                 Mongo is up and healthy, runs mongo-init, then starts the services and waits
+                 creates infra/.env if missing (random secrets, mode 600), checks that
+                 casita-mongodb is up and healthy and that nutrevo_app can log into db_nutrevo
+                 (if it cannot, it says to run mongo-init), then starts the services and waits
                  until healthy. --backend also starts nutrevo-backend (npm run dev -w
                  @nutrevo/backend); the first start installs the dependencies into a volume
-                 (minutes)
-  mongo-init     the user nutrevo_app with readWrite on the dev and the test database, and the nv_
-                 collections, by running infra/mongo/init/10_app_user.js inside runecat-mongo.
-                 Idempotent: it never changes an existing password. The root credentials are read
-                 from runecat's .env (NV_RUNECAT_ENV, default ../runecat/infra/.env), passed
-                 through the environment of the exec, and never copied into this repository,
-                 printed, or put on a command line
+                 (minutes). It needs no root password: only mongo-init does
+  mongo-init     the user nutrevo_app with readWrite and dbAdmin on db_nutrevo, and the nv_
+                 collections, by running infra/mongo/init/10_app_user.js inside casita-mongodb.
+                 Idempotent: it never changes an existing password. INTERACTIVE: the root
+                 credentials of Mongo are typed at the terminal, the password without echo, and
+                 are passed through the environment of the exec. They are never read from a file
+                 of this or any other project, never written anywhere, never printed, never put
+                 on a command line. Without a terminal the command fails and says so
   status         state and health of the containers, the backend probe, and /api/health through
                  nginx
   logs [backend|nginx] [--tail N] [-f]
                  the services' logs; default the last 100 lines of each
   down           stops and removes the containers of nutrevo-dev; the data stays
-  reset --yes    drops the nv_ collections of nutrevo_dev and nutrevo_test and removes the
-                 containers. Without --yes it only lists what it would drop. It cannot reach
-                 anything else: the names are checked twice, here and in Mongo
+  reset --yes    drops the nv_ collections of db_nutrevo and removes the containers. Without
+                 --yes it only lists what it would drop. It cannot reach anything else: the
+                 database name and the nv_ prefix are checked twice, here and in Mongo
   help           this text
 
-Touches only the compose project nutrevo-dev and the nv_ collections of the nutrevo_ databases:
-never another container, never another volume, never another database. Secrets are never printed
+Touches only the compose project nutrevo-dev and the nv_ collections of db_nutrevo: never another
+container, never another volume, never another database. Secrets are never printed
 nor passed on a command line. Prints one JSON line (except logs and help); compose output goes to
 build/logs/stack.log of the repository root.
 Exit codes: 0 = ok, 1 = the command ran and found a problem, 2 = usage or environment error.
 Stdlib only.
 """
+import getpass
 import json
 import os
 import re
@@ -67,20 +71,21 @@ SERVICES = {"backend": "nutrevo-backend", "nginx": "nutrevo-nginx"}
 CORE = ("nginx",)
 BACKEND_PROFILE = ("--profile", "backend")
 
-# runecat's, not ours: read and exec'd into, never started, stopped, restarted or removed. No
-# command of this script ever passes this name to `docker stop|rm|restart` or to compose.
-RUNECAT_MONGO = "runecat-mongo"
-RUNECAT_NETWORK = "runecat-dev_default"
-RUNECAT_ENV = os.environ.get("NV_RUNECAT_ENV") or os.path.join(ROOT, "..", "runecat", "infra", ".env")
-# Both spellings are accepted: the ones the mongo image takes (MONGO_INITDB_ROOT_*) and the ones
-# runecat's own .env happens to use. Only the names are known here; the values stay in that file.
-ROOT_USER_KEYS = ("MONGO_INITDB_ROOT_USERNAME", "MONGO_ROOT_USER")
-ROOT_PASSWORD_KEYS = ("MONGO_INITDB_ROOT_PASSWORD", "MONGO_ROOT_PASSWORD")
-RUNECAT_DOWN = "lo stack di runecat non è acceso, lancia `../runecat/tools/stack up`"
+# The MongoDB shared by the projects of this machine: not ours. We only exec mongosh inside it.
+# No command of this script ever passes this name to `docker stop|rm|restart|compose`, and the
+# compose project declares no foreign network and no Mongo volume.
+MONGO_CONTAINER = "casita-mongodb"
+MONGO_DOWN = (f"il container {MONGO_CONTAINER} non è acceso o non è sano: è il MongoDB condiviso "
+              "della macchina (compose in ~/git/runecat/infra/), lo accende l'utente, non questo "
+              "script")
 # Inside the container, so the credentials stay in the exec's environment and off the URI.
+# directConnection=true is not decoration: the replica set announces its member as mongo:27017,
+# a name that resolves only inside its own compose network, and without it the driver fails
+# server selection with an error that looks like anything but a name problem.
 MONGO_ADMIN_URI = "mongodb://127.0.0.1:27017/admin?directConnection=true"
-# The names mongosh is given, every one of them checked against this before anything happens.
-DB_NAME = re.compile(r"^nutrevo_[a-z0-9_]+$")
+# One database per project, named db_<project>. This is nutrevo's, and nutrevo has no other: it is
+# compared literally, so db_runecat and db_runecat_test cannot be reached even by a typo.
+APP_DB = "db_nutrevo"
 USER_NAME = re.compile(r"^nutrevo_[a-z0-9_]+$")
 COLLECTION_PREFIX = "nv_"
 
@@ -188,34 +193,40 @@ def real(values, key):
 def app_env(command):
     """The nutrevo names and password from infra/.env, checked. Never printed."""
     values = env_values()
-    app_db = values.get("NV_APP_DB") or "nutrevo_dev"
-    test_db = values.get("NV_TEST_DB") or "nutrevo_test"
+    app_db = values.get("NV_APP_DB") or APP_DB
     user = values.get("NV_APP_USER") or "nutrevo_app"
     password = real(values, "NV_APP_PASSWORD")
-    for name in (app_db, test_db):
-        if not DB_NAME.match(name):
-            fail(command, f"{name!r} non è un database di nutrevo: correggere infra/.env", 2)
+    if app_db != APP_DB:
+        fail(command, f"{app_db!r} non è il database di nutrevo: l'unico è {APP_DB!r} "
+                      "(un database per progetto), correggere infra/.env", 2)
     if not USER_NAME.match(user):
         fail(command, f"{user!r} non è un utente di nutrevo: correggere infra/.env", 2)
     if not password:
         fail(command, "infra/.env senza NV_APP_PASSWORD: completarlo o cancellarlo e rifare "
                       "tools/stack up", 2)
-    return {"NV_APP_DB": app_db, "NV_TEST_DB": test_db, "NV_APP_USER": user,
-            "NV_APP_PASSWORD": password}
+    return {"NV_APP_DB": app_db, "NV_APP_USER": user, "NV_APP_PASSWORD": password}
 
 
-def runecat_root(command):
-    """Mongo's root credentials, read from runecat's .env for the length of one exec. They are
-    never written anywhere, never printed and never put on a command line."""
-    path = os.path.abspath(RUNECAT_ENV)
-    if not os.path.exists(path):
-        fail(command, f"non trovo il .env di runecat in {path}: indicarlo con NV_RUNECAT_ENV", 2)
-    values = read_env(path)
-    user = next((values[key] for key in ROOT_USER_KEYS if values.get(key)), None)
-    password = next((values[key] for key in ROOT_PASSWORD_KEYS if values.get(key)), None)
+NO_TTY = (f"serve un terminale: la password di root di {MONGO_CONTAINER} si digita al momento, "
+          "non si legge da nessun file e non si prende dall'ambiente. Lanciare "
+          "`tools/stack mongo-init` a mano in un terminale interattivo.")
+
+
+def ask_root(command):
+    """Mongo's root credentials, typed at the terminal for the length of one exec: the password
+    without echo. They are never read from a file, never written anywhere, never printed and never
+    put on a command line. The prompts go to stderr so the JSON line on stdout stays one line."""
+    if not (sys.stdin.isatty() and sys.stderr.isatty()):
+        fail(command, NO_TTY, 2)
+    try:
+        sys.stderr.write(f"utente root di {MONGO_CONTAINER} (admin): ")
+        sys.stderr.flush()
+        user = sys.stdin.readline().strip()
+        password = getpass.getpass("password di root (non viene mostrata): ", stream=sys.stderr)
+    except (EOFError, KeyboardInterrupt):
+        fail(command, "lettura interrotta: nessuna credenziale letta, niente è cambiato", 2)
     if not user or not password:
-        fail(command, f"{path} senza le credenziali di root di Mongo "
-                      f"({'/'.join(ROOT_USER_KEYS)}, {'/'.join(ROOT_PASSWORD_KEYS)})", 2)
+        fail(command, "servono sia l'utente sia la password di root: niente è cambiato", 2)
     return {"NV_MONGO_ROOT_USER": user, "NV_MONGO_ROOT_PASSWORD": password}
 
 
@@ -247,7 +258,7 @@ def compose(*args):
 
 def container(name, project=PROJECT):
     """State of a container, or None when it does not exist. With project=None the compose project
-    is not checked (runecat-mongo is not ours); otherwise a same-named container of another
+    is not checked (casita-mongodb is not ours); otherwise a same-named container of another
     project is reported as foreign and never touched."""
     result = run(["docker", "inspect", "--type", "container", name, "--format",
                   "{{json .State}}|{{index .Config.Labels \"com.docker.compose.project\"}}|{{.Config.Image}}"])
@@ -273,19 +284,17 @@ def refuse_foreign(command, current):
 
 
 def mongo_state():
-    """runecat-mongo as it is, without claiming it: any project, read only."""
-    return container(RUNECAT_MONGO, project=None)
+    """casita-mongodb as it is, without claiming it: any project, read only."""
+    return container(MONGO_CONTAINER, project=None)
 
 
 def require_mongo(command):
     state = mongo_state()
     if not state or state.get("status") != "running":
-        fail(command, RUNECAT_DOWN, 2, mongo=RUNECAT_MONGO)
+        fail(command, MONGO_DOWN, 2, mongo=MONGO_CONTAINER)
     if state.get("health") not in ("healthy", "none"):
-        fail(command, f"{RUNECAT_MONGO} è {state.get('health')}: {RUNECAT_DOWN}", 2,
-             mongo=RUNECAT_MONGO)
-    if run(["docker", "network", "inspect", RUNECAT_NETWORK]).returncode != 0:
-        fail(command, f"la rete {RUNECAT_NETWORK} non esiste: {RUNECAT_DOWN}", 2)
+        fail(command, f"{MONGO_CONTAINER} è {state.get('health')}: {MONGO_DOWN}", 2,
+             mongo=MONGO_CONTAINER)
     return state
 
 
@@ -314,8 +323,8 @@ def probe(url):
         return None
 
 
-def mongosh(command, script, extra_env, uri=MONGO_ADMIN_URI):
-    """Runs a script with mongosh inside runecat-mongo and returns the JSON object it printed last.
+def mongosh(command, script, extra_env, uri=MONGO_ADMIN_URI, hint=""):
+    """Runs a script with mongosh inside casita-mongodb and returns the JSON object it printed last.
 
     Every name and password reaches mongosh through the environment of the exec (`-e NAME` with no
     value: the docker client copies the value from this process), so no credential is ever written
@@ -326,7 +335,7 @@ def mongosh(command, script, extra_env, uri=MONGO_ADMIN_URI):
     args = ["docker", "exec", "-i"]
     for name in sorted(extra_env):
         args += ["-e", name]
-    args += [RUNECAT_MONGO, "mongosh", "--quiet", "--norc", uri, "--eval", script]
+    args += [MONGO_CONTAINER, "mongosh", "--quiet", "--norc", uri, "--eval", script]
     env = dict(os.environ)
     env.update(extra_env)
     result = run(args, env=env)
@@ -337,7 +346,8 @@ def mongosh(command, script, extra_env, uri=MONGO_ADMIN_URI):
         answer = None
     if not isinstance(answer, dict):
         errors = [line for line in (result.stderr + result.stdout).splitlines() if line.strip()]
-        fail(command, "mongosh non è riuscito: " + (errors[-1] if errors else "nessuna uscita"), 1)
+        fail(command, "mongosh non è riuscito: " + (errors[-1] if errors else "nessuna uscita")
+             + (f". {hint}" if hint else ""), 1)
     return answer
 
 
@@ -349,31 +359,45 @@ def mongo_init(command):
     with open(APP_USER_SCRIPT, encoding="utf-8") as fh:
         script = fh.read()
     env = app_env(command)
-    env.update(runecat_root(command))
+    env.update(ask_root(command))
     return mongosh(command, script, env)
 
 
-# Drops the nv_ collections of one database, as the application user, and returns what it did.
-# The prefix is checked here too: even a wrong database name could not drop anything else, and
-# the user has readWrite on the two nutrevo databases and on nothing of runecat.
+# Checks that the application user can log into its own database, with its own password: no root
+# credential is involved, so `up` stays non-interactive.
+APP_LOGIN_JS = """
+db.getSiblingDB(process.env.NV_APP_DB).auth(process.env.NV_APP_USER, process.env.NV_APP_PASSWORD);
+print(JSON.stringify({ authenticated: true, database: process.env.NV_APP_DB }));
+"""
+
+
+def app_login(command):
+    return mongosh(command, APP_LOGIN_JS, app_env(command),
+                   hint="l'utente nutrevo_app non esiste o la password di infra/.env non è la "
+                        "sua: lanciare `tools/stack mongo-init` in un terminale")
+
+
+# Drops the nv_ collections of db_nutrevo, as the application user, and returns what it did.
+# Both checks are made here too: the database name is compared with the literal db_nutrevo, so
+# db_runecat and db_runecat_test are unreachable whatever infra/.env says, and every collection is
+# checked for the nv_ prefix just before the drop. The user has rights on db_nutrevo and on
+# nothing else, which is the third fence.
 RESET_JS = """
 const __prefix = %s;
+const __appDb = %s;
 const __report = {};
-// One login, on the database the user was created in (its authSource): that session carries
-// readWrite on both nutrevo databases and on nothing else.
-db.getSiblingDB(process.env.NV_APP_DB).auth(process.env.NV_APP_USER, process.env.NV_APP_PASSWORD);
-for (const __name of [process.env.NV_APP_DB, process.env.NV_TEST_DB]) {
-  if (!/^nutrevo_[a-z0-9_]+$/.test(__name)) {
-    throw new Error(`refusing to touch the database ${__name}`);
-  }
-  const __db = db.getSiblingDB(__name);
-  const __names = __db.getCollectionNames().filter((c) => c.startsWith(__prefix)).sort();
-  __report[__name] = __names;
-  if (%s) {
-    for (const __collection of __names) {
-      if (!__collection.startsWith(__prefix)) { throw new Error("prefix check failed"); }
-      __db.getCollection(__collection).drop();
-    }
+if (process.env.NV_APP_DB !== __appDb) {
+  throw new Error(`refusing to touch the database ${process.env.NV_APP_DB}`);
+}
+// One login, on the database the user was created in (its authSource).
+db.getSiblingDB(__appDb).auth(process.env.NV_APP_USER, process.env.NV_APP_PASSWORD);
+const __db = db.getSiblingDB(__appDb);
+const __names = __db.getCollectionNames().filter((c) => c.startsWith(__prefix)).sort();
+__report[__appDb] = __names;
+if (%s) {
+  for (const __collection of __names) {
+    if (!__collection.startsWith(__prefix)) { throw new Error("prefix check failed"); }
+    __db.getCollection(__collection).drop();
   }
 }
 print(JSON.stringify(__report));
@@ -381,7 +405,8 @@ print(JSON.stringify(__report));
 
 
 def reset_collections(command, drop):
-    script = RESET_JS % (json.dumps(COLLECTION_PREFIX), "true" if drop else "false")
+    script = RESET_JS % (json.dumps(COLLECTION_PREFIX), json.dumps(APP_DB),
+                         "true" if drop else "false")
     return mongosh(command, script, app_env(command))
 
 
@@ -409,13 +434,14 @@ def describe(values, current):
         "services": services,
         "webUrl": f"http://localhost:{web_port}/",
         "webBuild": os.path.isfile(WEB_BUILD),
-        # Read only: runecat's, shown so a failure is obvious, never acted upon.
-        "runecatMongo": {"container": RUNECAT_MONGO, "status": mongo["status"] if mongo else "absent",
-                         "health": mongo["health"] if mongo else None,
-                         "network": RUNECAT_NETWORK},
-        "databases": {"app": values.get("NV_APP_DB", "nutrevo_dev"),
-                      "test": values.get("NV_TEST_DB", "nutrevo_test"),
-                      "collectionPrefix": COLLECTION_PREFIX},
+        # Read only: the shared Mongo, shown so a failure is obvious, never acted upon.
+        "sharedMongo": {"container": MONGO_CONTAINER,
+                        "status": mongo["status"] if mongo else "absent",
+                        "health": mongo["health"] if mongo else None,
+                        "host": values.get("NV_MONGO_HOST", "127.0.0.1:27017"),
+                        "fromContainer": "host.docker.internal:27017"},
+        "database": {"name": values.get("NV_APP_DB", APP_DB),
+                     "collectionPrefix": COLLECTION_PREFIX},
         # The provider, never the key: only whether one is configured at all.
         "ai": {"provider": real(values, "NUTREVO_AI_PROVIDER") or "fake",
                "apiKeySet": bool(real(values, "NUTREVO_AI_API_KEY"))},
@@ -445,7 +471,9 @@ def cmd_up(args):
         if not (state and state["status"] == "running") and port_busy(port):
             fail("up", f"la porta {port} è occupata: cambiare {key} in infra/.env", 2, port=port)
     start = time.time()
-    app_user = mongo_init("up")
+    # No root password here: `up` only checks that nutrevo_app can log in, and tells the user to
+    # run mongo-init (which asks for the root password at the terminal) when it cannot.
+    login = app_login("up")
     profile = list(BACKEND_PROFILE) if backend else []
     wait = WAIT_SECONDS_BACKEND if backend else WAIT_SECONDS
     result = compose(*profile, "up", "-d", "--wait", "--wait-timeout", str(wait))
@@ -453,7 +481,7 @@ def cmd_up(args):
     payload = {"ok": result.returncode == 0 and healthy(current, backend), "command": "up",
                "backend": backend}
     payload.update(describe(read_env(ENV_FILE), current))
-    payload.update({"envCreated": env_created, "envKeysAdded": env_added, "appUser": app_user,
+    payload.update({"envCreated": env_created, "envKeysAdded": env_added, "appLogin": login,
                     "seconds": round(time.time() - start, 1), "log": rel(LOG)})
     if not payload["webBuild"]:
         payload["warning"] = ("frontend/apps/web/dist/index.html manca: nginx risponde 404 finché "
@@ -472,7 +500,7 @@ def cmd_mongo_init(args):
     answer = mongo_init("mongo-init")
     emit({"ok": True, "command": "mongo-init", "appUser": answer,
           "envCreated": env_created, "envKeysAdded": env_added,
-          "runecatEnv": os.path.abspath(RUNECAT_ENV)})
+          "rootCredentials": "chieste al terminale, mai lette da un file"})
 
 
 def cmd_status(args):
@@ -512,8 +540,8 @@ def cmd_down(args):
         fail("down", "down non accetta argomenti", 2)
     require_docker("down")
     refuse_foreign("down", states())
-    # -p nutrevo-dev: compose can only reach the containers of this project. runecat's network is
-    # declared external and is left exactly as it was found.
+    # -p nutrevo-dev: compose can only reach the containers of this project, and the project
+    # declares no external network and no Mongo volume, so there is nothing else it could remove.
     result = compose(*BACKEND_PROFILE, "down")
     emit({"ok": result.returncode == 0, "command": "down", "containers": list(SERVICES.values()),
           "dataKept": True, "log": rel(LOG)}, 0 if result.returncode == 0 else 1)
@@ -532,7 +560,7 @@ def cmd_reset(args):
               "wouldDrop": reset_collections("reset", drop=False),
               "wouldRemove": list(SERVICES.values()),
               "kept": [f"ogni collection senza prefisso {COLLECTION_PREFIX}",
-                       "i database di runecat e di trip-planner",
+                       f"ogni database che non sia {APP_DB}",
                        "i volumi node_modules", "infra/.env"],
               "error": "cancella le collection elencate in wouldDrop: ripetere con --yes"}, 2)
     dropped = reset_collections("reset", drop=True)

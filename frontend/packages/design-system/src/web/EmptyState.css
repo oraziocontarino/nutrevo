@@ -1,0 +1,36 @@
+/* EmptyState — centred message with optional icon and action. */
+
+.nv-EmptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--nv-space-sm);
+  padding: var(--nv-space-xxl) var(--nv-space-lg);
+  color: var(--nv-color-text);
+  font-family: var(--nv-type-family-sans);
+  text-align: center;
+}
+
+.nv-EmptyState-icon {
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-display);
+  line-height: var(--nv-type-line-height-tight);
+}
+
+.nv-EmptyState-title {
+  margin: 0;
+  font-size: var(--nv-type-size-lg);
+  font-weight: var(--nv-type-weight-semibold);
+  line-height: var(--nv-type-line-height-tight);
+}
+
+.nv-EmptyState-description {
+  margin: 0;
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-md);
+  line-height: var(--nv-type-line-height-normal);
+}
+
+.nv-EmptyState-action {
+  margin-top: var(--nv-space-sm);
+}

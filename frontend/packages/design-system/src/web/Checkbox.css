@@ -1,0 +1,85 @@
+/* Checkbox — box, mark, label and description. */
+
+.nv-Checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--nv-space-sm);
+  color: var(--nv-color-text);
+  font-family: var(--nv-type-family-sans);
+  font-size: var(--nv-type-size-md);
+  line-height: var(--nv-type-line-height-normal);
+  cursor: pointer;
+}
+
+.nv-Checkbox-box {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--nv-icon-size-lg);
+  height: var(--nv-icon-size-lg);
+  border: var(--nv-border-width-thick) solid var(--nv-color-border-strong);
+  border-radius: var(--nv-radius-sm);
+  background-color: var(--nv-color-surface);
+  color: var(--nv-color-text-inverted);
+  transition:
+    background-color var(--nv-duration-fast) ease,
+    border-color var(--nv-duration-fast) ease;
+}
+
+.nv-Checkbox-mark {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nv-Checkbox-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.nv-Checkbox-description {
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-xs);
+}
+
+.nv-Checkbox[data-selected] .nv-Checkbox-box,
+.nv-Checkbox[data-indeterminate] .nv-Checkbox-box {
+  border-color: var(--nv-color-accent);
+  background-color: var(--nv-color-accent);
+}
+
+.nv-Checkbox[data-invalid] .nv-Checkbox-box {
+  border-color: var(--nv-color-danger);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nv-Checkbox[data-hovered] .nv-Checkbox-box {
+    border-color: var(--nv-color-accent-pressed);
+  }
+}
+
+.nv-Checkbox[data-pressed] .nv-Checkbox-box {
+  border-color: var(--nv-color-accent-pressed);
+}
+
+.nv-Checkbox[data-focus-visible] .nv-Checkbox-box {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: var(--nv-focus-ring-offset);
+}
+
+.nv-Checkbox[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-Checkbox-box {
+    transition-duration: var(--nv-duration-instant);
+  }
+}

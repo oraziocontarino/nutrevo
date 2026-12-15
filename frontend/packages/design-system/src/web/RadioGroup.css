@@ -1,0 +1,21 @@
+/* RadioGroup — the layout of its options. */
+
+.nv-RadioGroup {
+  display: block;
+}
+
+.nv-RadioGroup-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-sm);
+}
+
+.nv-RadioGroup[data-orientation="horizontal"] .nv-RadioGroup-options {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--nv-space-lg);
+}
+
+.nv-RadioGroup[data-disabled] {
+  opacity: 0.5;
+}

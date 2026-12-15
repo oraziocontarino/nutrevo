@@ -22,7 +22,7 @@ Comandi: `npm run test:unit` · `npm run test:e2e` · `npm run verify`.
 ## Come si sceglie il livello
 - Una regola di dominio (pesi, soglie, fasce, punteggio → voto e fascia verbale) → **unità in `contracts/src/domain/`**, senza React e senza Mongo. La prova il backend che la usa *e* il frontend che la spiega.
 - Il motore di punteggio → **test di tabella** e, obbligatorio, il test che prova che **stessa ricetta ⇒ stesso punteggio**.
-- Un repository → **unità con Mongo in memoria**, mai contro `nutrevo_dev`. Si prova anche la conversione `_id` ↔ `id`.
+- Un repository → **unità con `mongodb-memory-server`**, mai contro `db_nutrevo` (non esiste un database di prova: la convenzione è un database per progetto). Si prova anche la conversione `_id` ↔ `id`.
 - `lookupService` → **unità con `fakeAiProvider`**: i quattro esiti (`resolved`, `candidates`, `not_found`, `pending`) e lo scarto di una risposta AI che non passa lo schema Zod.
 - Il middleware degli errori e la whitelist → **unità**: si costruisce l'azione rifiutata e si verifica cosa fa il middleware. **Ogni voce di whitelist ha il suo test**, altrimenti nessuno si accorge quando smette di combaciare.
 - «L'utente cerca un prodotto e ottiene una valutazione» → **end-to-end**.

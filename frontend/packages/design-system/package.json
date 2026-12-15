@@ -1,0 +1,36 @@
+{
+  "name": "@nutrevo/design-system",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Nutrevo — shared tokens and two implementations of the same components: web (react-aria-components) and mobile (React Native)",
+  "main": "./src/tokens/index.ts",
+  "types": "./src/tokens/index.ts",
+  "exports": {
+    ".": "./src/tokens/index.ts",
+    "./tokens": "./src/tokens/index.ts",
+    "./web": "./src/web/index.ts",
+    "./mobile": "./src/mobile/index.ts"
+  },
+  "scripts": {
+    "typecheck": "nutrevo-tsc --noEmit -p tsconfig.json",
+    "test:unit": "vitest run --passWithNoTests",
+    "tokens:css": "tsx scripts/generate-theme-css.ts"
+  },
+  "dependencies": {
+    "react-aria-components": "1.23.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-native": "*"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "react": "19.3.1"
+  }
+}

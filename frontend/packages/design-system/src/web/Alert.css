@@ -1,0 +1,113 @@
+/* Alert — a quiet tinted panel per tone; icon and title carry the meaning. */
+
+.nv-Alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--nv-space-md);
+  padding: var(--nv-space-md);
+  border: var(--nv-border-width-hairline) solid var(--nv-alert-border);
+  border-radius: var(--nv-radius-md);
+  background-color: var(--nv-alert-surface);
+  color: var(--nv-color-text);
+  font-family: var(--nv-type-family-sans);
+}
+
+/*
+ * Each tone is a trio of tokens — tinted surface, outline, text — checked
+ * together in contrast.test.ts. The tone never speaks on its own: the icon
+ * shape and the title say the same thing.
+ */
+.nv-Alert--info {
+  --nv-alert-surface: var(--nv-color-status-info-surface);
+  --nv-alert-border: var(--nv-color-status-info-border);
+  --nv-alert-tone: var(--nv-color-status-info-text);
+}
+
+.nv-Alert--success {
+  --nv-alert-surface: var(--nv-color-status-success-surface);
+  --nv-alert-border: var(--nv-color-status-success-border);
+  --nv-alert-tone: var(--nv-color-status-success-text);
+}
+
+.nv-Alert--warning {
+  --nv-alert-surface: var(--nv-color-status-warning-surface);
+  --nv-alert-border: var(--nv-color-status-warning-border);
+  --nv-alert-tone: var(--nv-color-status-warning-text);
+}
+
+.nv-Alert--error {
+  --nv-alert-surface: var(--nv-color-status-danger-surface);
+  --nv-alert-border: var(--nv-color-status-danger-border);
+  --nv-alert-tone: var(--nv-color-status-danger-text);
+}
+
+.nv-Alert-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--nv-alert-tone);
+  line-height: var(--nv-type-line-height-tight);
+}
+
+.nv-Alert-glyph {
+  width: var(--nv-icon-size-xl);
+  height: var(--nv-icon-size-xl);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nv-Alert-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.nv-Alert-title {
+  margin: 0;
+  font-size: var(--nv-type-size-md);
+  font-weight: var(--nv-type-weight-semibold);
+  line-height: var(--nv-type-line-height-normal);
+}
+
+.nv-Alert-description {
+  margin: var(--nv-space-xxs) 0 0;
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-sm);
+  line-height: var(--nv-type-line-height-normal);
+}
+
+.nv-Alert-dismiss {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: var(--nv-space-xs);
+  border: 0;
+  border-radius: var(--nv-radius-pill);
+  background-color: transparent;
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-md);
+  cursor: pointer;
+}
+
+.nv-Alert-dismissIcon {
+  width: var(--nv-icon-size-md);
+  height: var(--nv-icon-size-md);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nv-Alert-dismiss[data-hovered] {
+    background-color: var(--nv-color-surface-sunken);
+    color: var(--nv-alert-tone);
+  }
+}
+
+.nv-Alert-dismiss[data-pressed] {
+  background-color: var(--nv-color-surface-sunken);
+}
+
+.nv-Alert-dismiss[data-focus-visible] {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: var(--nv-focus-ring-offset);
+}

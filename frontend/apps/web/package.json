@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "nutrevo-tsc --noEmit -p tsconfig.json",
     "test:unit": "vitest run --passWithNoTests",
     "test:e2e": "playwright test"
   },

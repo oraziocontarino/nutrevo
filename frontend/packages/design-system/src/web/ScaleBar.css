@@ -1,0 +1,66 @@
+/* ScaleBar — track, proportional bands, marker, thresholds. */
+
+.nv-ScaleBar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-xs);
+  font-family: var(--nv-type-family-sans);
+  color: var(--nv-color-text);
+}
+
+/* Geometry of the bar: track height, and a marker that overhangs it by 2px. */
+.nv-ScaleBar-track {
+  position: relative;
+  height: 12px;
+  border-radius: var(--nv-radius-pill);
+  background-color: var(--nv-color-surface-sunken);
+  overflow: hidden;
+}
+
+.nv-ScaleBar-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.nv-ScaleBar-band[data-level="good"] {
+  background-color: var(--nv-color-level-good);
+}
+
+.nv-ScaleBar-band[data-level="moderate"] {
+  background-color: var(--nv-color-level-moderate);
+}
+
+.nv-ScaleBar-band[data-level="bad"] {
+  background-color: var(--nv-color-level-bad);
+}
+
+.nv-ScaleBar-marker {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: var(--nv-radius-sm);
+  background-color: var(--nv-color-text);
+  box-shadow: 0 0 0 2px var(--nv-color-surface-raised);
+}
+
+.nv-ScaleBar-ticks {
+  position: relative;
+  height: var(--nv-type-size-lg);
+}
+
+.nv-ScaleBar-tick {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: var(--nv-type-size-xs);
+  color: var(--nv-color-text-muted);
+  white-space: nowrap;
+}
+
+.nv-ScaleBar-value {
+  margin: 0;
+  font-size: var(--nv-type-size-sm);
+  font-weight: var(--nv-type-weight-semibold);
+}

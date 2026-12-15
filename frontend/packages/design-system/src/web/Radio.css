@@ -1,0 +1,71 @@
+/* Radio — ring, dot and label. */
+
+.nv-Radio {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-space-sm);
+  color: var(--nv-color-text);
+  font-family: var(--nv-type-family-sans);
+  font-size: var(--nv-type-size-md);
+  line-height: var(--nv-type-line-height-normal);
+  cursor: pointer;
+}
+
+.nv-Radio-ring {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--nv-icon-size-lg);
+  height: var(--nv-icon-size-lg);
+  border: var(--nv-border-width-thick) solid var(--nv-color-border-strong);
+  border-radius: var(--nv-radius-pill);
+  background-color: var(--nv-color-surface);
+  transition: border-color var(--nv-duration-fast) ease;
+}
+
+.nv-Radio-ring::after {
+  content: "";
+  width: var(--nv-icon-size-xs);
+  height: var(--nv-icon-size-xs);
+  border-radius: var(--nv-radius-pill);
+  background-color: var(--nv-color-accent);
+  transform: scale(0);
+  transition: transform var(--nv-duration-fast) ease;
+}
+
+.nv-Radio[data-selected] .nv-Radio-ring {
+  border-color: var(--nv-color-accent);
+}
+
+.nv-Radio[data-selected] .nv-Radio-ring::after {
+  transform: scale(1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nv-Radio[data-hovered] .nv-Radio-ring {
+    border-color: var(--nv-color-accent-pressed);
+  }
+}
+
+.nv-Radio[data-pressed] .nv-Radio-ring {
+  border-color: var(--nv-color-accent-pressed);
+}
+
+.nv-Radio[data-focus-visible] .nv-Radio-ring {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: var(--nv-focus-ring-offset);
+}
+
+.nv-Radio[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-Radio-ring,
+  .nv-Radio-ring::after {
+    transition-duration: var(--nv-duration-instant);
+  }
+}

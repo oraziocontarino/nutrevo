@@ -26,7 +26,8 @@
     "declaration": false,
     "sourceMap": true,
 
-    "baseUrl": ".",
+    // No `baseUrl`: TypeScript 7 removed it. The paths below are resolved
+    // relative to this file, which already sits at the root of the repository.
     "paths": {
       "@nutrevo/contracts": ["./contracts/src/index.ts"],
       "@nutrevo/contracts/*": ["./contracts/src/*"],

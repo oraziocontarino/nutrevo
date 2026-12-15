@@ -1,0 +1,39 @@
+/* Spinner — a ring with one coloured arc, sized from the icon ladder. */
+
+.nv-Spinner {
+  display: inline-flex;
+}
+
+.nv-Spinner--sm {
+  --nv-spinner-size: var(--nv-icon-size-lg);
+}
+
+.nv-Spinner--md {
+  --nv-spinner-size: var(--nv-icon-size-xl);
+}
+
+.nv-Spinner--lg {
+  --nv-spinner-size: var(--nv-icon-size-xxl);
+}
+
+.nv-Spinner-arc {
+  box-sizing: border-box;
+  width: var(--nv-spinner-size);
+  height: var(--nv-spinner-size);
+  border: var(--nv-border-width-thick) solid var(--nv-color-border);
+  border-top-color: var(--nv-color-accent);
+  border-radius: var(--nv-radius-pill);
+  animation: nv-Spinner-turn var(--nv-duration-slow) linear infinite;
+}
+
+@keyframes nv-Spinner-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-Spinner-arc {
+    animation: none;
+  }
+}

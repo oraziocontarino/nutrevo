@@ -1,0 +1,13 @@
+{
+  "name": "@nutrevo/tsc7",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Nutrevo — the nutrevo-tsc wrapper: runs the TypeScript 7 native compiler (installed as typescript-native) from any directory",
+  "bin": {
+    "nutrevo-tsc": "./tsc7.mjs"
+  },
+  "files": [
+    "tsc7.mjs"
+  ]
+}

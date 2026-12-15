@@ -1,0 +1,52 @@
+/* Skeleton — pulsing shapes. */
+
+.nv-Skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-sm);
+  font-size: var(--nv-type-size-md);
+}
+
+.nv-Skeleton-shape {
+  display: block;
+  background-color: var(--nv-color-surface-sunken);
+  animation: nv-Skeleton-pulse var(--nv-duration-slow) ease-in-out infinite
+    alternate;
+}
+
+.nv-Skeleton--text .nv-Skeleton-shape {
+  height: 1em;
+  border-radius: var(--nv-radius-sm);
+}
+
+/* A paragraph never ends flush: the last line is shorter. */
+.nv-Skeleton--text .nv-Skeleton-shape:last-child:not(:first-child) {
+  width: 60%;
+}
+
+.nv-Skeleton--block .nv-Skeleton-shape {
+  min-height: var(--nv-space-xxxl);
+  border-radius: var(--nv-radius-md);
+}
+
+.nv-Skeleton--circle .nv-Skeleton-shape {
+  width: var(--nv-space-xxxl);
+  height: var(--nv-space-xxxl);
+  border-radius: var(--nv-radius-pill);
+}
+
+@keyframes nv-Skeleton-pulse {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-Skeleton-shape {
+    animation: none;
+  }
+}

@@ -63,7 +63,7 @@ app.get("/api/products/:productId", {
 - Le rotte che vogliono un utente passano da `app.requireUser`; quelle del tag `admin` da `app.requireAdmin`.
 
 ## Mongo
-- **Istanza condivisa** con `../runecat`. Database dedicati `nutrevo_dev` e `nutrevo_test`; **mai** toccare database o collection di runecat o di trip-planner.
+- **Istanza MongoDB condivisa** della macchina (`casita-mongodb`), un database per progetto: il nostro è **solo `db_nutrevo`**; **mai** toccare i database degli altri progetti (`db_runecat`, `db_runecat_test`). L'URI porta sempre `directConnection=true&authSource=db_nutrevo` — il replica set annuncia `mongo:27017`, nome che da fuori non si risolve.
 - **Collection sempre con prefisso `nv_`**: `nv_products`, `nv_evaluations`, `nv_lookups`, `nv_review_edits`, `nv_users`, `nv_sessions`, `nv_ai_calls`, `nv_additives`, `nv_favorites`, `nv_history`, `nv_preferences`. I nomi stanno in una costante sola (`repositories/collections.ts`), mai scritti a mano in una query.
 - **Mongo si tocca solo dai repository.** Una rotta o un servizio che importa `Collection` o `ObjectId` è un difetto.
 - **Mai `_id` di Mongo nei contratti.** Il repository converte `_id` ↔ `id` (stringa) ai suoi confini, e quella conversione è **l'unico** punto del backend dove si usa `ObjectId`. Un repository restituisce tipi di dominio, non documenti Mongo.

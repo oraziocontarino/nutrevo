@@ -1,0 +1,64 @@
+/* IngredientList — numbered rows: name, percentage, flag. */
+
+.nv-IngredientList {
+  margin: 0;
+  padding: 0 0 0 var(--nv-space-xl);
+  color: var(--nv-color-text);
+  font-family: var(--nv-type-family-sans);
+  font-size: var(--nv-type-size-md);
+  line-height: var(--nv-type-line-height-normal);
+}
+
+ul.nv-IngredientList {
+  list-style: none;
+  padding-inline-start: var(--nv-space-none);
+}
+
+.nv-IngredientList-item {
+  display: list-item;
+  padding: var(--nv-space-xs) var(--nv-space-none);
+}
+
+.nv-IngredientList-item::marker {
+  color: var(--nv-color-text-muted);
+}
+
+.nv-IngredientList-name {
+  font-weight: var(--nv-type-weight-medium);
+}
+
+.nv-IngredientList-percentage {
+  margin-inline-start: var(--nv-space-sm);
+  color: var(--nv-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.nv-IngredientList-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nv-space-xs);
+  margin-inline-start: var(--nv-space-sm);
+  font-size: var(--nv-type-size-sm);
+}
+
+.nv-IngredientList-dot {
+  width: var(--nv-icon-size-xs);
+  height: var(--nv-icon-size-xs);
+  border-radius: var(--nv-radius-pill);
+  background-color: var(--nv-color-text-muted);
+}
+
+.nv-IngredientList-item--positive .nv-IngredientList-dot {
+  background-color: var(--nv-color-level-good);
+}
+
+.nv-IngredientList-item--warning .nv-IngredientList-dot {
+  background-color: var(--nv-color-level-moderate);
+}
+
+.nv-IngredientList-empty {
+  margin: 0;
+  color: var(--nv-color-text-muted);
+  font-family: var(--nv-type-family-sans);
+  font-size: var(--nv-type-size-md);
+}

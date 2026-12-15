@@ -1,0 +1,100 @@
+/* SearchField — input with an inline clear button. */
+
+.nv-SearchField {
+  display: block;
+}
+
+.nv-SearchField-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.nv-SearchField-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--nv-control-size-md);
+  padding: var(--nv-space-sm) var(--nv-space-xxxl) var(--nv-space-sm)
+    var(--nv-space-md);
+  border: var(--nv-border-width-hairline) solid var(--nv-color-border-strong);
+  border-radius: var(--nv-radius-md);
+  background-color: var(--nv-color-surface);
+  color: var(--nv-color-text);
+  font-family: var(--nv-type-family-sans);
+  font-size: var(--nv-type-size-md);
+  line-height: var(--nv-type-line-height-normal);
+  transition: border-color var(--nv-duration-fast) ease;
+}
+
+/* Hide the browser's own clear glyph: ours is the accessible one. */
+.nv-SearchField-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.nv-SearchField-input::placeholder {
+  color: var(--nv-color-text-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nv-SearchField-input[data-hovered] {
+    border-color: var(--nv-color-text-muted);
+  }
+}
+
+.nv-SearchField-input[data-focus-visible] {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: var(--nv-focus-ring-offset);
+}
+
+.nv-SearchField-clear {
+  position: absolute;
+  inset-inline-end: var(--nv-space-xs);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--nv-space-xs);
+  border: 0;
+  border-radius: var(--nv-radius-pill);
+  background-color: transparent;
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-md);
+  cursor: pointer;
+}
+
+.nv-SearchField-clearIcon {
+  width: var(--nv-icon-size-md);
+  height: var(--nv-icon-size-md);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nv-SearchField-clear[data-hovered] {
+    background-color: var(--nv-color-surface-sunken);
+    color: var(--nv-color-text);
+  }
+}
+
+.nv-SearchField-clear[data-pressed] {
+  background-color: var(--nv-color-surface-sunken);
+}
+
+.nv-SearchField-clear[data-focus-visible] {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: var(--nv-focus-ring-offset);
+}
+
+/* Nothing to clear: the button is gone, not merely faded. */
+.nv-SearchField[data-empty] .nv-SearchField-clear {
+  display: none;
+}
+
+.nv-SearchField[data-disabled] .nv-SearchField-input {
+  background-color: var(--nv-color-surface-sunken);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-SearchField-input {
+    transition-duration: var(--nv-duration-instant);
+  }
+}

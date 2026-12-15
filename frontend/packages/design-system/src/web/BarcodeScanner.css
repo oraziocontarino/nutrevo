@@ -1,0 +1,24 @@
+/* BarcodeScanner — live preview plus the picture fallback. */
+
+.nv-BarcodeScanner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--nv-space-md);
+  font-family: var(--nv-type-family-sans);
+}
+
+.nv-BarcodeScanner-video {
+  width: 100%;
+  /* Geometry of the viewfinder: wider than this the 4:3 frame stops reading. */
+  max-width: 480px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--nv-radius-lg);
+  background-color: var(--nv-color-surface-inverted);
+}
+
+/* Without a live stream the element is an empty black box: hide it. */
+.nv-BarcodeScanner-video[data-live="false"] {
+  display: none;
+}

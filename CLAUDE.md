@@ -71,14 +71,38 @@ Dettagli: skill `nutrevo-contracts`.
 - **I componenti web sono react-aria-components.** Niente `<div onClick>` al posto di un bottone, niente
   librerie di componenti già vestite.
 - **TypeScript ultra strict.** `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`,
-  `noImplicitOverride`, `noUnusedLocals/Parameters`, `erasableSyntaxOnly`. **Niente `any`, niente `as`**
-  salvo un type guard scritto accanto; niente `@ts-ignore` (`@ts-expect-error` con motivo, se proprio).
+  `noImplicitOverride`, `noUnusedLocals/Parameters`, `noPropertyAccessFromIndexSignature`,
+  `erasableSyntaxOnly`. **Niente `any`, niente `as`** salvo un type guard scritto accanto; niente
+  `@ts-ignore` (`@ts-expect-error` con motivo, se proprio).
+- **Due compilatori TypeScript, e non è un errore.** `typescript` 6.0.3 sta lì per gli strumenti
+  (typescript-eslint, il `tsserver` dell'editor, il codegen): il pacchetto 7 è nativo in Go e **non ha API
+  JavaScript né `types`**, quindi tutto ciò che fa `require("typescript")` si romperebbe. Il compilatore
+  vero è `typescript-native`, alias di `typescript@7.0.2`.
+- **Mai scrivere `tsc` in uno script.** Entrambi i pacchetti dichiarano quel binario e chi vince
+  `node_modules/.bin/tsc` dipende dall'ordine d'installazione. Si usa sempre **`nutrevo-tsc`**
+  (`tools/tsc7/`), che risolve la 7 a partire dalla radice e propaga il codice d'uscita. Una catena di
+  strumenti in cui la versione del compilatore si decide per sorteggio rompe la CI di qualcun altro.
+- Conseguenza accettata del workaround: il typecheck legge le `lib` della 7, typescript-eslint quelle della
+  6. `tsconfig.base.json` non ha `baseUrl` (la 7 l'ha rimosso): i `paths` sono relativi a quel file.
 - **Test end-to-end con Playwright headless, con tutte le API finte** (skill `nutrevo-mocks`). Nessun test
   parla con un backend vero.
 - **Niente redux-saga.** Gli effetti stanno in RTK Query; quel poco che resta usa `createListenerMiddleware`.
   Le slice contengono solo stato dell'interfaccia.
-- **Mongo è uno solo** (l'istanza di `../runecat`): database dedicati `nutrevo_dev` e `nutrevo_test`,
-  **collection sempre con prefisso `nv_`**. Mai toccare database o collection di runecat o di trip-planner.
+- **Mongo è uno solo e condiviso fra i progetti della macchina**: il contenitore `casita-mongodb`
+  (mongo 8.0, replica set `rs0`, `127.0.0.1:27017`), il cui compose vive in `~/git/runecat/infra/`.
+  La regola della macchina è **un database per progetto, di nome `db_<progetto>`**: il nostro è
+  **`db_nutrevo`**, con l'utente `nutrevo_app` (`readWrite` + `dbAdmin`) e nient'altro. **Niente database
+  di prova**: i test girano su `mongodb-memory-server`. Le collection tengono il prefisso `nv_`, ormai
+  ridondante ma utile in un backup che mescola progetti.
+  **`directConnection=true&authSource=db_nutrevo` non è facoltativo** nell'URI: il replica set annuncia il
+  nome interno `mongo:27017`, che dall'host non si risolve, e senza quel parametro il driver fallisce la
+  selezione del server con un errore che sembra tutt'altro. Da un contenitore di un'altra stack si usa
+  `host.docker.internal` al posto di `127.0.0.1`.
+  **Mai** fermare, ricreare, aggiornare o riavviare il contenitore; mai toccare replica set, keyfile,
+  volumi, né i database `db_runecat` e `db_runecat_test`.
+- **Le credenziali di root di Mongo non si leggono da nessun file.** Stanno nel `.env` di un altro
+  progetto e sono fuori dalla nostra portata: `tools/stack mongo-init` le **chiede al momento** e serve un
+  terminale. La password dell'utente applicativo sta solo in `infra/.env`, ignorato da git.
 - **L'AI si chiama solo dal backend**, dietro l'interfaccia `AiProvider`. Il frontend non conosce né
   fornitore né chiave. Senza chiave il progetto funziona lo stesso: parte il fornitore finto.
 - **Niente segreti nei file tracciati,** nei log o nei rapporti: arrivano da `infra/.env` (modo 600,
@@ -148,8 +172,8 @@ Dalla radice.
 | Web in sviluppo | `npm run dev:web` |
 | Mobile in sviluppo (Expo) | `npm run dev:mobile` |
 | Backend in sviluppo | `npm run dev:backend` |
-| Stack locale (Mongo di runecat + backend + nginx) | `tools/stack up` · `status` · `logs` · `down` |
-| Prepara utente e collection Mongo di nutrevo | `tools/stack mongo-init` |
+| Stack locale (nginx + backend; Mongo è già su) | `tools/stack up` · `status` · `logs` · `down` |
+| Crea utente e collection in `db_nutrevo` (chiede la password di root) | `tools/stack mongo-init` |
 
 Nx mette in cache `typecheck`, `lint`, `test:unit` e `build`: rilanciarli senza cambiamenti costa zero.
 

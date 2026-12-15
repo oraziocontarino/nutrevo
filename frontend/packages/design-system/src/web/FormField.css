@@ -1,0 +1,36 @@
+/* FormField — the layout of every field: label, control, description, error. */
+
+.nv-FormField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-xs);
+  font-family: var(--nv-type-family-sans);
+}
+
+.nv-FormField-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--nv-space-xxs);
+  color: var(--nv-color-text);
+  font-size: var(--nv-type-size-sm);
+  font-weight: var(--nv-type-weight-medium);
+  line-height: var(--nv-type-line-height-tight);
+}
+
+.nv-FormField-required {
+  color: var(--nv-color-danger);
+}
+
+.nv-FormField-description {
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-xs);
+  line-height: var(--nv-type-line-height-normal);
+}
+
+/* RAC renders FieldError only while the field is invalid: the message is the
+   signal, the red border is only its echo. */
+.nv-FormField-error {
+  color: var(--nv-color-danger);
+  font-size: var(--nv-type-size-xs);
+  line-height: var(--nv-type-line-height-normal);
+}

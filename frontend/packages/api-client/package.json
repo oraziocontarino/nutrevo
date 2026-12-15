@@ -11,8 +11,8 @@
     "./*": "./src/*"
   },
   "scripts": {
-    "codegen": "rtk-query-codegen-openapi openapi-config.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "codegen": "rtk-query-codegen-openapi openapi-config.mjs",
+    "typecheck": "nutrevo-tsc --noEmit -p tsconfig.json",
     "test:unit": "vitest run --passWithNoTests"
   },
   "dependencies": {

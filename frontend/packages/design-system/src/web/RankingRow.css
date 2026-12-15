@@ -1,0 +1,86 @@
+/* RankingRow — position, picture, text, gauge. */
+
+.nv-RankingRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--nv-space-md);
+  padding: var(--nv-space-sm) var(--nv-space-md);
+  border: var(--nv-border-width-hairline) solid var(--nv-color-border);
+  border-radius: var(--nv-radius-md);
+  background-color: var(--nv-color-surface-raised);
+  color: var(--nv-color-text);
+  font-family: var(--nv-type-family-sans);
+}
+
+.nv-RankingRow-position {
+  min-width: 1.5em;
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-lg);
+  font-weight: var(--nv-type-weight-bold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.nv-RankingRow-image {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: var(--nv-space-xxxl);
+  height: var(--nv-space-xxxl);
+  border-radius: var(--nv-radius-sm);
+  background-color: var(--nv-color-surface-sunken);
+  object-fit: cover;
+}
+
+.nv-RankingRow-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nv-RankingRow-name,
+.nv-RankingRow-action {
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--nv-color-text);
+  font-family: inherit;
+  font-size: var(--nv-type-size-md);
+  font-weight: var(--nv-type-weight-semibold);
+  line-height: var(--nv-type-line-height-tight);
+  text-align: start;
+}
+
+.nv-RankingRow-action {
+  cursor: pointer;
+  outline: none;
+}
+
+/* The button's hit area covers the whole row. */
+.nv-RankingRow-action::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.nv-RankingRow-brand {
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-sm);
+  line-height: var(--nv-type-line-height-normal);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nv-RankingRow--pressable:has(.nv-RankingRow-action[data-hovered]) {
+    background-color: var(--nv-color-surface-sunken);
+  }
+}
+
+.nv-RankingRow--pressable:has(.nv-RankingRow-action[data-pressed]) {
+  background-color: var(--nv-color-surface-sunken);
+}
+
+.nv-RankingRow--pressable:has(.nv-RankingRow-action[data-focus-visible]) {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: var(--nv-focus-ring-offset);
+}
