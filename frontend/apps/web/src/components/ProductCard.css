@@ -1,0 +1,94 @@
+.nvw-ProductCard {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--nv-space-md);
+}
+
+.nvw-ProductCard-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--nv-space-xs);
+  min-inline-size: 0;
+}
+
+.nvw-ProductCard-title {
+  color: var(--nv-color-text);
+  font-size: var(--nv-type-size-lg);
+  font-weight: var(--nv-type-weight-semibold);
+  text-decoration: none;
+}
+
+.nvw-ProductCard-title:focus-visible {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: var(--nv-focus-ring-offset);
+  border-radius: var(--nv-radius-sm);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nvw-ProductCard-title:hover {
+    text-decoration: underline;
+  }
+}
+
+.nvw-ProductCard-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nv-space-xxs);
+}
+
+.nvw-ProductCard-meta {
+  margin: var(--nv-space-none);
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-sm);
+}
+
+.nvw-ProductCard-action {
+  flex: 0 0 auto;
+}
+
+.nvw-ProductCardList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-sm);
+  margin: var(--nv-space-none);
+  padding: var(--nv-space-none);
+  list-style: none;
+}
+
+.nvw-ProductCardList-item {
+  margin: var(--nv-space-none);
+}
+
+.nvw-ScreenHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-xs);
+  margin-block-end: var(--nv-space-lg);
+}
+
+.nvw-ScreenHeader-title {
+  margin: var(--nv-space-none);
+  font-size: var(--nv-type-size-xxl);
+  font-weight: var(--nv-type-weight-bold);
+  line-height: var(--nv-type-line-height-tight);
+}
+
+.nvw-ScreenHeader-description {
+  margin: var(--nv-space-none);
+  max-inline-size: 48rem; /* the reading width of a paragraph */
+  color: var(--nv-color-text-muted);
+}
+
+.nvw-BackLink {
+  display: inline-block;
+  margin-block-end: var(--nv-space-md);
+  color: var(--nv-color-accent);
+  font-size: var(--nv-type-size-sm);
+}
+
+.nvw-BackLink:focus-visible {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: var(--nv-focus-ring-offset);
+  border-radius: var(--nv-radius-sm);
+}

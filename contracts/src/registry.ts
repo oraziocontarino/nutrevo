@@ -107,6 +107,7 @@ import {
   CreateLookupRequestSchema,
   LookupCandidatesSchema,
   LookupFailureReasonSchema,
+  LookupFailedSchema,
   LookupNotFoundSchema,
   LookupPathParamsSchema,
   LookupPendingSchema,
@@ -317,6 +318,7 @@ registry.register("LookupPending", LookupPendingSchema);
 registry.register("LookupResolved", LookupResolvedSchema);
 registry.register("LookupCandidates", LookupCandidatesSchema);
 registry.register("LookupNotFound", LookupNotFoundSchema);
+registry.register("LookupFailed", LookupFailedSchema);
 registry.register("LookupResult", LookupResultSchema);
 registry.register("Lookup", LookupSchema);
 registry.register("LookupPathParams", LookupPathParamsSchema);

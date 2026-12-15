@@ -8,9 +8,9 @@
   "types": "./src/app.ts",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../infra/.env src/app.ts",
-    "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/app.js",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "nutrevo-tsc -p tsconfig.build.json",
+    "start": "node --conditions=production dist/app.js",
+    "typecheck": "nutrevo-tsc --noEmit -p tsconfig.json",
     "test:unit": "vitest run --passWithNoTests"
   },
   "dependencies": {

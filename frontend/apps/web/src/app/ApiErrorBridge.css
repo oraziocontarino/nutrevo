@@ -1,0 +1,12 @@
+/* The stack of notices, bottom right, above everything else. */
+.nvw-ApiErrorBridge {
+  position: fixed;
+  inset-block-end: var(--nv-space-lg);
+  inset-inline-end: var(--nv-space-lg);
+  z-index: var(--nv-z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-sm);
+  /* The reading width of a notice: its own geometry, like a Dialog's. */
+  max-inline-size: 28rem;
+}

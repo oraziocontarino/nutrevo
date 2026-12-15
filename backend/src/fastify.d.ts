@@ -1,0 +1,55 @@
+/**
+ * What `buildApp` adds to Fastify.
+ *
+ * Declaration merging only: no runtime code lives here. Every decorator the plugins
+ * install is declared once, so a route that reads `app.repositories` or
+ * `request.user` is typed instead of guessed.
+ */
+import type { Db } from "mongodb";
+import type { SessionUser } from "@nutrevo/contracts";
+import type { AppConfig } from "./config.js";
+import type { MongoConnection } from "./plugins/mongo.js";
+import type { Repositories } from "./repositories/index.js";
+import type { AuthService } from "./services/authService.js";
+import type { AiProvider } from "./services/ai/index.js";
+import type { DiscoveryService } from "./services/discoveryService.js";
+import type { LookupService } from "./services/lookupService.js";
+import type { MeService } from "./services/meService.js";
+import type { ReviewEditService } from "./services/reviewEditService.js";
+import type { TaskRunner } from "./services/taskRunner.js";
+
+declare module "fastify" {
+  interface FastifyInstance {
+    /** The environment, read once at boot. */
+    readonly config: AppConfig;
+    /** The open connection, and whether this process owns it. */
+    readonly mongo: MongoConnection;
+    /** The database. Reached only from the repositories. */
+    readonly db: Db;
+    /** The only way the service speaks to Mongo. */
+    readonly repositories: Repositories;
+    /** Signing in, renewing, resolving a token. */
+    readonly auth: AuthService;
+    /** `preHandler` that refuses a request without a valid token. */
+    readonly requireUser: preHandlerHookHandler;
+    /** `preHandler` that also refuses a user who is not an administrator. */
+    readonly requireAdmin: preHandlerHookHandler;
+    /** The AI, behind its interface. Already writing to `nv_ai_calls`. */
+    readonly ai: AiProvider;
+    /** How the search behind a `pending` lookup is started. */
+    readonly taskRunner: TaskRunner;
+    /** Catalogue first, AI second: the orchestration of a search. */
+    readonly lookups: LookupService;
+    /** Proposals to change an evaluation, and the administrator's decisions. */
+    readonly reviewEdits: ReviewEditService;
+    /** Alternatives and rankings: two reads that sort and do not judge. */
+    readonly discovery: DiscoveryService;
+    /** Favourites, history and dietary preferences of the signed in user. */
+    readonly me: MeService;
+  }
+
+  interface FastifyRequest {
+    /** The user behind the token, once `requireUser` or `requireAdmin` has run. */
+    user?: SessionUser;
+  }
+}

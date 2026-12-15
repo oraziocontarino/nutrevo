@@ -22,7 +22,7 @@ export const MAX_LOOKUP_CANDIDATES = 3;
 /** The least a free text search can be. */
 export const MIN_LOOKUP_QUERY_LENGTH = 2;
 
-/** Where a lookup is. `failed` is the stored row only, never a `LookupResult`. */
+/** Where a lookup is. The five states of the row are the five of `LookupResult`. */
 export const LookupStatusSchema = z
   .enum(["pending", "resolved", "candidates", "not_found", "failed"])
   .openapi("LookupStatus", {
@@ -103,6 +103,28 @@ export type SelectCandidateRequest = z.infer<
   typeof SelectCandidateRequestSchema
 >;
 
+/**
+ * Why a lookup gave up, as a stable key.
+ *
+ * The four are the four ways the search can break: the provider could not be reached,
+ * it answered something the schema refuses, the extraction did not produce a recipe,
+ * or the whole thing ran out of time.
+ */
+export const LookupFailureReasonSchema = z
+  .enum([
+    "ai_unavailable",
+    "ai_invalid_response",
+    "extraction_failed",
+    "timeout",
+  ])
+  .openapi("LookupFailureReason", {
+    description:
+      "Why the search gave up, as a stable key the interface translates",
+    example: "ai_unavailable",
+  });
+
+export type LookupFailureReason = z.infer<typeof LookupFailureReasonSchema>;
+
 /** The search landed on one product: it was extracted, scored and registered. */
 export const LookupResolvedSchema = z
   .object({
@@ -129,43 +151,46 @@ export const LookupCandidatesSchema = z
   })
   .openapi("LookupCandidates");
 
-/** The search found nothing. */
+/**
+ * The search was made and found nothing.
+ *
+ * It means exactly one thing: the AI looked and the product is not there. A search
+ * that broke is `failed`, never this — telling a user «this product does not exist»
+ * because the provider was unreachable is a lie, and the worst one to tell.
+ */
 export const LookupNotFoundSchema = z
   .object({ status: z.literal("not_found"), lookupId: IdSchema })
   .openapi("LookupNotFound");
+
+/**
+ * The search broke before it could answer. Not the same as finding nothing: the
+ * product may well exist, and trying again is worth it.
+ */
+export const LookupFailedSchema = z
+  .object({
+    status: z.literal("failed"),
+    lookupId: IdSchema,
+    failureReason: LookupFailureReasonSchema,
+  })
+  .openapi("LookupFailed");
 
 /** The AI is still searching: the client reads the lookup again, with a growing wait. */
 export const LookupPendingSchema = z
   .object({ status: z.literal("pending"), lookupId: IdSchema })
   .openapi("LookupPending");
 
-/** What a lookup answers with, whichever of the four ways it went. */
+/** What a lookup answers with, whichever of the five ways it went. */
 export const LookupResultSchema = z
   .discriminatedUnion("status", [
     LookupPendingSchema,
     LookupResolvedSchema,
     LookupCandidatesSchema,
     LookupNotFoundSchema,
+    LookupFailedSchema,
   ])
   .openapi("LookupResult");
 
 export type LookupResult = z.infer<typeof LookupResultSchema>;
-
-/** Why a lookup gave up, as a stable key. */
-export const LookupFailureReasonSchema = z
-  .enum([
-    "ai_unavailable",
-    "ai_invalid_response",
-    "extraction_failed",
-    "timeout",
-  ])
-  .openapi("LookupFailureReason", {
-    description:
-      "Why the search gave up, as a stable key the interface translates",
-    example: "ai_unavailable",
-  });
-
-export type LookupFailureReason = z.infer<typeof LookupFailureReasonSchema>;
 
 /** The stored lookup: what was asked, where it went, and what it produced. */
 export const LookupSchema = z

@@ -10,11 +10,11 @@
  * The whitelist is for cases that are expected and narrow. An entry with `status: 500`,
  * or one without `endpoint`, is the moment to stop and ask instead.
  *
- * `docs/tech/API.md` foresees further entries — `removeFavorite` + `not_found`,
- * `evaluation_not_found`, `lookup_not_found`, `lookup_expired`, `review_edit_not_pending`,
- * `history_entry_not_found`. They are deliberately **not** here yet: the hooks and
- * screens that would handle them do not exist, and an entry without a handler is the
- * silence this file exists to prevent. Each lands with the wave that handles it.
+ * `docs/tech/API.md` foresees further entries. The ones whose handler now exists are
+ * below, each naming the hook of `@nutrevo/business-logic` that deals with it.
+ * `evaluation_not_found` is still **not** here: no screen decides anything about it
+ * yet, and an entry without a handler is the silence this file exists to prevent. It
+ * lands with the wave that handles it.
  */
 import type { ProblemCode } from "@nutrevo/contracts";
 import type { AppApiError } from "./types.js";
@@ -70,6 +70,41 @@ export const API_ERROR_WHITELIST: readonly ApiErrorWhitelistEntry[] = [
     code: "favorite_already_exists",
     reason:
       "Il prodotto è già fra i preferiti: è l'esito voluto, non un guasto. L'interruttore mostra già il cuore pieno e non deve dire niente",
+  },
+  {
+    endpoint: ["getLookup", "selectLookupCandidate"],
+    status: 404,
+    code: "lookup_not_found",
+    reason:
+      "`useProductLookup` e `useLookupCandidateSelection` portano lo stato a `failed` e la schermata ripropone la ricerca: la ricerca non c'è più, e ricominciare è l'unica cosa da fare",
+  },
+  {
+    endpoint: ["getLookup", "selectLookupCandidate"],
+    status: 410,
+    code: "lookup_expired",
+    reason:
+      "La ricerca è scaduta mentre il client la rileggeva: `useProductLookup` smette di rileggere, porta lo stato a `failed` e la schermata ripropone la ricerca",
+  },
+  {
+    endpoint: "removeFavorite",
+    status: 404,
+    code: "not_found",
+    reason:
+      "Togliere un preferito che non c'è più è già l'esito voluto: `useFavorites` toglie il segno di attesa e l'elenco si ricarica da solo",
+  },
+  {
+    endpoint: "deleteHistoryEntry",
+    status: 404,
+    code: "history_entry_not_found",
+    reason:
+      "La riga di cronologia era già sparita, che è ciò che l'utente ha chiesto: `useHistory` toglie il segno di attesa e la lista si ricarica",
+  },
+  {
+    endpoint: ["approveReviewEdit", "rejectReviewEdit"],
+    status: 409,
+    code: "review_edit_not_pending",
+    reason:
+      "Un altro amministratore ha già deciso quella proposta: `useAdminReviewEditQueue` lascia che la coda si ricarichi e la riga sparisce, che è l'informazione utile",
   },
 ];
 

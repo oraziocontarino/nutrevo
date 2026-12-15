@@ -46,6 +46,11 @@ export default defineConfig({
         replacement: path.join(packages, "design-system/src/web/index.ts"),
       },
       {
+        // The generated theme: the app imports it once, in `main.tsx`.
+        find: /^@nutrevo\/design-system\/web\/theme\.css$/,
+        replacement: path.join(packages, "design-system/src/web/theme.css"),
+      },
+      {
         find: /^@nutrevo\/design-system\/mobile$/,
         replacement: path.join(packages, "design-system/src/mobile/index.ts"),
       },

@@ -1,0 +1,38 @@
+/* The reset, and only the reset. Every value is a token of `theme.css`. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: var(--nv-space-none);
+  padding: var(--nv-space-none);
+  background: var(--nv-color-surface);
+  color: var(--nv-color-text);
+  font-family: var(--nv-type-family-sans);
+  font-size: var(--nv-type-size-md);
+  line-height: var(--nv-type-line-height-normal);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-block-size: 100dvh;
+}
+
+a {
+  color: var(--nv-color-accent);
+}
+
+/* A reader who asked for less motion gets it, everywhere. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: var(--nv-duration-instant) !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: var(--nv-duration-instant) !important;
+  }
+}

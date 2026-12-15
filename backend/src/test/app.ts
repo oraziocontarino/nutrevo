@@ -1,0 +1,68 @@
+/**
+ * A whole service, on a Mongo in memory, driven with `app.inject`.
+ *
+ * No port, no network, no real instance: this is what every route test builds.
+ */
+import type { FastifyInstance } from "fastify";
+import { buildApp, type BuildAppOptions } from "../app.js";
+import { parseConfig, type AppConfig } from "../config.js";
+import { startTestMongo, type TestMongo } from "./mongo.js";
+
+/** The service and the Mongo it runs on, with one call to take both down. */
+export interface TestApp {
+  readonly app: FastifyInstance;
+  readonly mongo: TestMongo;
+  readonly config: AppConfig;
+  stop(): Promise<void>;
+}
+
+/** A configuration that needs nothing from the machine the test runs on. */
+export function testConfig(): AppConfig {
+  return parseConfig({
+    NODE_ENV: "test",
+    // Never read: `buildApp` is handed an open connection. Present so the shape of
+    // the configuration is the real one.
+    NUTREVO_MONGO_URI: "mongodb://127.0.0.1:27017/db_nutrevo_unused",
+    NUTREVO_APP_DB: "db_nutrevo_unused",
+  });
+}
+
+/** What a test may replace in the service it builds. */
+export type TestAppOptions = Pick<BuildAppOptions, "ai" | "taskRunner"> & {
+  /** A configuration of its own, for the tests of the cost guard. */
+  readonly config?: AppConfig;
+};
+
+/**
+ * Builds the service on a throwaway Mongo.
+ *
+ * `NODE_ENV=test`, so the task runner is the inline one: the search behind a
+ * `pending` lookup is finished before `createLookup` answers, and no test waits on
+ * a clock.
+ */
+export async function startTestApp(
+  overrides: TestAppOptions = {},
+): Promise<TestApp> {
+  const mongo = await startTestMongo();
+  const config = overrides.config ?? testConfig();
+
+  const app = await buildApp({
+    config,
+    mongo: { client: mongo.client, db: mongo.db },
+    logger: false,
+    ...(overrides.ai === undefined ? {} : { ai: overrides.ai }),
+    ...(overrides.taskRunner === undefined
+      ? {}
+      : { taskRunner: overrides.taskRunner }),
+  });
+
+  return {
+    app,
+    mongo,
+    config,
+    async stop() {
+      await app.close();
+      await mongo.stop();
+    },
+  };
+}

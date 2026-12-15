@@ -1,0 +1,357 @@
+/**
+ * The one exit every error of the API takes: `application/problem+json`, RFC 9457.
+ *
+ * Three rules this file exists to keep:
+ *  - a route never invents an error string. It throws an `AppError` carrying a `code`
+ *    of `ProblemCodeSchema`, and the shape of the answer is decided here;
+ *  - a Zod validation failure becomes a `422 validation_failed` with `issues[]`, whose
+ *    `path` is the dotted path of the field. That string is handed straight to
+ *    `setError` by the form on the other side, so it has to be exact;
+ *  - anything unforeseen becomes a `500 internal_error`. The stack goes to the log
+ *    with the `traceId`, never to the client.
+ */
+import { randomBytes } from "node:crypto";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import {
+  ProblemCodeSchema,
+  problemTypeOf,
+  type Problem,
+  type ProblemCode,
+  type ValidationIssue,
+  type ValidationProblem,
+} from "@nutrevo/contracts";
+import {
+  hasZodFastifySchemaValidationErrors,
+  isResponseSerializationError,
+} from "fastify-type-provider-zod";
+
+/** Errors are served with this media type, never with `application/json`. */
+export const PROBLEM_MEDIA_TYPE = "application/problem+json";
+
+/**
+ * The short, human readable summary of a problem type. English, like the rest of the
+ * code: it is a developer facing label, and the interface shows its own sentence,
+ * matched on `code`.
+ */
+const PROBLEM_TITLES: Readonly<Record<ProblemCode, string>> = {
+  validation_failed: "The request does not pass validation",
+  unauthorized: "Authentication is required",
+  forbidden: "The user is not allowed to do this",
+  invalid_credentials: "Email and password do not match",
+  session_expired: "The session is over",
+  not_found: "Not found",
+  product_not_found: "Product not found",
+  evaluation_not_found: "Evaluation not found",
+  lookup_not_found: "Lookup not found",
+  lookup_expired: "The lookup has expired",
+  review_edit_not_found: "Review edit not found",
+  review_edit_not_pending: "The review edit has already been decided",
+  ranking_not_found: "Ranking not found",
+  favorite_already_exists: "The product is already a favourite",
+  history_entry_not_found: "History entry not found",
+  conflict: "Conflict",
+  duplicate_product: "The product is already in the catalogue",
+  rate_limited: "Too many requests",
+  payload_too_large: "The body is too large",
+  ai_unavailable: "The AI provider cannot be reached",
+  ai_invalid_response: "The AI answered something unusable",
+  backend_unavailable: "The service cannot serve requests",
+  internal_error: "Unexpected failure",
+};
+
+/** The HTTP status each code is answered with, as `docs/tech/API.md` lists them. */
+const PROBLEM_STATUSES: Readonly<Record<ProblemCode, number>> = {
+  validation_failed: 422,
+  unauthorized: 401,
+  forbidden: 403,
+  invalid_credentials: 401,
+  session_expired: 401,
+  not_found: 404,
+  product_not_found: 404,
+  evaluation_not_found: 404,
+  lookup_not_found: 404,
+  lookup_expired: 410,
+  review_edit_not_found: 404,
+  review_edit_not_pending: 409,
+  ranking_not_found: 404,
+  favorite_already_exists: 409,
+  history_entry_not_found: 404,
+  conflict: 409,
+  duplicate_product: 409,
+  rate_limited: 429,
+  payload_too_large: 413,
+  ai_unavailable: 503,
+  ai_invalid_response: 502,
+  backend_unavailable: 503,
+  internal_error: 500,
+};
+
+/** The status that belongs to a code. */
+export function statusForCode(code: ProblemCode): number {
+  return PROBLEM_STATUSES[code];
+}
+
+/** The title that belongs to a code. */
+export function titleForCode(code: ProblemCode): string {
+  return PROBLEM_TITLES[code];
+}
+
+/** What can be said about one occurrence of a problem. */
+export interface AppErrorOptions {
+  /** Shown to the user. Never an internal message, a query or a stack. */
+  readonly detail?: string;
+  /** Overrides the status the code usually carries. Rarely needed. */
+  readonly status?: number;
+  /** The failure underneath, for the log only. */
+  readonly cause?: unknown;
+}
+
+/**
+ * The only way the service raises an error.
+ *
+ * `throw new Error("...")` inside a route is a defect: a free string has no `code`,
+ * so the frontend cannot match on it and the middleware cannot decide anything.
+ */
+export class AppError extends Error {
+  public override readonly name = "AppError";
+  public readonly code: ProblemCode;
+  public readonly status: number;
+  public readonly detail: string | undefined;
+
+  constructor(code: ProblemCode, options: AppErrorOptions = {}) {
+    super(`${code}: ${options.detail ?? PROBLEM_TITLES[code]}`);
+    this.code = code;
+    this.status = options.status ?? PROBLEM_STATUSES[code];
+    this.detail = options.detail;
+    if (options.cause !== undefined) {
+      this.cause = options.cause;
+    }
+  }
+}
+
+/** Whether a value is one of ours. */
+export function isAppError(value: unknown): value is AppError {
+  return value instanceof AppError;
+}
+
+/**
+ * The dotted path of a field, from the `instancePath` Fastify carries (`/a/b/0`).
+ * An empty path means the whole body is at fault, and stays empty.
+ */
+export function dottedPathOf(instancePath: string): string {
+  return instancePath.replace(/^\//, "").split("/").filter(Boolean).join(".");
+}
+
+/** An identifier that ties an answer to a line of the log. */
+function newTraceId(): string {
+  return randomBytes(8).toString("hex");
+}
+
+/** The body of every error answer. */
+function problemBody(
+  code: ProblemCode,
+  status: number,
+  request: FastifyRequest,
+  traceId: string,
+  detail?: string,
+): Problem {
+  const body: Problem = {
+    type: problemTypeOf(code),
+    title: PROBLEM_TITLES[code],
+    status,
+    code,
+    instance: request.url,
+    traceId,
+  };
+
+  return detail === undefined ? body : { ...body, detail };
+}
+
+/** The 422 body, which also says which fields are wrong. */
+function validationProblemBody(
+  request: FastifyRequest,
+  traceId: string,
+  issues: ValidationIssue[],
+): ValidationProblem {
+  return {
+    ...problemBody("validation_failed", 422, request, traceId),
+    code: "validation_failed",
+    issues,
+  };
+}
+
+/**
+ * Whether a thrown value looks like a Fastify error with a status and a code.
+ * Written as a guard so the `as` the rest of the file would need is not needed.
+ */
+function isHttpishError(
+  value: unknown,
+): value is { statusCode?: number; code?: string; message?: string } {
+  return typeof value === "object" && value !== null;
+}
+
+/**
+ * The errors Fastify raises on its own that have a `code` of ours, so the body size
+ * limit and the rate limit do not come out as a generic 500.
+ */
+function codeForFastifyError(value: unknown): ProblemCode | null {
+  if (!isHttpishError(value)) {
+    return null;
+  }
+
+  switch (value.code) {
+    case "FST_ERR_CTP_BODY_TOO_LARGE":
+      return "payload_too_large";
+    case "FST_ERR_CTP_EMPTY_JSON_BODY":
+    case "FST_ERR_CTP_INVALID_MEDIA_TYPE":
+    case "FST_ERR_CTP_INVALID_JSON_BODY":
+      return "validation_failed";
+    default:
+      return null;
+  }
+}
+
+/** The `Problem` and the status a thrown value becomes. */
+interface ProblemAnswer {
+  readonly status: number;
+  readonly body: Problem;
+  /** What goes to the log and nowhere else. */
+  readonly logDetail: string | undefined;
+}
+
+/** Turns anything that was thrown into the answer the client gets. */
+export function toProblemAnswer(
+  error: unknown,
+  request: FastifyRequest,
+  traceId: string,
+): ProblemAnswer {
+  if (hasZodFastifySchemaValidationErrors(error)) {
+    const issues: ValidationIssue[] = error.validation.map((issue) => ({
+      path: dottedPathOf(issue.instancePath),
+      code: issue.keyword,
+      message: issue.message ?? "The value is not valid",
+    }));
+
+    // A request that fails validation with no issue at all would make an invalid
+    // `ValidationProblem`, whose `issues` has at least one entry.
+    const safeIssues: ValidationIssue[] =
+      issues.length > 0
+        ? issues
+        : [
+            {
+              path: "",
+              code: "invalid_request",
+              message: "The request is not valid",
+            },
+          ];
+
+    return {
+      status: 422,
+      body: validationProblemBody(request, traceId, safeIssues),
+      logDetail: undefined,
+    };
+  }
+
+  if (isAppError(error)) {
+    return {
+      status: error.status,
+      body: problemBody(
+        error.code,
+        error.status,
+        request,
+        traceId,
+        error.detail,
+      ),
+      logDetail: error.message,
+    };
+  }
+
+  // The answer did not match its own schema: that is our bug, and the client must not
+  // be told what the shape should have been.
+  if (isHttpishError(error) && isResponseSerializationError(error)) {
+    return {
+      status: 500,
+      body: problemBody("internal_error", 500, request, traceId),
+      logDetail: "the answer did not match the schema of its route",
+    };
+  }
+
+  const fastifyCode = codeForFastifyError(error);
+  if (fastifyCode !== null) {
+    const status = PROBLEM_STATUSES[fastifyCode];
+    if (fastifyCode === "validation_failed") {
+      return {
+        status,
+        body: validationProblemBody(request, traceId, [
+          { path: "", code: "invalid_body", message: "The body is not valid" },
+        ]),
+        logDetail: undefined,
+      };
+    }
+
+    return {
+      status,
+      body: problemBody(fastifyCode, status, request, traceId),
+      logDetail: undefined,
+    };
+  }
+
+  return {
+    status: 500,
+    body: problemBody("internal_error", 500, request, traceId),
+    logDetail: error instanceof Error ? error.message : "unknown failure",
+  };
+}
+
+/** The 404 of a path the service does not serve at all. */
+function notFoundAnswer(request: FastifyRequest): ProblemAnswer {
+  const traceId = newTraceId();
+  return {
+    status: 404,
+    body: problemBody("not_found", 404, request, traceId, "No such endpoint"),
+    logDetail: undefined,
+  };
+}
+
+/** Sends a problem, with the media type RFC 9457 asks for. */
+function send(reply: FastifyReply, answer: ProblemAnswer): FastifyReply {
+  return reply.status(answer.status).type(PROBLEM_MEDIA_TYPE).send(answer.body);
+}
+
+/**
+ * Installs the handler. Registered on the root instance, so it covers every route,
+ * the ones that have no schema included.
+ */
+export function registerErrorHandler(app: FastifyInstance): void {
+  app.setErrorHandler((error, request, reply) => {
+    const traceId = newTraceId();
+    const answer = toProblemAnswer(error, request, traceId);
+
+    const log = {
+      traceId,
+      code: answer.body.code,
+      status: answer.status,
+      method: request.method,
+      url: request.url,
+      detail: answer.logDetail,
+    };
+
+    if (answer.status >= 500) {
+      // The stack stays here: the client gets the `traceId` and nothing else.
+      request.log.error({ ...log, err: error }, "request failed");
+    } else {
+      request.log.info(log, "request refused");
+    }
+
+    return send(reply, answer);
+  });
+
+  app.setNotFoundHandler((request, reply) =>
+    send(reply, notFoundAnswer(request)),
+  );
+}
+
+/** Whether a string is one of the codes of the contract. Used by the tests. */
+export function isProblemCode(value: string): value is ProblemCode {
+  return ProblemCodeSchema.safeParse(value).success;
+}

@@ -1,39 +1,185 @@
 /**
- * The entry point, for now a placeholder: a Fastify server with the health route and
- * nothing else. The backend wave replaces it with the real service — configuration,
- * Mongo, routes validated with the schemas of `@nutrevo/contracts`, scoring engine.
+ * The service, built but not listening.
+ *
+ * `buildApp` returns a Fastify instance that has everything registered and no socket
+ * open. That is what makes the tests possible without a port: they hand it a
+ * connection to `mongodb-memory-server` and drive it with `app.inject`. Listening is
+ * the job of the process, and happens at the bottom of this file, only when the file
+ * is run directly.
  */
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import Fastify from "fastify";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import cors from "@fastify/cors";
+import swagger from "@fastify/swagger";
+import Fastify, { type FastifyInstance } from "fastify";
+import {
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider,
+} from "fastify-type-provider-zod";
+import {
+  ConfigError,
+  loadConfig,
+  redactConfig,
+  type AppConfig,
+} from "./config.js";
+import { registerAuth } from "./plugins/auth.js";
+import { registerErrorHandler } from "./plugins/errorHandler.js";
+import { registerMongo, type MongoConnection } from "./plugins/mongo.js";
+import { registerServices } from "./plugins/services.js";
+import { adminRoutes } from "./routes/admin.js";
+import { authRoutes } from "./routes/auth.js";
+import { healthRoutes } from "./routes/health.js";
+import { lookupRoutes } from "./routes/lookups.js";
+import { meRoutes } from "./routes/me.js";
+import { productRoutes } from "./routes/products.js";
+import { rankingRoutes } from "./routes/rankings.js";
+import { reviewEditRoutes } from "./routes/reviewEdits.js";
+import type { AiProvider } from "./services/ai/index.js";
+import type { TaskRunner } from "./services/taskRunner.js";
 
-/** The port the service listens on, unless the environment says otherwise. */
-export const DEFAULT_PORT = 3002;
+/** The document the frontend generates its client from, as it is served. */
+export const OPENAPI_DOCUMENT_PATH = fileURLToPath(
+  new URL("../../contracts/openapi.json", import.meta.url),
+);
 
-/** The port asked for by the environment, or the default one. */
-export function readPort(): number {
-  const raw = process.env["NUTREVO_BACKEND_PORT"];
-  if (raw === undefined || raw.trim() === "") {
-    return DEFAULT_PORT;
-  }
+/** Where the OpenAPI document is served. */
+export const DOCUMENTATION_PATH = "/api/documentation/json";
 
-  const port = Number.parseInt(raw, 10);
-  if (!Number.isInteger(port) || port <= 0 || port > 65535) {
-    throw new Error(
-      "NUTREVO_BACKEND_PORT must be a port number between 1 and 65535",
-    );
-  }
+/** The largest body the service accepts, in bytes. nginx also caps it, earlier. */
+export const MAX_BODY_BYTES = 1024 * 1024;
 
-  return port;
+/** What a caller may hand `buildApp` instead of letting it read the world. */
+export interface BuildAppOptions {
+  /** The environment, already parsed. Read from `process.env` when absent. */
+  readonly config?: AppConfig;
+  /** An open connection, which `buildApp` will use and will not close. */
+  readonly mongo?: MongoConnection;
+  /** Quiet in the tests, pretty in development. */
+  readonly logger?: boolean;
+  /**
+   * The AI. Handed over by a test that wants a provider of its own — the one that
+   * fails if it is called at all, for instance, which is how «a product already in
+   * the catalogue costs nothing» is proved.
+   */
+  readonly ai?: AiProvider;
+  /**
+   * How background work is started. Defaults to the inline runner under
+   * `NODE_ENV=test` and to the deferred one everywhere else, so a test never waits
+   * on a clock and production still answers `pending` at once.
+   */
+  readonly taskRunner?: TaskRunner;
 }
 
-/** The server, built but not listening: the tests take it from here. */
-export function buildServer() {
-  const app = Fastify({ logger: true });
+/**
+ * Builds the service: validator, serializer, CORS, the OpenAPI document, the
+ * plugins and the routes. It does not listen.
+ */
+export async function buildApp(
+  overrides: BuildAppOptions = {},
+): Promise<FastifyInstance> {
+  const config = overrides.config ?? loadConfig();
 
-  app.get("/api/health", () => ({ status: "ok" }));
+  const app = Fastify({
+    logger: overrides.logger ?? config.nodeEnv !== "test",
+    bodyLimit: MAX_BODY_BYTES,
+  }).withTypeProvider<ZodTypeProvider>();
 
+  // Zod validates what comes in and serialises what goes out: a route declares its
+  // schemas and gets both for free.
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
+  // Installed before anything else, so a failure while a plugin is registering also
+  // comes out as problem+json.
+  registerErrorHandler(app);
+
+  app.decorate("config", config);
+
+  await app.register(cors, {
+    // The browser reaches the API through nginx, same origin. In development the Vite
+    // server is on another port, so the origin of the request is reflected — and that
+    // reflection is exactly what must not survive into production, where an unlisted
+    // origin is simply refused. `NV_CORS_ORIGINS` names the ones that are allowed.
+    // No cookie is ever sent: the session travels in the `Authorization` header.
+    origin:
+      config.corsOrigins.length > 0
+        ? [...config.corsOrigins]
+        : config.nodeEnv !== "production",
+    credentials: false,
+  });
+
+  // The document is the one `contracts/` generates and commits: the service serves it
+  // rather than describing itself, so there is a single description of the surface.
+  await app.register(swagger, {
+    mode: "static",
+    specification: {
+      path: OPENAPI_DOCUMENT_PATH,
+      baseDir: resolve(OPENAPI_DOCUMENT_PATH, ".."),
+    },
+  });
+
+  // @fastify/swagger only decorates the instance; serving the document is one route,
+  // written here so nothing else in the service has to know where the file is.
+  app.get(DOCUMENTATION_PATH, { schema: { hide: true } }, () => app.swagger());
+
+  await registerMongo(app, {
+    uri: config.mongoUri,
+    dbName: config.mongoDbName,
+    ...(overrides.mongo === undefined ? {} : { connection: overrides.mongo }),
+  });
+
+  registerAuth(app, app.repositories);
+  registerServices(app, {
+    config,
+    repositories: app.repositories,
+    ...(overrides.ai === undefined ? {} : { ai: overrides.ai }),
+    ...(overrides.taskRunner === undefined
+      ? {}
+      : { taskRunner: overrides.taskRunner }),
+  });
+
+  await app.register(healthRoutes);
+  await app.register(authRoutes);
+  await app.register(productRoutes);
+  await app.register(lookupRoutes);
+  await app.register(reviewEditRoutes);
+  await app.register(adminRoutes);
+  await app.register(rankingRoutes);
+  await app.register(meRoutes);
+
+  // Not `ready()`: a caller may still add to the instance, and `listen` and `inject`
+  // both ready it on their own.
   return app;
+}
+
+/** Starts the service, or dies saying why. */
+async function main(): Promise<void> {
+  let config: AppConfig;
+  try {
+    config = loadConfig();
+  } catch (error) {
+    // A bad configuration kills the boot here, with one readable sentence, instead of
+    // surfacing halfway through the first request.
+    const message =
+      error instanceof ConfigError
+        ? error.message
+        : "The environment could not be read";
+    process.stderr.write(`nutrevo-backend: ${message}\n`);
+    process.exit(1);
+  }
+
+  const app = await buildApp({ config });
+  app.log.info(redactConfig(config), "configuration");
+
+  const close = async (): Promise<void> => {
+    await app.close();
+    process.exit(0);
+  };
+  process.once("SIGINT", () => void close());
+  process.once("SIGTERM", () => void close());
+
+  await app.listen({ host: config.host, port: config.port });
 }
 
 /** Listening belongs to the process, so it only happens when this file is run. */
@@ -42,6 +188,5 @@ if (
   entryPoint !== undefined &&
   pathToFileURL(resolve(entryPoint)).href === import.meta.url
 ) {
-  const app = buildServer();
-  await app.listen({ host: "127.0.0.1", port: readPort() });
+  await main();
 }

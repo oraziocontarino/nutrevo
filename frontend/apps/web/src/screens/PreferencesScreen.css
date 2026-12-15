@@ -1,0 +1,12 @@
+.nvw-Preferences-fieldset {
+  margin: var(--nv-space-none);
+  padding: var(--nv-space-none);
+  border: none;
+}
+
+.nvw-Preferences-grid {
+  display: grid;
+  /* Two columns where there is room, one where there is not. */
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--nv-space-xs) var(--nv-space-md);
+}

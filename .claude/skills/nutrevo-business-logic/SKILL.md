@@ -102,6 +102,11 @@ Chiavi, numeri e fasce: **nessuna stringa tradotta** (`labelKey` e `bandKey` son
 
 ## Regole
 - **Nessuna chiamata HTTP diretta**: solo gli hook di `@nutrevo/api-client/enhanced`. Niente `fetch`, niente `queryFn` scritti qui.
+- **Un corpo di richiesta non si asserisce, si valida.** Il tipo generato dal codegen e `z.infer` dello
+  schema divergono su come si scrive un campo annidato opzionale, e `exactOptionalPropertyTypes` li
+  distingue: la tentazione è un `as` sul corpo. Non farlo. Si usa **`parseRequestBody(schema, values)`**
+  di `@nutrevo/api-client`, che valida a tempo d'esecuzione — è il `parse` a rendere onesta la conversione.
+  Nessun lint lo impone: se scrivi `as` su un corpo di mutazione, lo trova solo chi rivede.
 - **Niente `try/catch` attorno a `unwrap()` per mostrare un avviso di rete**: se ne occupa il middleware. `unwrap()` si usa solo quando serve l'esito per **decidere il passo successivo** (scegliere un candidato e poi navigare), e quell'errore **deve** essere in whitelist con il suo motivo.
 - **I dati del server restano nella cache di RTK Query.** Copiarli in `useState` o in una slice crea due verità che divergono.
 - Un hook non importa un componente, né da `design-system` né da una app.

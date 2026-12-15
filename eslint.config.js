@@ -92,6 +92,44 @@ const businessLogicPatterns = [
   },
 ];
 
+/**
+ * Rule: business-logic is platform agnostic at run time too, not only in its imports.
+ *
+ * Its `tsconfig.json` has to declare `lib: ["DOM"]` — without it the sources of
+ * api-client it imports do not compile — and the price is that `document`, `window`
+ * and friends are typed and look available. On React Native they do not exist, so the
+ * guard the types cannot give is given here.
+ */
+const PLATFORM_MESSAGE = `business-logic runs on React Native too, where this does not exist: what depends on the platform comes in through TokenStorage or a prop (${RULES_DOC}).`;
+
+const platformGlobals = [
+  "document",
+  "window",
+  "navigator",
+  "localStorage",
+  "sessionStorage",
+  "alert",
+].map((name) => ({ name, message: PLATFORM_MESSAGE }));
+
+/**
+ * The same rule for the test files of business-logic, minus `react-dom` and the
+ * testing library: `@testing-library/react` renders a hook through `react-dom`, and
+ * there is no other way to prove that a retry stops on unmount. design-system and
+ * react-native stay forbidden even here — a test is not a reason to reach into the
+ * interface.
+ */
+const businessLogicTestPatterns = [
+  {
+    group: [
+      "@nutrevo/design-system",
+      "@nutrevo/design-system/**",
+      "react-native",
+      "react-native/**",
+    ],
+    message: `business-logic is shared by web and mobile: no design-system, no react-native, no JSX (${RULES_DOC}).`,
+  },
+];
+
 /** What every file is forbidden to import, wherever it lives. */
 const basePaths = [...schemaLibraries, ...httpClients];
 const basePatterns = [...sagaPatterns, ...generatedPatterns];
@@ -188,6 +226,34 @@ export default tseslint.config(
         {
           paths: basePaths,
           patterns: [...basePatterns, ...businessLogicPatterns],
+        },
+      ],
+    },
+  },
+
+  // The production files of business-logic: no browser global, whatever `lib: ["DOM"]`
+  // makes visible. The test files keep the exception they already have — they are
+  // never shipped to either app — so they stay with the frontend rule above.
+  // `no-restricted-globals` is replaced, not merged: the HTTP globals are repeated.
+  {
+    files: ["frontend/packages/business-logic/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-globals": ["error", ...httpGlobals, ...platformGlobals],
+    },
+  },
+
+  // Proving a hook needs a renderer, and a renderer needs react-dom. The exception is
+  // the test files of business-logic only: they are never shipped to either app, while
+  // the production code next to them stays platform agnostic.
+  {
+    files: ["frontend/packages/business-logic/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: basePaths,
+          patterns: [...basePatterns, ...businessLogicTestPatterns],
         },
       ],
     },

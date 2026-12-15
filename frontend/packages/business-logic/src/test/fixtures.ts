@@ -1,0 +1,120 @@
+/**
+ * The smallest objects of the contract that are still valid objects of the contract.
+ *
+ * Built with the Zod schemas in mind and kept deliberately dull: a fixture that
+ * carries a surprising number is a fixture that will be blamed for a failure it did
+ * not cause. The one exception is `aCriterionScore`, whose whole point is to let a
+ * test hand over a strange scale.
+ */
+import { SCORE_CRITERIA } from "@nutrevo/contracts";
+import type {
+  CriterionScale,
+  CriterionScore,
+  Evaluation,
+  ProductCandidate,
+  ScoreCriterion,
+} from "@nutrevo/contracts";
+
+/** Which half of the sheet each criterion goes in, as `scoring.ts` decides. */
+const DIRECTIONS: Readonly<Record<ScoreCriterion, "positive" | "negative">> = {
+  ingredientQuality: "positive",
+  proteinSource: "positive",
+  transparency: "positive",
+  nutritionalAdequacy: "positive",
+  carbohydrateLoad: "negative",
+  additives: "negative",
+  energyDensity: "negative",
+};
+
+const LABEL_KEYS = {
+  ingredientQuality: "ingredientQuality.good",
+  proteinSource: "proteinSource.named",
+  transparency: "transparency.detailed",
+  nutritionalAdequacy: "nutritionalAdequacy.complete",
+  carbohydrateLoad: "carbohydrateLoad.low",
+  additives: "additives.none",
+  energyDensity: "energyDensity.balanced",
+} as const satisfies Record<ScoreCriterion, CriterionScore["labelKey"]>;
+
+const WEIGHTS: Readonly<Record<ScoreCriterion, number>> = {
+  ingredientQuality: 0.25,
+  proteinSource: 0.1875,
+  transparency: 0.125,
+  nutritionalAdequacy: 0.125,
+  carbohydrateLoad: 0.125,
+  additives: 0.125,
+  energyDensity: 0.0625,
+};
+
+export function aCriterionScore(
+  criterion: ScoreCriterion,
+  overrides: Partial<CriterionScore> = {},
+): CriterionScore {
+  return {
+    criterion,
+    direction: DIRECTIONS[criterion],
+    level: "good",
+    score: 70,
+    weight: WEIGHTS[criterion],
+    measured: { value: 9, unit: "percent" },
+    scale: {
+      min: 0,
+      max: 100,
+      openEnded: false,
+      bands: [
+        { from: 0, to: 40, level: "bad" },
+        { from: 40, to: 70, level: "moderate" },
+        { from: 70, to: 100, level: "good" },
+      ],
+    },
+    labelKey: LABEL_KEYS[criterion],
+    findings: [],
+    ...overrides,
+  };
+}
+
+/** An axis no threshold written by hand would ever produce. */
+export const anOddScale: CriterionScale = {
+  min: -40,
+  max: 817,
+  openEnded: true,
+  bands: [
+    { from: -40, to: 3.5, level: "good" },
+    { from: 3.5, to: 611, level: "bad" },
+    { from: 611, to: null, level: "moderate" },
+  ],
+};
+
+export function anEvaluation(overrides: Partial<Evaluation> = {}): Evaluation {
+  return {
+    id: "6710f2b1c8a4e2b9d1f0a3c1",
+    productId: "6710f2b1c8a4e2b9d1f0a3c2",
+    version: 1,
+    overallScore: 70,
+    grade: "B",
+    band: "good",
+    criteria: SCORE_CRITERIA.map((criterion) => aCriterionScore(criterion)),
+    additives: [],
+    flags: [],
+    rationale: "A dull but complete recipe.",
+    rationaleSource: "ai",
+    scoringVersion: "1.0.0",
+    createdAt: "2026-03-14T08:00:00.000Z",
+    ...overrides,
+  };
+}
+
+export function aCandidate(
+  candidateId: string,
+  overrides: Partial<ProductCandidate> = {},
+): ProductCandidate {
+  return {
+    candidateId,
+    brand: "Buona Crocchetta",
+    name: "Adult Chicken & Rice 12 kg",
+    sourceUrl: "https://example.test/buona-crocchetta",
+    confidence: 0.82,
+    matchReason: "Same brand, the pack size differs",
+    ...overrides,
+  };
+}

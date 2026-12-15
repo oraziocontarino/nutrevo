@@ -73,6 +73,13 @@ export type LookupCandidates = {
   lookupId: Id;
   status: "candidates";
 };
+export type LookupFailureReason =
+  "ai_unavailable" | "ai_invalid_response" | "extraction_failed" | "timeout";
+export type LookupFailed = {
+  failureReason: LookupFailureReason;
+  lookupId: Id;
+  status: "failed";
+};
 export type LookupNotFound = {
   lookupId: Id;
   status: "not_found";
@@ -369,6 +376,9 @@ export type LookupResult =
   | ({
       status: "candidates";
     } & LookupCandidates)
+  | ({
+      status: "failed";
+    } & LookupFailed)
   | ({
       status: "not_found";
     } & LookupNotFound)

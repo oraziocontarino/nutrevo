@@ -23,6 +23,7 @@ Controlli meccanici. **Cercali con `grep` sul diff prima di leggere il codice.**
 | Form | `useState` per campo, validazione a mano, schema duplicato invece di `zodResolver` + schema dei contratti → difetto |
 | Schemi solo Zod | `interface` nuova per dati di rete, Yup/Joi/class-validator → difetto |
 | TypeScript stretto | `grep -nE "\bany\b|\bas \b|@ts-ignore"` → difetto, salvo `as` con un type guard scritto accanto o `@ts-expect-error` con motivo |
+| Corpo di richiesta asserito | un `as` su ciò che si passa a una mutazione → difetto: si usa `parseRequestBody` di `@nutrevo/api-client`, che valida. Un `as` senza `parse` davanti manda al server un corpo che il contratto rifiuterebbe |
 | Frecce all'indietro | import di `api-client`/`business-logic` dentro `design-system`; import di `design-system`, `react-dom` o `react-native` dentro `business-logic`; import di React, Fastify o Mongo dentro `contracts` → difetto |
 | Mongo solo dai repository | `Collection`, `ObjectId` o `app.db` fuori da `backend/src/repositories/` → difetto |
 | Prefisso e `_id` | nome di collection senza `nv_`, o scritto a mano invece che dalla costante; `_id` che compare in uno schema di `contracts/` o in una risposta → difetto |

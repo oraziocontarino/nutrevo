@@ -1,0 +1,131 @@
+/**
+ * The repositories, built on one connection.
+ *
+ * Only re-exports and the one factory that wires them: no logic lives here.
+ */
+import type { Db } from "mongodb";
+import {
+  createAdditiveRepository,
+  type AdditiveRepository,
+} from "./additiveRepository.js";
+import {
+  createAiCallRepository,
+  type AiCallRepository,
+} from "./aiCallRepository.js";
+import {
+  createEvaluationRepository,
+  type EvaluationRepository,
+} from "./evaluationRepository.js";
+import {
+  createFavoriteRepository,
+  type FavoriteRepository,
+} from "./favoriteRepository.js";
+import {
+  createHistoryRepository,
+  type HistoryRepository,
+} from "./historyRepository.js";
+import {
+  createLookupRepository,
+  type LookupRepository,
+} from "./lookupRepository.js";
+import {
+  createPreferencesRepository,
+  type PreferencesRepository,
+} from "./preferencesRepository.js";
+import {
+  createProductRepository,
+  type ProductRepository,
+} from "./productRepository.js";
+import {
+  createReviewEditRepository,
+  type ReviewEditRepository,
+} from "./reviewEditRepository.js";
+import {
+  createSessionRepository,
+  type SessionRepository,
+} from "./sessionRepository.js";
+import { createUserRepository, type UserRepository } from "./userRepository.js";
+
+export type { AdditiveRepository } from "./additiveRepository.js";
+export type {
+  AiCall,
+  AiCallRepository,
+  AiOperation,
+  AiOutcome,
+  NewAiCall,
+} from "./aiCallRepository.js";
+export type {
+  EvaluationPage,
+  EvaluationRepository,
+  NewEvaluation,
+  RankedQuery,
+} from "./evaluationRepository.js";
+export type {
+  FavoriteLink,
+  FavoriteLinkPage,
+  FavoriteRepository,
+} from "./favoriteRepository.js";
+export type {
+  HistoryLink,
+  HistoryLinkPage,
+  HistoryRepository,
+} from "./historyRepository.js";
+export type {
+  LookupOutcome,
+  LookupRepository,
+  NewLookup,
+  OwnedLookup,
+} from "./lookupRepository.js";
+export type { PreferencesRepository } from "./preferencesRepository.js";
+export { EMPTY_PREFERENCES } from "./preferencesRepository.js";
+export type {
+  CategoryCount,
+  NewProduct,
+  ProductPage,
+  ProductRepository,
+} from "./productRepository.js";
+export type {
+  DecidedReviewEditPage,
+  NewReviewEdit,
+  ReviewEditDecision,
+  ReviewEditPage,
+  ReviewEditRepository,
+} from "./reviewEditRepository.js";
+export type {
+  NewSession,
+  Session,
+  SessionRepository,
+} from "./sessionRepository.js";
+export type { NewUser, StoredUser, UserRepository } from "./userRepository.js";
+
+/** Every repository the service has, in one object. */
+export interface Repositories {
+  readonly products: ProductRepository;
+  readonly evaluations: EvaluationRepository;
+  readonly users: UserRepository;
+  readonly sessions: SessionRepository;
+  readonly additives: AdditiveRepository;
+  readonly lookups: LookupRepository;
+  readonly reviewEdits: ReviewEditRepository;
+  readonly favorites: FavoriteRepository;
+  readonly history: HistoryRepository;
+  readonly preferences: PreferencesRepository;
+  readonly aiCalls: AiCallRepository;
+}
+
+/** Builds them all on one database. */
+export function createRepositories(db: Db): Repositories {
+  return {
+    products: createProductRepository(db),
+    evaluations: createEvaluationRepository(db),
+    users: createUserRepository(db),
+    sessions: createSessionRepository(db),
+    additives: createAdditiveRepository(db),
+    lookups: createLookupRepository(db),
+    reviewEdits: createReviewEditRepository(db),
+    favorites: createFavoriteRepository(db),
+    history: createHistoryRepository(db),
+    preferences: createPreferencesRepository(db),
+    aiCalls: createAiCallRepository(db),
+  };
+}

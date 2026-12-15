@@ -1,0 +1,76 @@
+.nvw-LookupPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-xl);
+}
+
+.nvw-LookupPanel-heading {
+  margin: var(--nv-space-none) var(--nv-space-none) var(--nv-space-xxs);
+  font-size: var(--nv-type-size-lg);
+  font-weight: var(--nv-type-weight-semibold);
+}
+
+.nvw-LookupPanel-text {
+  margin: var(--nv-space-none);
+  max-inline-size: 48rem; /* the reading width of a paragraph */
+  color: var(--nv-color-text-muted);
+}
+
+.nvw-LookupPanel-waiting {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-space-md);
+}
+
+.nvw-LookupPanel-candidates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-sm);
+  margin: var(--nv-space-md) var(--nv-space-none) var(--nv-space-none);
+  padding: var(--nv-space-none);
+  list-style: none;
+}
+
+.nvw-LookupPanel-candidate {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--nv-space-md);
+}
+
+.nvw-LookupPanel-candidateBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-xxs);
+  min-inline-size: 0;
+}
+
+.nvw-LookupPanel-candidateName {
+  margin: var(--nv-space-none);
+  font-weight: var(--nv-type-weight-semibold);
+}
+
+.nvw-LookupPanel-source,
+.nvw-LookupPanel-openLink {
+  color: var(--nv-color-accent);
+  font-size: var(--nv-type-size-sm);
+}
+
+.nvw-LookupPanel-source:focus-visible,
+.nvw-LookupPanel-openLink:focus-visible {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: var(--nv-focus-ring-offset);
+  border-radius: var(--nv-radius-sm);
+}
+
+/* Visibly apart from the list: it is another request, not another candidate. */
+.nvw-LookupPanel-none {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--nv-space-sm);
+  padding: var(--nv-space-lg);
+  border: var(--nv-border-width-hairline) dashed var(--nv-color-border-strong);
+  border-radius: var(--nv-radius-lg);
+  background: var(--nv-color-surface-sunken);
+}

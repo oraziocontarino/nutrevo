@@ -1340,6 +1340,28 @@
         ],
         "type": "object"
       },
+      "LookupFailed": {
+        "properties": {
+          "failureReason": {
+            "$ref": "#/components/schemas/LookupFailureReason"
+          },
+          "lookupId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "status": {
+            "enum": [
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "lookupId",
+          "failureReason"
+        ],
+        "type": "object"
+      },
       "LookupFailureReason": {
         "description": "Why the search gave up, as a stable key the interface translates",
         "enum": [
@@ -1428,6 +1450,7 @@
         "discriminator": {
           "mapping": {
             "candidates": "#/components/schemas/LookupCandidates",
+            "failed": "#/components/schemas/LookupFailed",
             "not_found": "#/components/schemas/LookupNotFound",
             "pending": "#/components/schemas/LookupPending",
             "resolved": "#/components/schemas/LookupResolved"
@@ -1446,6 +1469,9 @@
           },
           {
             "$ref": "#/components/schemas/LookupNotFound"
+          },
+          {
+            "$ref": "#/components/schemas/LookupFailed"
           }
         ]
       },

@@ -1,0 +1,27 @@
+.nvw-Product-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nv-space-xxs);
+}
+
+.nvw-Product-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nv-space-lg);
+}
+
+.nvw-Product-definition {
+  display: contents;
+}
+
+.nvw-Product-link {
+  color: var(--nv-color-accent);
+}
+
+.nvw-Product-link:focus-visible {
+  outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
+  outline-offset: var(--nv-focus-ring-offset);
+  border-radius: var(--nv-radius-sm);
+}

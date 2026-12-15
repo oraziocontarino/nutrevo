@@ -538,8 +538,15 @@ export function levelForValue(
   return last?.level ?? first?.level ?? "moderate";
 }
 
-/** The fallback level when nothing could be measured: read it off the score. */
-function levelForScore(score: number): CriterionLevel {
+/**
+ * The level of a criterion read off its score alone.
+ *
+ * The engine uses it when nothing could be measured. It is also what a criterion
+ * whose score a human has overridden falls back to: the reviewer replaced the
+ * engine's verdict, so the verdict follows the number they wrote, and the threshold
+ * stays here rather than being copied into whoever applies the correction.
+ */
+export function levelForScore(score: number): CriterionLevel {
   if (score >= 70) {
     return "good";
   }

@@ -136,8 +136,10 @@ discriminata su `status`, così il client restringe con uno `switch`.
 ┌──────────┐ ┌────────────┐ ┌───────────┐     ┌──────────┐
 │ resolved │ │ candidates │ │ not_found │     │  failed  │
 └──────────┘ └─────┬──────┘ └───────────┘     └──────────┘
-  product +        │  fino a 3, mai di più      solo riga persistita,
-  evaluation       │                            con failureReason;
+  product +        │  fino a 3, mai di più      con failureReason:
+  evaluation       │                            ai_unavailable,
+                   │                            ai_invalid_response,
+                   │                            extraction_failed, timeout
                    │ POST /api/lookups/{id}/select
                    │   { choice: { kind: "candidate", candidateId } } ──► resolved
                    └── { choice: { kind: "none" } } ─────────────────────► not_found
@@ -147,9 +149,16 @@ Due cose che non si sbagliano due volte:
 
 - **«Non è tra questi» non è un quarto candidato.** È la variante `kind: "none"` della
   richiesta di scelta. Modellarlo come elemento di `candidates` è l'errore classico.
-- **`failed` non è un `LookupResult`.** È uno stato della riga persistita (`LookupSchema`,
-  con `failureReason`); al client arriva l'errore `problem+json` che gli corrisponde
-  (`ai_unavailable`, `ai_invalid_response`).
+- **`failed` non è `not_found`, e sono due messaggi diversi all'utente.** `LookupResult` ha
+  cinque varianti: `pending`, `resolved`, `candidates`, `not_found` e **`failed`**, quest'ultima
+  con il suo `failureReason` (`ai_unavailable`, `ai_invalid_response`, `extraction_failed`,
+  `timeout`). `not_found` significa una cosa sola: **l'AI ha cercato e non ha trovato nulla**.
+  `failed` significa che la ricerca non è andata in porto. Farli collassare dice a chi cerca
+  «questo prodotto non esiste» quando il fornitore AI è semplicemente irraggiungibile: è falso,
+  scoraggia dal riprovare e fa sembrare vuoto un catalogo che non lo è.
+- **`getLookup` non risponde `502`/`503` per un lookup fallito.** La lettura **riesce**: è il
+  lookup ad essere fallito, e lo dice nel corpo. Un errore HTTP direbbe un'altra cosa e
+  interromperebbe la ripetizione del client.
 
 Finché il lookup è `pending` il client ripete la lettura con attesa crescente: è l'unico
 punto del progetto in cui si interroga ripetutamente il server.

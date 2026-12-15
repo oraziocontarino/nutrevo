@@ -21,6 +21,7 @@
     "@nutrevo/contracts": "0.0.0",
     "@nutrevo/design-system": "0.0.0",
     "@reduxjs/toolkit": "2.16.0",
+    "barcode-detector": "3.2.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "7.93.0",

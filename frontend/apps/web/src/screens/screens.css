@@ -1,0 +1,83 @@
+/* The handful of shapes every screen reuses. Values are tokens, always. */
+
+.nvw-Screen-section {
+  margin-block-start: var(--nv-space-xl);
+}
+
+.nvw-Screen-sectionTitle {
+  margin: var(--nv-space-none) var(--nv-space-none) var(--nv-space-sm);
+  font-size: var(--nv-type-size-lg);
+  font-weight: var(--nv-type-weight-semibold);
+}
+
+.nvw-Screen-text {
+  margin: var(--nv-space-none) var(--nv-space-none) var(--nv-space-sm);
+  max-inline-size: 48rem; /* the reading width of a paragraph */
+  color: var(--nv-color-text-muted);
+}
+
+.nvw-Screen-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-md);
+  align-items: stretch;
+  /* The reading width of a form: a field is not as wide as a desktop. */
+  max-inline-size: 32rem;
+}
+
+.nvw-Screen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nv-space-sm);
+  align-items: center;
+}
+
+.nvw-Screen-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.nvw-Screen-table th,
+.nvw-Screen-table td {
+  padding: var(--nv-space-xs) var(--nv-space-sm);
+  border-block-end: var(--nv-border-width-hairline) solid var(--nv-color-border);
+  text-align: start;
+}
+
+.nvw-Screen-table th {
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-sm);
+  font-weight: var(--nv-type-weight-semibold);
+}
+
+.nvw-Screen-table caption {
+  margin-block-end: var(--nv-space-xs);
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-sm);
+  text-align: start;
+}
+
+.nvw-Screen-definitions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--nv-space-xxs) var(--nv-space-md);
+  margin: var(--nv-space-none);
+}
+
+.nvw-Screen-definitions dt {
+  color: var(--nv-color-text-muted);
+}
+
+.nvw-Screen-definitions dd {
+  margin: var(--nv-space-none);
+}
+
+.nvw-Screen-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-sm);
+  margin: var(--nv-space-none);
+  padding: var(--nv-space-none);
+  list-style: none;
+}

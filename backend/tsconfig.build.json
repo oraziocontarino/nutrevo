@@ -5,7 +5,19 @@
     "rootDir": "src",
     "outDir": "dist",
     "declaration": false,
-    "sourceMap": true
+    "sourceMap": true,
+
+    // The typecheck reads `@nutrevo/contracts` as source, through the `paths` of
+    // tsconfig.base.json: that is what makes a change in a schema an error here at
+    // once. A build cannot: `rootDir` is `src`, and the sources of another package
+    // are not under it. So the build reads the **declarations** of contracts
+    // instead, which `npm run build:dist -w @nutrevo/contracts` emits — run that
+    // first. At run time the same switch happens through the `production` export
+    // condition of contracts, which `npm start` turns on.
+    "paths": {
+      "@nutrevo/contracts": ["../contracts/dist/index.d.ts"],
+      "@nutrevo/contracts/*": ["../contracts/dist/*"]
+    }
   },
   "include": ["src"],
   "exclude": ["node_modules", "dist", "src/**/*.test.ts", "src/test/**"]

@@ -14,6 +14,7 @@ export {
   type RootState,
 } from "./store.js";
 export { useAppDispatch, useAppSelector } from "./hooks.js";
+export { parseRequestBody } from "./parseRequestBody.js";
 export {
   createMemoryTokenStorage,
   StoredSessionSchema,
