@@ -24,7 +24,7 @@ export async function signIn(
 ): Promise<SignedIn> {
   const email = overrides.email ?? "sara@example.com";
 
-  await app.repositories.users.upsertByEmail(
+  await app.repositories.users.ensureByEmail(
     await aUser({
       email,
       ...(overrides.role === undefined ? {} : { role: overrides.role }),

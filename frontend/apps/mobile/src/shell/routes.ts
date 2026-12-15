@@ -11,7 +11,7 @@
  */
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation } from "@react-navigation/native";
-import type { ProductCategory } from "@nutrevo/contracts";
+import type { ProductCategory, Species } from "@nutrevo/contracts";
 
 /** The five destinations. The order is the order of the bar. */
 export type TabParamList = {
@@ -28,7 +28,9 @@ export type RootStackParamList = {
   Lookup: { query?: string } | undefined;
   Product: { productId: string };
   ProductAlternatives: { productId: string };
-  Ranking: { categoryKey: ProductCategory };
+  // A ranking is the pair (category, species): both travel, the way the web
+  // carries both in its path. Half a pair is not a ranking.
+  Ranking: { categoryKey: ProductCategory; species: Species };
   Method: undefined;
   Login: undefined;
   Favorites: undefined;

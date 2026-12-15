@@ -13,6 +13,12 @@ import type { Db } from "mongodb";
 export interface TestMongo {
   readonly client: MongoClient;
   readonly db: Db;
+  /**
+   * The connection string of this server, `directConnection=true` included, for the
+   * few tests that open a connection of their own instead of reusing `db` — the seed
+   * command, which is given a uri and a database name exactly as the real one is.
+   */
+  readonly uri: string;
   /** Empties every collection, so one test cannot be read by the next. */
   clear(): Promise<void>;
   stop(): Promise<void>;
@@ -34,14 +40,19 @@ export async function startTestMongo(): Promise<TestMongo> {
     replSet: { count: 1, storageEngine: "wiredTiger" },
   });
 
-  const client = await MongoClient.connect(replSet.getUri(), {
-    directConnection: true,
-  });
+  // `directConnection=true` in the string, not only in the options, so a test can
+  // hand the very same uri to code that takes nothing but a uri. Built through `URL`
+  // because the server is free to hand back a uri that already carries a query.
+  const parsed = new URL(replSet.getUri());
+  parsed.searchParams.set("directConnection", "true");
+  const uri = parsed.toString();
+  const client = await MongoClient.connect(uri);
   const db = client.db(throwawayName());
 
   return {
     client,
     db,
+    uri,
 
     async clear() {
       const collections = await db.collections();

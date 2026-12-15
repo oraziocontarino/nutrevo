@@ -39,6 +39,7 @@
     "dev:mobile": "npm run start -w @nutrevo/mobile",
     "dev:backend": "npm run dev -w @nutrevo/backend",
     "seed": "npm run seed -w @nutrevo/backend",
+    "user:create": "npm run user:create -w @nutrevo/backend",
     "build": "nx run-many -t build"
   },
   "devDependencies": {

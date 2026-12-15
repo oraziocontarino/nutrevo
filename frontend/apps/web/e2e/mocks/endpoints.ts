@@ -306,6 +306,10 @@ export function rankingCategoriesMock(
   );
 }
 
+/**
+ * Any ranking, whichever pair is asked for. This is the brick of a scenario: it is
+ * the empty list a screen falls back on, not the ranking of one animal.
+ */
 export function rankingMock(
   entries: readonly RankingEntry[] = [],
   category: RankingCategory = aRankingCategory({
@@ -320,6 +324,32 @@ export function rankingMock(
     () => ({ items: [...entries], meta: aPageMeta(entries.length), category }),
     200,
     options,
+  );
+}
+
+/**
+ * The ranking of **one (category, species) pair**, answered only to a request that
+ * asks for that very pair.
+ *
+ * `buildResponseBody` cannot see the request, so the pair is pinned in `matchUrl`:
+ * the path names the category and the query names the animal, exactly as
+ * `getRanking` now requires. That is what makes a test about the pair worth
+ * something — a screen that dropped the species would ask for a URL no mock
+ * matches, and the test would fail by name instead of quietly reading somebody
+ * else's list.
+ */
+export function rankingPairMock(
+  category: RankingCategory,
+  entries: readonly RankingEntry[] = [],
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "GET",
+    `/api/rankings/${category.categoryKey}?species=${category.species}*`,
+    RankingSchema,
+    () => ({ items: [...entries], meta: aPageMeta(entries.length), category }),
+    200,
+    { priority: PRIORITY.TEST, ...options },
   );
 }
 

@@ -182,6 +182,7 @@ Dalla radice.
 | Lint · formattazione (Biome, tutto il repository) | `npm run lint` · `npm run format` |
 | Lint · formattazione di **un solo progetto** | `npx nx lint @nutrevo/web` · `npx nx format @nutrevo/web` |
 | Popola `db_nutrevo` con i dati di esempio | `npm run seed` |
+| Crea un account in `nv_users` (chiede email, nome, ruolo e password; **richiede un terminale**) | `npm run user:create` |
 | Test di unità (Vitest) | `npm run test:unit` |
 | Test end-to-end (Playwright headless, API finte) | `npm run test:e2e` |
 | Grafo delle dipendenze fra pacchetti | `npm run graph` |

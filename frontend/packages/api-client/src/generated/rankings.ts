@@ -37,8 +37,8 @@ export type GetRankingApiArg = {
   page?: number;
   /** How many items the page holds */
   pageSize?: number;
-  /** Keep only the food made for this animal */
-  species?: Species & unknown;
+  /** Which animal the ranking is for; it identifies the ranking */
+  species: Species & unknown;
 };
 export type ProductCategory =
   | "dry_complete"

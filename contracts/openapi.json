@@ -1921,11 +1921,14 @@
                     "$ref": "#/components/schemas/Species"
                   },
                   {
-                    "description": "Keep only the food made for this animal"
+                    "description": "Which animal the ranking is for; it identifies the ranking"
                   }
                 ]
               }
             },
+            "required": [
+              "species"
+            ],
             "type": "object"
           }
         ]
@@ -4451,17 +4454,17 @@
             }
           },
           {
-            "description": "Keep only the food made for this animal",
+            "description": "Which animal the ranking is for; it identifies the ranking",
             "in": "query",
             "name": "species",
-            "required": false,
+            "required": true,
             "schema": {
               "allOf": [
                 {
                   "$ref": "#/components/schemas/Species"
                 },
                 {
-                  "description": "Keep only the food made for this animal"
+                  "description": "Which animal the ranking is for; it identifies the ranking"
                 }
               ]
             }

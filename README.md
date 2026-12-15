@@ -22,12 +22,20 @@ npm run build           # nginx serve frontend/apps/web/dist: va costruito prima
 
 tools/stack mongo-init  # crea l'utente nutrevo_app e le collection nv_ in db_nutrevo
 tools/stack up          # nginx + (con --backend) l'API in watch
-npx tsx --env-file-if-exists=infra/.env backend/src/scripts/seed.ts
+npm run seed            # 10 prodotti, le loro valutazioni e gli additivi
+npm run user:create     # il primo account: senza di lui non si fa login
 ```
 
 `tools/stack mongo-init` è **interattivo**: chiede le credenziali di root di Mongo al terminale e
 non le legge da nessun file, perché appartengono a un altro progetto della macchina. Senza un
 terminale fallisce e lo dice. È idempotente, e `up` non ne ha bisogno.
+
+**`npm run user:create` richiede anch'esso un terminale**, per la stessa ragione: chiede email,
+nome visualizzato, ruolo (`user` o `admin`) e password con conferma, e non le legge né da un file
+né da un argomento della riga di comando — un argomento finirebbe nella cronologia della shell e
+nella lista dei processi. La password non compare mentre la si digita e non viene mai stampata.
+Non esiste un endpoint di registrazione: questo comando è l'unico modo di avere un account, e un
+ruolo `admin` è l'unico modo di entrare nel pannello di amministrazione.
 
 Quando lo stack è su:
 

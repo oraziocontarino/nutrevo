@@ -13,8 +13,10 @@
  * `productId` plus `version`, additives on `code`. Running it twice leaves exactly
  * what running it once left.
  *
- * Usage, from the root of the repository:
- *   npm run seed                 (or `npx nx seed @nutrevo/backend`, from Nx Console)
+ * **It is a library, not a command.** It opens no connection and exits nothing: the
+ * command is `runSeed.ts` next door, which `npm run seed` runs. Keep it that way —
+ * the tests import this file, and a module that connects to Mongo when it is imported
+ * is a module no test can import safely.
  */
 import {
   classifyIngredient,

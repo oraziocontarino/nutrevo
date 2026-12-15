@@ -9,8 +9,10 @@
  * better score than its own, the product itself left out, best first. Each one says
  * why it is proposed with a stable `reasonKey` — a key, never a sentence.
  *
- * Rankings: the products of one category ordered by `overallScore`, paged. No invite,
- * no unlocking, no mechanic of any kind.
+ * Rankings: the products of one **(category, species) pair** ordered by `overallScore`,
+ * paged. The pair is the identity of a ranking — `listRankingCategories` enumerates
+ * exactly the pairs there are — so nothing here guesses which animal it is answering
+ * about. No invite, no unlocking, no mechanic of any kind.
  */
 import type {
   Alternative,
@@ -179,6 +181,8 @@ export function createDiscoveryService(
     },
 
     async getRanking(category, query) {
+      // A ranking is the pair (category, species) and nothing less: the filter is
+      // unconditional, so the ranking never mixes the food of two animals.
       const productIds = await repositories.products.idsInCategory({
         category,
         species: query.species,
@@ -218,14 +222,15 @@ export function createDiscoveryService(
         });
       });
 
-      const species = query.species ?? items[0]?.product.species ?? "dog";
-
       return {
         items,
         meta: evaluated.meta,
         category: {
           categoryKey: category,
-          species,
+          // Asked for, never guessed: the pair the client asked for is the pair it
+          // gets back, and `productCount` is the total of that very pair — the same
+          // number `listRankingCategories` publishes for it.
+          species: query.species,
           productCount: evaluated.meta.total,
         },
       };

@@ -57,6 +57,7 @@ export function RankingsScreen() {
                   onPress={() => {
                     navigation.navigate("Ranking", {
                       categoryKey: category.categoryKey,
+                      species: category.species,
                     });
                   }}
                   style={[
@@ -90,12 +91,15 @@ type RankingProps = NativeStackScreenProps<RootStackParamList, "Ranking">;
 
 export function RankingScreen({ route }: RankingProps) {
   const navigation = useAppNavigation();
-  const { categoryKey } = route.params;
-  const { entries, isLoading } = useRanking(categoryKey);
+  const { categoryKey, species } = route.params;
+  const { entries, isLoading } = useRanking(categoryKey, species);
 
   return (
     <Screen>
-      <ScreenHeader title={translate.category(categoryKey)} />
+      {/* The heading names the pair, because the pair is what is being read. */}
+      <ScreenHeader
+        title={`${translate.category(categoryKey)} · ${translate.species(species)}`}
+      />
 
       <Section>
         {isLoading ? (

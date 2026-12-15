@@ -22,8 +22,15 @@ Aggiornato il 2026-12-15. Numeri verificati con `npm run verify` sui progetti in
 
 ## Aperto
 
-- **Lo stack non è mai stato acceso e il seed non è mai stato eseguito.** `tools/stack mongo-init`
-  chiede le credenziali di root di Mongo al terminale: le darà l'utente.
+- **Il primo account lo crea una persona.** `npm run user:create` è interattivo per costruzione e
+  serve un terminale: finché non lo si lancia con ruolo `admin`, il pannello di amministrazione non
+  ha nessuno che possa entrarci.
+- **`npm run verify` non può essere verde su lavoro non committato** quando cambia un contratto:
+  `contracts:check` finisce con `git diff --exit-code` sui file generati, quindi confonde
+  «il generato è allineato al sorgente» con «l'albero è pulito». Va confrontato per impronta.
+- **`test:unit` di `@nutrevo/web` e `@nutrevo/mobile` è un verde vuoto**: `--passWithNoTests` su
+  due progetti che hanno zero file di test. Il web è coperto dai 23 percorsi Playwright, il mobile
+  da niente.
 - **La licenza AI non è stata comprata**, quindi `httpAiProvider` non è mai stato provato contro un
   servizio vero. Tutto quello che è verde oggi gira sul fornitore finto.
 - **L'app mobile non ha test di unità propri.** È una scelta: le schermate sono sottili per
@@ -31,6 +38,29 @@ Aggiornato il 2026-12-15. Numeri verificati con `npm run verify` sui progetti in
   Aggiungere ora uno stack di test per React Native costerebbe molto per coprire poco.
 - **Il tema su mobile segue solo quello di sistema**, mentre il web ha l'interruttore.
 - **Non c'è deploy**, e non è previsto in questa forma: esiste solo lo stack locale.
+
+### L'accensione, e i tre difetti che solo lei poteva trovare
+
+Lo stack è stato acceso per la prima volta: `db_nutrevo` creato con `mongo-init`, 16 indici dal
+boot, catalogo seminato (10 prodotti, 10 valutazioni, 6 additivi), nginx 8445 e backend 3002
+`healthy`, catalogo, classifiche, alternative e valutazioni serviti attraverso il gateway, errori
+in RFC 9457 con `traceId`. Tre difetti sono usciti, nessuno dei quali visibile ai 744 test:
+
+- **`npm run seed` non faceva niente e usciva 0.** `backend/src/scripts/seed.ts` era una libreria
+  senza punto d'ingresso. Nuovo `runSeed.ts` con connessione, indici, riepilogo e uscita 1 sugli
+  errori; `seed.ts` resta libreria; `runSeed.test.ts` prova il **comando**, non solo i dati. Il
+  README indicava proprio il percorso che non eseguiva nulla.
+- **La classifica mentiva.** `discoveryService` inventava `category.species` con
+  `query.species ?? items[0]?.product.species ?? "dog"`, e il collegamento perdeva la specie per
+  strada: si apriva «Gatto, 2 prodotti» e comparivano 7 voci in maggioranza di cani. Ora una
+  classifica è la coppia (categoria, specie) da cima a fondo — `species` obbligatorio in
+  `getRanking`, la specie nell'URL web e nei parametri mobile, più un percorso end-to-end che apre
+  la riga e conta le voci (visto fallire prima di essere accettato).
+- **Nessun utente poteva esistere.** `users.insert` lo chiamava solo l'aiutante dei test: niente
+  registrazione, niente account nel seed, quindi pannello di amministrazione irraggiungibile.
+  Nuovo `npm run user:create` interattivo (eco spenta, validazione dai contratti, hash scrypt,
+  uscita 2 senza terminale); `upsertByEmail` rinominato `ensureByEmail` perché era un get-or-create
+  travestito, e nuovo `upsertCredentialsByEmail` che riscrive le credenziali lasciando `createdAt`.
 
 ## Storico
 

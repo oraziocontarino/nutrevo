@@ -5,8 +5,12 @@ export const paths = {
   lookup: "/cerca/assistita",
   scan: "/scansiona",
   rankings: "/classifiche",
-  ranking: (categoryKey: string): string => `/classifiche/${categoryKey}`,
-  rankingPattern: "/classifiche/:categoryKey",
+  // A ranking is the pair (species, category), so both travel in the path: a
+  // ranking has to be shareable with a link, and a link that carries only half the
+  // pair opens a different list from the one that was sent.
+  ranking: (species: string, categoryKey: string): string =>
+    `/classifiche/${species}/${categoryKey}`,
+  rankingPattern: "/classifiche/:species/:categoryKey",
   history: "/cronologia",
   alternatives: "/alternative",
   productAlternatives: (productId: string): string =>

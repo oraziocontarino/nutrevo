@@ -102,10 +102,18 @@ export const RankingPathParamsSchema = z
 
 export type RankingPathParams = z.infer<typeof RankingPathParamsSchema>;
 
-/** What a ranking accepts. */
+/**
+ * What a ranking accepts.
+ *
+ * `species` is **required**, because a ranking is identified by the pair
+ * (`categoryKey`, `species`) and by nothing less: comparing a kibble made for dogs
+ * with one made for cats says nothing. `listRankingCategories` already enumerates
+ * exactly the pairs there are to read, so a client never has to invent one — and
+ * the server never has to invent the `species` it answers with.
+ */
 export const RankingQuerySchema = PaginationQuerySchema.extend({
-  species: SpeciesSchema.optional().openapi({
-    description: "Keep only the food made for this animal",
+  species: SpeciesSchema.openapi({
+    description: "Which animal the ranking is for; it identifies the ranking",
   }),
 }).openapi("RankingQuery");
 

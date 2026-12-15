@@ -96,7 +96,12 @@ export type {
   Session,
   SessionRepository,
 } from "./sessionRepository.js";
-export type { NewUser, StoredUser, UserRepository } from "./userRepository.js";
+export type {
+  NewUser,
+  SavedUser,
+  StoredUser,
+  UserRepository,
+} from "./userRepository.js";
 
 /** Every repository the service has, in one object. */
 export interface Repositories {

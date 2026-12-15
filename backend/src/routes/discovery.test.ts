@@ -218,7 +218,7 @@ describe("getRanking", () => {
 
     const response = await harness.app.inject({
       method: "GET",
-      url: "/api/rankings/dry_complete?page=2&pageSize=2",
+      url: "/api/rankings/dry_complete?species=dog&page=2&pageSize=2",
     });
 
     const ranking = RankingSchema.parse(response.json());
@@ -230,7 +230,7 @@ describe("getRanking", () => {
   it("answers ranking_not_found for a category nobody has anything in", async () => {
     const response = await harness.app.inject({
       method: "GET",
-      url: "/api/rankings/supplements",
+      url: "/api/rankings/supplements?species=dog",
     });
 
     expect(response.statusCode).toBe(404);
@@ -242,10 +242,75 @@ describe("getRanking", () => {
 
     const response = await harness.app.inject({
       method: "GET",
-      url: "/api/rankings/dry_complete",
+      url: "/api/rankings/dry_complete?species=dog",
     });
 
     expect(response.statusCode).toBe(200);
     expect(response.body).not.toContain("_id");
+  });
+
+  it("refuses to answer a ranking that names no animal", async () => {
+    await stored({ brand: "Prima", name: "Prima" }, 95);
+
+    // A ranking is the pair (category, species). Half a pair is not a request the
+    // server completes with a guess: it is an invalid one. This is the test that
+    // keeps `species` required, and the whole defect lived in the guess.
+    const response = await harness.app.inject({
+      method: "GET",
+      url: "/api/rankings/dry_complete",
+    });
+
+    expect(response.statusCode).toBe(422);
+  });
+
+  it("never mixes two animals, and counts the pair it was asked for", async () => {
+    const catFood = {
+      species: "cat",
+      form: "wet",
+      category: "wet_complete",
+    } as const;
+    await stored({ brand: "Cane A", name: "Cane A" }, 90);
+    await stored({ brand: "Cane B", name: "Cane B" }, 80);
+    await stored({ brand: "Cane C", name: "Cane C" }, 70);
+    const catBest = await stored(
+      { brand: "Gatto A", name: "Gatto A", ...catFood },
+      95,
+    );
+    const catSecond = await stored(
+      { brand: "Gatto B", name: "Gatto B", ...catFood },
+      60,
+    );
+
+    // What the list of rankings announces for the cat pair…
+    const categories = ListRankingCategoriesResponseSchema.parse(
+      (
+        await harness.app.inject({ method: "GET", url: "/api/rankings" })
+      ).json(),
+    );
+    const announced = categories.categories.find(
+      (entry) =>
+        entry.categoryKey === "wet_complete" && entry.species === "cat",
+    );
+    expect(announced?.productCount).toBe(2);
+
+    // …is exactly what opening that ranking gives.
+    const response = await harness.app.inject({
+      method: "GET",
+      url: "/api/rankings/wet_complete?species=cat",
+    });
+
+    expect(response.statusCode).toBe(200);
+    const ranking = RankingSchema.parse(response.json());
+
+    expect(ranking.category.species).toBe("cat");
+    expect(ranking.category.productCount).toBe(announced?.productCount);
+    expect(ranking.items.map((entry) => entry.product.id)).toStrictEqual([
+      catBest.id,
+      catSecond.id,
+    ]);
+    // Not one line of the other animal, whatever its score.
+    expect(
+      ranking.items.every((entry) => entry.product.species === "cat"),
+    ).toBe(true);
   });
 });
