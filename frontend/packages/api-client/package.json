@@ -1,0 +1,32 @@
+{
+  "name": "@nutrevo/api-client",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Nutrevo — the RTK Query store shared by web and mobile: baseApi, generated endpoints, enhanced/, the error middleware and its whitelist",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "codegen": "rtk-query-codegen-openapi openapi-config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:unit": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@nutrevo/contracts": "0.0.0",
+    "@reduxjs/toolkit": "2.16.0",
+    "react-redux": "9.3.1",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@rtk-query/codegen-openapi": "2.2.0",
+    "@types/react": "19.3.4",
+    "react": "19.3.1"
+  }
+}

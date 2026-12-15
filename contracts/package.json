@@ -1,0 +1,54 @@
+{
+  "name": "@nutrevo/contracts",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Nutrevo — source of truth: Zod schemas of the domain and of every request and response, the pure scoring rules, and the OpenAPI document generated from them",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "production": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "default": "./src/index.ts"
+    },
+    "./openapi.json": "./openapi.json",
+    "./*": "./src/*"
+  },
+  "files": [
+    "src",
+    "dist",
+    "openapi.json"
+  ],
+  "scripts": {
+    "build": "tsx src/openapi.ts",
+    "build:dist": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:unit": "vitest run"
+  },
+  "dependencies": {
+    "@asteasolutions/zod-to-openapi": "9.2.0",
+    "zod": "4.6.7"
+  },
+  "nx": {
+    "targets": {
+      "build": {
+        "outputs": [
+          "{projectRoot}/openapi.json"
+        ]
+      },
+      "build:dist": {
+        "cache": true,
+        "inputs": [
+          "production",
+          "^production"
+        ],
+        "outputs": [
+          "{projectRoot}/dist"
+        ]
+      }
+    }
+  }
+}

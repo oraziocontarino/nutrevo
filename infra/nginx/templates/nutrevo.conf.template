@@ -1,0 +1,132 @@
+# Nutrevo local gateway (skill nutrevo-infra): serves the Vite build of frontend/apps/web and
+# fronts /api/ on http://localhost:8445/. The image's entrypoint renders this file with envsubst
+# (only NV_* and NGINX_LOCAL_RESOLVERS) into /etc/nginx/conf.d/nutrevo.conf, inside the http block
+# of the image's nginx.conf. Plain http on purpose: TLS on 8445 would buy nothing locally, 8443 is
+# runecat's and 8444 is trip-planner's.
+
+server_tokens off;
+
+# /api/: 20 requests per second per address, bursts of 40. A development limit, not a product one:
+# it is here so a loop in the web app is noticed on the Mac and not in production.
+limit_req_zone $binary_remote_addr zone=nutrevo_api:10m rate=20r/s;
+limit_req_status 429;
+
+# Vite writes fingerprinted files under /assets/ (index-<hash>.js): those can be kept for a year.
+# The shell must never be stored, or a deploy would leave an old index.html pointing at assets
+# that no longer exist. The API decides for itself (an empty value adds no header).
+map $uri $nv_cache_control {
+    default        "no-cache";
+    /              "no-store";
+    /index.html    "no-store";
+    ~^/api/        "";
+    ~^/assets/     "public, max-age=31536000, immutable";
+}
+
+server {
+    listen 8445;
+    server_name _;
+
+    root /srv/build;
+    index index.html;
+    gzip_static on;  # sends the <file>.gz next to an asset when the build produced one
+    gzip on;
+    gzip_proxied any;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
+    gzip_vary on;
+
+    include /etc/nginx/conf.d/snippets/headers.conf;
+    add_header Cache-Control $nv_cache_control always;
+
+    # The web app is a single page application with a router: an unknown path is a route of the
+    # app, not a missing file, so anything that is not a file on disk gets the shell. The fallback
+    # is a named location and not /index.html directly, so that a missing build (no
+    # `npm run build -w @nutrevo/web` yet) answers 404 instead of looping through try_files until
+    # nginx gives up with a 500.
+    location = / {
+        try_files /index.html @spa;
+    }
+
+    location / {
+        try_files $uri $uri/ @spa;
+        # A path that is a directory without an index.html reaches the index module, not @spa:
+        # without this it would be a bare 403, which says nothing to someone whose build is
+        # simply not there yet.
+        error_page 403 = @spa;
+    }
+
+    location @spa {
+        include /etc/nginx/conf.d/snippets/headers.conf;
+        add_header Cache-Control "no-store" always;
+        try_files /index.html =404;
+    }
+
+    location ~ /\. {
+        return 404;
+    }
+
+    location ^~ /api/ {
+        # Resolved per request through the compose network's DNS: nginx starts, and stays healthy,
+        # without the backend. The same holds for host.docker.internal, when the backend runs on
+        # the Mac with `npm run dev:backend`.
+        resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+        resolver_timeout 2s;
+        set $nv_api_upstream ${NV_API_UPSTREAM};
+        proxy_pass http://$nv_api_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        # nginx is the edge: the client's own X-Forwarded-For is replaced, never extended, so any
+        # per-address limit of the backend sees the real peer and cannot be dodged by a header.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host:$server_port;
+        proxy_connect_timeout 2s;
+        # The AI lookup of a product that is not in the database takes its time.
+        proxy_read_timeout 60s;
+        client_max_body_size 256k;
+        limit_req zone=nutrevo_api burst=40 nodelay;
+        # Backend missing, unreachable or too slow, too many requests, body too large: the same
+        # application/problem+json the backend speaks (RFC 9457), never an HTML page of nginx, so
+        # the error middleware of the api-client reads one shape only. Errors returned by the
+        # backend itself pass through untouched.
+        error_page 502 504 = @api_unavailable;
+        error_page 429 = @api_rate_limited;
+        error_page 413 = @api_too_large;
+    }
+
+    location @api_unavailable {
+        include /etc/nginx/conf.d/snippets/headers.conf;
+        add_header Cache-Control "no-store" always;
+        add_header Retry-After "5" always;
+        default_type application/problem+json;
+        return 503 '{"type":"about:blank","title":"Service Unavailable","status":503,"code":"backend_unavailable"}\n';
+    }
+
+    location @api_rate_limited {
+        include /etc/nginx/conf.d/snippets/headers.conf;
+        add_header Cache-Control "no-store" always;
+        add_header Retry-After "1" always;
+        default_type application/problem+json;
+        return 429 '{"type":"about:blank","title":"Too Many Requests","status":429,"code":"rate_limited"}\n';
+    }
+
+    location @api_too_large {
+        include /etc/nginx/conf.d/snippets/headers.conf;
+        add_header Cache-Control "no-store" always;
+        default_type application/problem+json;
+        return 413 '{"type":"about:blank","title":"Payload Too Large","status":413,"code":"payload_too_large"}\n';
+    }
+
+    # For the container healthcheck only. `return` runs before allow/deny (rewrite phase before
+    # access phase), so the address is checked here; from outside the path does not exist.
+    location = /nginx-health {
+        access_log off;
+        if ($remote_addr != "127.0.0.1") {
+            return 404;
+        }
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+}

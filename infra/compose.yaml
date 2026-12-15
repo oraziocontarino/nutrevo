@@ -1,0 +1,137 @@
+# Local development stack of nutrevo (skill nutrevo-infra). It does NOT run a database: it reuses
+# the MongoDB of ../runecat (container runecat-mongo, replica set rs0, authentication on) as a
+# guest, through runecat's compose network declared external below. Nothing inside ../runecat or
+# ../trip-planner is ever started, stopped, changed or deleted from here; nutrevo only gets its own
+# user (nutrevo_app) and its own databases, and every collection it writes is prefixed nv_.
+#
+# Use it through tools/stack (up, down, status, logs, mongo-init, reset --yes): it generates
+# infra/.env (random secrets, mode 600, ignored by git) and prepares the Mongo user.
+#
+# Ports: nginx on 8445 (the only one on 0.0.0.0), the backend only on 127.0.0.1:3002. 8443, 8080,
+# 5005 and 27017 belong to runecat, 8444 and 3001 to trip-planner: never used here. No container
+# gets the Docker socket.
+name: nutrevo-dev
+
+networks:
+  # runecat's compose network, where runecat-mongo lives: external, so `up` and `down` of this
+  # project attach to it and detach from it without ever creating or removing it. Inside it the
+  # replica set member is called mongo:27017, which is the name its own configuration carries.
+  runecat:
+    external: true
+    name: runecat-dev_default
+  # Our own network: nginx and the backend talk to each other here, out of runecat's way.
+  default:
+    name: nutrevo-dev_default
+
+services:
+  # The API in watch mode, from the sources of this repository (bind mount): no Node on the Mac is
+  # needed, and the container sees the same files the editor does.
+  #
+  # profiles: the backend workspace is still being written, so a plain `tools/stack up` must not
+  # fail on it; `tools/stack up --backend` (or `docker compose --profile backend up`) starts it.
+  backend:
+    image: node:24.16.0-alpine
+    container_name: nutrevo-backend
+    profiles: ["backend"]
+    restart: "no"
+    working_dir: /work
+    # node_modules of the Mac is built for darwin: it must never be used by this Linux container,
+    # hence the named volumes over it. The install runs once, when the volume is still empty.
+    command:
+      - sh
+      - -c
+      - |
+        [ -f node_modules/.package-lock.json ] || npm ci --no-audit --no-fund
+        exec npm run dev -w @nutrevo/backend
+    environment:
+      NODE_ENV: development
+      NUTREVO_HOST: 0.0.0.0
+      NUTREVO_PORT: 3002
+      NUTREVO_APP_DB: ${NV_APP_DB:-nutrevo_dev}
+      NUTREVO_TEST_DB: ${NV_TEST_DB:-nutrevo_test}
+      # The member is reachable as mongo:27017 only from runecat's network, which is why this
+      # service joins it. The password comes from infra/.env through the environment, never from a
+      # tracked file and never from a command line.
+      NUTREVO_MONGO_URI: mongodb://${NV_APP_USER:?set in infra/.env}:${NV_APP_PASSWORD:?set in infra/.env}@${NV_MONGO_HOST:-mongo:27017}/${NV_APP_DB:-nutrevo_dev}?replicaSet=${NV_MONGO_REPLSET:-rs0}&authSource=${NV_APP_DB:-nutrevo_dev}
+      NUTREVO_SESSION_SECRET: ${NV_SESSION_SECRET:?set in infra/.env}
+      # Without a key the project still works: the fake provider answers from a local catalogue.
+      NUTREVO_AI_PROVIDER: ${NUTREVO_AI_PROVIDER:-fake}
+      NUTREVO_AI_BASE_URL: ${NUTREVO_AI_BASE_URL:-}
+      NUTREVO_AI_MODEL: ${NUTREVO_AI_MODEL:-}
+      NUTREVO_AI_API_KEY: ${NUTREVO_AI_API_KEY:-}
+    networks:
+      # ours so nginx can reach us as backend:3002, runecat's to reach Mongo. The second one is
+      # shared with other projects: the explicit alias gives us a name nobody else can answer to
+      # (compose also registers the plain service name there, which is why it is `backend` and not
+      # something as generic as `api`).
+      default: {}
+      runecat:
+        aliases:
+          - nutrevo-backend
+    ports:
+      # Only the Mac's loopback, for debugging; the browser goes through nginx.
+      - "127.0.0.1:${NV_BACKEND_PORT:-3002}:3002"
+    volumes:
+      - ..:/work
+      - nutrevo-node-modules:/work/node_modules
+      - nutrevo-backend-node-modules:/work/backend/node_modules
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      # The first start installs the dependencies into the volume.
+      start_period: 300s
+      start_interval: 2s
+
+  # The local gateway: serves the web build and fronts /api/. It must start and stay healthy even
+  # when the backend is absent, so it does not depend on it and resolves it per request.
+  #
+  # It joins our network only. runecat's network already has a container answering to the alias
+  # `nginx` (runecat-nginx), and compose always registers the service name as an alias: joining it
+  # would make that name ambiguous inside runecat's own network, which is exactly the kind of
+  # change this project must never cause there. The gateway has no reason to resolve mongo.
+  nginx:
+    image: nginx:1.30.8-alpine
+    container_name: nutrevo-nginx
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:${NV_WEB_PORT:-8445}:8445"
+    environment:
+      # host:port of the API. backend:3002 is our container; host.docker.internal:3002 is a backend
+      # running on the Mac. While nothing answers there, /api/ answers 503 problem+json.
+      NV_API_UPSTREAM: ${NV_API_UPSTREAM:-backend:3002}
+      # The resolver of the compose network (127.0.0.11), so the upstream is resolved per request
+      # and nginx starts even when the backend is missing.
+      NGINX_ENTRYPOINT_LOCAL_RESOLVERS: "1"
+      # Only our variables are substituted in the templates; nginx's own ($host, $uri...) stay.
+      NGINX_ENVSUBST_FILTER: "^(NV_|NGINX_LOCAL_RESOLVERS$$)"
+    extra_hosts:
+      # So NV_API_UPSTREAM=host.docker.internal:3002 works when the backend runs on the Mac.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # The Vite build of frontend/apps/web. It may not exist yet: docker creates the folder and
+      # nginx answers 404, which is the honest answer until `npm run build -w @nutrevo/web` has run.
+      - ../frontend/apps/web/dist:/srv/build:ro
+      - ./nginx/templates:/etc/nginx/templates:ro
+    read_only: true
+    tmpfs:
+      # The entrypoint renders the templates into conf.d; nginx writes its pid and caches here.
+      - /etc/nginx/conf.d
+      - /var/cache/nginx
+      - /run
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://127.0.0.1:8445/nginx-health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
+
+volumes:
+  # Linux node_modules of the backend container, kept out of the Mac's. No Mongo volume here on
+  # purpose: the data lives in runecat's volume, which this project must never touch.
+  nutrevo-node-modules:
+    name: nutrevo-node-modules
+  nutrevo-backend-node-modules:
+    name: nutrevo-backend-node-modules

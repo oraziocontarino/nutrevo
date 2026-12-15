@@ -1,0 +1,12 @@
+# Basic security headers, included by the server and by every location that adds headers of its
+# own: in nginx an add_header inside a location drops all the inherited ones.
+# No HSTS: the local gateway is plain http on 8445 (TLS is nginx's job in production, not here).
+# No full Content-Security-Policy yet: the web app still has to declare where it loads images of
+# products from, so a script-src/img-src list is a decision that belongs with that work; what is
+# here costs nothing and breaks nothing.
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header X-Frame-Options "DENY" always;
+add_header Content-Security-Policy "frame-ancestors 'none'" always;
+# Nutrevo reads barcodes: the camera stays allowed on our own origin, the rest is off.
+add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;

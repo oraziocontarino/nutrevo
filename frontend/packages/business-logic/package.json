@@ -1,0 +1,31 @@
+{
+  "name": "@nutrevo/business-logic",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Nutrevo — the application logic as platform agnostic hooks, shared by web and mobile",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:unit": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "7.0.20",
+    "@nutrevo/api-client": "0.0.0",
+    "@nutrevo/contracts": "0.0.0",
+    "react-hook-form": "7.93.0",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "react": "19.3.1"
+  }
+}

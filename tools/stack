@@ -1,0 +1,563 @@
+#!/usr/bin/env python3
+"""Local development stack of nutrevo: the compose project nutrevo-dev of infra/compose.yaml, with
+nginx serving frontend/apps/web/dist and fronting /api/ (nutrevo-nginx, 0.0.0.0:8445) and, with
+--backend, the API in watch mode (nutrevo-backend, 127.0.0.1:3002).
+
+There is no database here: nutrevo is a guest on the MongoDB of ../runecat (container
+runecat-mongo, replica set rs0), where it owns the user nutrevo_app, the databases nutrevo_dev and
+nutrevo_test and nothing else; every collection it writes is prefixed nv_. Nothing in ../runecat
+or ../trip-planner is ever started, stopped, changed or deleted from here: this script only reads
+runecat's .env and runs mongosh inside its container.
+
+Usage: tools/stack <command>
+
+  up [--backend]
+                 creates infra/.env if missing (random secrets, mode 600), checks that runecat's
+                 Mongo is up and healthy, runs mongo-init, then starts the services and waits
+                 until healthy. --backend also starts nutrevo-backend (npm run dev -w
+                 @nutrevo/backend); the first start installs the dependencies into a volume
+                 (minutes)
+  mongo-init     the user nutrevo_app with readWrite on the dev and the test database, and the nv_
+                 collections, by running infra/mongo/init/10_app_user.js inside runecat-mongo.
+                 Idempotent: it never changes an existing password. The root credentials are read
+                 from runecat's .env (NV_RUNECAT_ENV, default ../runecat/infra/.env), passed
+                 through the environment of the exec, and never copied into this repository,
+                 printed, or put on a command line
+  status         state and health of the containers, the backend probe, and /api/health through
+                 nginx
+  logs [backend|nginx] [--tail N] [-f]
+                 the services' logs; default the last 100 lines of each
+  down           stops and removes the containers of nutrevo-dev; the data stays
+  reset --yes    drops the nv_ collections of nutrevo_dev and nutrevo_test and removes the
+                 containers. Without --yes it only lists what it would drop. It cannot reach
+                 anything else: the names are checked twice, here and in Mongo
+  help           this text
+
+Touches only the compose project nutrevo-dev and the nv_ collections of the nutrevo_ databases:
+never another container, never another volume, never another database. Secrets are never printed
+nor passed on a command line. Prints one JSON line (except logs and help); compose output goes to
+build/logs/stack.log of the repository root.
+Exit codes: 0 = ok, 1 = the command ran and found a problem, 2 = usage or environment error.
+Stdlib only.
+"""
+import json
+import os
+import re
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
+INFRA = os.path.join(ROOT, "infra")
+COMPOSE = os.path.join(INFRA, "compose.yaml")
+ENV_FILE = os.path.join(INFRA, ".env")
+ENV_EXAMPLE = os.path.join(INFRA, ".env.example")
+APP_USER_SCRIPT = os.path.join(INFRA, "mongo", "init", "10_app_user.js")
+WEB_BUILD = os.path.join(ROOT, "frontend", "apps", "web", "dist", "index.html")
+LOG = os.path.join(ROOT, "build", "logs", "stack.log")
+
+PROJECT = "nutrevo-dev"
+SERVICES = {"backend": "nutrevo-backend", "nginx": "nutrevo-nginx"}
+# nginx is the only service of a plain `up`: the backend is behind a compose profile.
+CORE = ("nginx",)
+BACKEND_PROFILE = ("--profile", "backend")
+
+# runecat's, not ours: read and exec'd into, never started, stopped, restarted or removed. No
+# command of this script ever passes this name to `docker stop|rm|restart` or to compose.
+RUNECAT_MONGO = "runecat-mongo"
+RUNECAT_NETWORK = "runecat-dev_default"
+RUNECAT_ENV = os.environ.get("NV_RUNECAT_ENV") or os.path.join(ROOT, "..", "runecat", "infra", ".env")
+# Both spellings are accepted: the ones the mongo image takes (MONGO_INITDB_ROOT_*) and the ones
+# runecat's own .env happens to use. Only the names are known here; the values stay in that file.
+ROOT_USER_KEYS = ("MONGO_INITDB_ROOT_USERNAME", "MONGO_ROOT_USER")
+ROOT_PASSWORD_KEYS = ("MONGO_INITDB_ROOT_PASSWORD", "MONGO_ROOT_PASSWORD")
+RUNECAT_DOWN = "lo stack di runecat non è acceso, lancia `../runecat/tools/stack up`"
+# Inside the container, so the credentials stay in the exec's environment and off the URI.
+MONGO_ADMIN_URI = "mongodb://127.0.0.1:27017/admin?directConnection=true"
+# The names mongosh is given, every one of them checked against this before anything happens.
+DB_NAME = re.compile(r"^nutrevo_[a-z0-9_]+$")
+USER_NAME = re.compile(r"^nutrevo_[a-z0-9_]+$")
+COLLECTION_PREFIX = "nv_"
+
+# Generated fresh instead of copied from the template, and never printed.
+PASSWORD_KEYS = ("NV_APP_PASSWORD", "NV_SESSION_SECRET")
+WAIT_SECONDS = 120
+# The first `up --backend` runs npm ci inside the container.
+WAIT_SECONDS_BACKEND = 600
+
+
+def emit(payload, code=0):
+    print(json.dumps(payload, ensure_ascii=False))
+    sys.exit(code)
+
+
+def fail(command, error, code=1, **extra):
+    emit(dict({"ok": False, "command": command, "error": error}, **extra), code)
+
+
+def rel(path):
+    return os.path.relpath(path, ROOT)
+
+
+def run(args, env=None, stdin=None):
+    return subprocess.run(args, capture_output=True, text=True, env=env, input=stdin)
+
+
+def read_env(path):
+    values = {}
+    if not os.path.exists(path):
+        return values
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            values[key.strip()] = value.strip()
+    return values
+
+
+def template_lines():
+    """The template without the header that describes the template itself: the generated file gets
+    a header of its own, the comments that explain a key are kept."""
+    lines = list(open(ENV_EXAMPLE, encoding="utf-8"))
+    start = 0
+    while start < len(lines) and lines[start].startswith("#"):
+        start += 1
+    return lines[start:]
+
+
+def ensure_env(command):
+    """Creates infra/.env from the template with fresh random secrets, or appends the keys the
+    template gained since. Keeps mode 600. Returns (created, keys added)."""
+    if not os.path.exists(ENV_EXAMPLE):
+        fail(command, f"{rel(ENV_EXAMPLE)} manca: non so da cosa generare infra/.env", 2)
+    template = template_lines()
+    created = not os.path.exists(ENV_FILE)
+    added = []
+    if created:
+        lines = ["# Generated by tools/stack from .env.example: local secrets, never commit.\n"]
+        for line in template:
+            key = line.split("=", 1)[0].strip()
+            if key in PASSWORD_KEYS:
+                line = f"{key}={secrets.token_hex(24)}\n"
+            lines.append(line)
+        fd = os.open(ENV_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.writelines(lines)
+    else:
+        current = read_env(ENV_FILE)
+        missing = []
+        for line in template:
+            if line.startswith("#") or "=" not in line:
+                continue
+            key, value = (part.strip() for part in line.split("=", 1))
+            if key not in current:
+                missing.append(f"{key}={secrets.token_hex(24) if key in PASSWORD_KEYS else value}\n")
+                added.append(key)
+        if missing:
+            with open(ENV_FILE, "a", encoding="utf-8") as fh:
+                fh.write("# Added by tools/stack from .env.example\n")
+                fh.writelines(missing)
+    os.chmod(ENV_FILE, 0o600)
+    return created, added
+
+
+PLACEHOLDER = "unset"
+
+
+def env_values():
+    values = read_env(ENV_FILE)
+    if not values:
+        # down/reset/status without .env: compose still interpolates the file, placeholders suffice.
+        values = {key: (value or PLACEHOLDER) for key, value in read_env(ENV_EXAMPLE).items()}
+    return values
+
+
+def real(values, key):
+    """A value only when it is a real one: the placeholder of a missing infra/.env is not."""
+    value = values.get(key) or ""
+    return "" if value == PLACEHOLDER else value
+
+
+def app_env(command):
+    """The nutrevo names and password from infra/.env, checked. Never printed."""
+    values = env_values()
+    app_db = values.get("NV_APP_DB") or "nutrevo_dev"
+    test_db = values.get("NV_TEST_DB") or "nutrevo_test"
+    user = values.get("NV_APP_USER") or "nutrevo_app"
+    password = real(values, "NV_APP_PASSWORD")
+    for name in (app_db, test_db):
+        if not DB_NAME.match(name):
+            fail(command, f"{name!r} non è un database di nutrevo: correggere infra/.env", 2)
+    if not USER_NAME.match(user):
+        fail(command, f"{user!r} non è un utente di nutrevo: correggere infra/.env", 2)
+    if not password:
+        fail(command, "infra/.env senza NV_APP_PASSWORD: completarlo o cancellarlo e rifare "
+                      "tools/stack up", 2)
+    return {"NV_APP_DB": app_db, "NV_TEST_DB": test_db, "NV_APP_USER": user,
+            "NV_APP_PASSWORD": password}
+
+
+def runecat_root(command):
+    """Mongo's root credentials, read from runecat's .env for the length of one exec. They are
+    never written anywhere, never printed and never put on a command line."""
+    path = os.path.abspath(RUNECAT_ENV)
+    if not os.path.exists(path):
+        fail(command, f"non trovo il .env di runecat in {path}: indicarlo con NV_RUNECAT_ENV", 2)
+    values = read_env(path)
+    user = next((values[key] for key in ROOT_USER_KEYS if values.get(key)), None)
+    password = next((values[key] for key in ROOT_PASSWORD_KEYS if values.get(key)), None)
+    if not user or not password:
+        fail(command, f"{path} senza le credenziali di root di Mongo "
+                      f"({'/'.join(ROOT_USER_KEYS)}, {'/'.join(ROOT_PASSWORD_KEYS)})", 2)
+    return {"NV_MONGO_ROOT_USER": user, "NV_MONGO_ROOT_PASSWORD": password}
+
+
+def port_of(values, key, default):
+    try:
+        return int(values.get(key, default))
+    except ValueError:
+        return default
+
+
+def compose_env():
+    env = dict(os.environ)
+    env.update(env_values())  # infra/.env is the only source of these values
+    return env
+
+
+def compose_args(*args):
+    return ["docker", "compose", "-p", PROJECT, "--project-directory", INFRA, "-f", COMPOSE] + list(args)
+
+
+def compose(*args):
+    result = run(compose_args(*args), env=compose_env())
+    os.makedirs(os.path.dirname(LOG), exist_ok=True)
+    with open(LOG, "a", encoding="utf-8") as fh:
+        fh.write(f"\n$ docker compose {' '.join(args)}  ({time.strftime('%Y-%m-%d %H:%M:%S')})\n")
+        fh.write(result.stdout + result.stderr)
+    return result
+
+
+def container(name, project=PROJECT):
+    """State of a container, or None when it does not exist. With project=None the compose project
+    is not checked (runecat-mongo is not ours); otherwise a same-named container of another
+    project is reported as foreign and never touched."""
+    result = run(["docker", "inspect", "--type", "container", name, "--format",
+                  "{{json .State}}|{{index .Config.Labels \"com.docker.compose.project\"}}|{{.Config.Image}}"])
+    if result.returncode != 0:
+        return None
+    state_text, owner, image = result.stdout.strip().split("|", 2)
+    if project is not None and owner != project:
+        return {"foreign": True}
+    state = json.loads(state_text)
+    return {"foreign": False, "status": state.get("Status"),
+            "health": (state.get("Health") or {}).get("Status", "none"), "image": image}
+
+
+def states():
+    return {service: container(name) for service, name in SERVICES.items()}
+
+
+def refuse_foreign(command, current):
+    for service, state in current.items():
+        if state and state["foreign"]:
+            fail(command, f"esiste già un container {SERVICES[service]} di un altro progetto: "
+                          "non lo tocco", 2)
+
+
+def mongo_state():
+    """runecat-mongo as it is, without claiming it: any project, read only."""
+    return container(RUNECAT_MONGO, project=None)
+
+
+def require_mongo(command):
+    state = mongo_state()
+    if not state or state.get("status") != "running":
+        fail(command, RUNECAT_DOWN, 2, mongo=RUNECAT_MONGO)
+    if state.get("health") not in ("healthy", "none"):
+        fail(command, f"{RUNECAT_MONGO} è {state.get('health')}: {RUNECAT_DOWN}", 2,
+             mongo=RUNECAT_MONGO)
+    if run(["docker", "network", "inspect", RUNECAT_NETWORK]).returncode != 0:
+        fail(command, f"la rete {RUNECAT_NETWORK} non esiste: {RUNECAT_DOWN}", 2)
+    return state
+
+
+def require_docker(command):
+    if shutil.which("docker") is None:
+        fail(command, "docker non trovato (OrbStack avviato?)", 2)
+    if run(["docker", "version", "--format", "{{.Server.Version}}"]).returncode != 0:
+        fail(command, "il demone docker non risponde (OrbStack avviato?)", 2)
+
+
+def port_busy(port):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(0.5)
+        return sock.connect_ex(("127.0.0.1", port)) == 0
+
+
+def probe(url):
+    """HTTP status of a URL of the stack, or None when nothing answers."""
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(url, timeout=5) as response:
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
+    except (urllib.error.URLError, OSError):
+        return None
+
+
+def mongosh(command, script, extra_env, uri=MONGO_ADMIN_URI):
+    """Runs a script with mongosh inside runecat-mongo and returns the JSON object it printed last.
+
+    Every name and password reaches mongosh through the environment of the exec (`-e NAME` with no
+    value: the docker client copies the value from this process), so no credential is ever written
+    into this repository, printed, or put on a command line. What the command line carries is the
+    script, which is a tracked file and holds no secret. mongosh is given it with --eval and not on
+    standard input because a piped script runs as a REPL, which echoes a prompt before the output
+    and swallows the exit code of a throw."""
+    args = ["docker", "exec", "-i"]
+    for name in sorted(extra_env):
+        args += ["-e", name]
+    args += [RUNECAT_MONGO, "mongosh", "--quiet", "--norc", uri, "--eval", script]
+    env = dict(os.environ)
+    env.update(extra_env)
+    result = run(args, env=env)
+    lines = [line for line in result.stdout.strip().splitlines() if line.strip()]
+    try:
+        answer = json.loads(lines[-1]) if result.returncode == 0 and lines else None
+    except ValueError:
+        answer = None
+    if not isinstance(answer, dict):
+        errors = [line for line in (result.stderr + result.stdout).splitlines() if line.strip()]
+        fail(command, "mongosh non è riuscito: " + (errors[-1] if errors else "nessuna uscita"), 1)
+    return answer
+
+
+def mongo_init(command):
+    """Creates or completes the application user and its nv_ collections by running the tracked
+    script in the container."""
+    if not os.path.exists(APP_USER_SCRIPT):
+        fail(command, f"{rel(APP_USER_SCRIPT)} manca", 2)
+    with open(APP_USER_SCRIPT, encoding="utf-8") as fh:
+        script = fh.read()
+    env = app_env(command)
+    env.update(runecat_root(command))
+    return mongosh(command, script, env)
+
+
+# Drops the nv_ collections of one database, as the application user, and returns what it did.
+# The prefix is checked here too: even a wrong database name could not drop anything else, and
+# the user has readWrite on the two nutrevo databases and on nothing of runecat.
+RESET_JS = """
+const __prefix = %s;
+const __report = {};
+// One login, on the database the user was created in (its authSource): that session carries
+// readWrite on both nutrevo databases and on nothing else.
+db.getSiblingDB(process.env.NV_APP_DB).auth(process.env.NV_APP_USER, process.env.NV_APP_PASSWORD);
+for (const __name of [process.env.NV_APP_DB, process.env.NV_TEST_DB]) {
+  if (!/^nutrevo_[a-z0-9_]+$/.test(__name)) {
+    throw new Error(`refusing to touch the database ${__name}`);
+  }
+  const __db = db.getSiblingDB(__name);
+  const __names = __db.getCollectionNames().filter((c) => c.startsWith(__prefix)).sort();
+  __report[__name] = __names;
+  if (%s) {
+    for (const __collection of __names) {
+      if (!__collection.startsWith(__prefix)) { throw new Error("prefix check failed"); }
+      __db.getCollection(__collection).drop();
+    }
+  }
+}
+print(JSON.stringify(__report));
+"""
+
+
+def reset_collections(command, drop):
+    script = RESET_JS % (json.dumps(COLLECTION_PREFIX), "true" if drop else "false")
+    return mongosh(command, script, app_env(command))
+
+
+def describe(values, current):
+    web_port = port_of(values, "NV_WEB_PORT", 8445)
+    backend_port = port_of(values, "NV_BACKEND_PORT", 3002)
+    services = {}
+    for service, state in current.items():
+        services[service] = {
+            "container": SERVICES[service],
+            "status": state["status"] if state else "absent",
+            "health": state["health"] if state else None,
+            "image": state["image"] if state else None,
+        }
+    services["nginx"].update({"port": web_port, "bind": "0.0.0.0",
+                              "apiUpstream": values.get("NV_API_UPSTREAM", "backend:3002")})
+    services["backend"].update({"port": backend_port, "bind": "127.0.0.1"})
+    if services["nginx"]["status"] == "running":
+        base = f"http://localhost:{web_port}"
+        services["nginx"]["probe"] = {"/": probe(base + "/"), "/api/health": probe(base + "/api/health")}
+    if services["backend"]["status"] == "running":
+        services["backend"]["probe"] = {"/api/health": probe(f"http://127.0.0.1:{backend_port}/api/health")}
+    mongo = mongo_state()
+    return {
+        "services": services,
+        "webUrl": f"http://localhost:{web_port}/",
+        "webBuild": os.path.isfile(WEB_BUILD),
+        # Read only: runecat's, shown so a failure is obvious, never acted upon.
+        "runecatMongo": {"container": RUNECAT_MONGO, "status": mongo["status"] if mongo else "absent",
+                         "health": mongo["health"] if mongo else None,
+                         "network": RUNECAT_NETWORK},
+        "databases": {"app": values.get("NV_APP_DB", "nutrevo_dev"),
+                      "test": values.get("NV_TEST_DB", "nutrevo_test"),
+                      "collectionPrefix": COLLECTION_PREFIX},
+        # The provider, never the key: only whether one is configured at all.
+        "ai": {"provider": real(values, "NUTREVO_AI_PROVIDER") or "fake",
+               "apiKeySet": bool(real(values, "NUTREVO_AI_API_KEY"))},
+    }
+
+
+def healthy(current, backend):
+    services = list(CORE) + (["backend"] if backend else [])
+    return all(current[service] and current[service].get("health") == "healthy"
+               for service in services)
+
+
+def cmd_up(args):
+    if args not in ([], ["--backend"]):
+        fail("up", "uso: tools/stack up [--backend]", 2)
+    backend = args == ["--backend"]
+    require_docker("up")
+    env_created, env_added = ensure_env("up")
+    require_mongo("up")
+    current = states()
+    refuse_foreign("up", current)
+    values = read_env(ENV_FILE)
+    ports = [("nginx", "NV_WEB_PORT", 8445)] + ([("backend", "NV_BACKEND_PORT", 3002)] if backend else [])
+    for service, key, default in ports:
+        port = port_of(values, key, default)
+        state = current[service]
+        if not (state and state["status"] == "running") and port_busy(port):
+            fail("up", f"la porta {port} è occupata: cambiare {key} in infra/.env", 2, port=port)
+    start = time.time()
+    app_user = mongo_init("up")
+    profile = list(BACKEND_PROFILE) if backend else []
+    wait = WAIT_SECONDS_BACKEND if backend else WAIT_SECONDS
+    result = compose(*profile, "up", "-d", "--wait", "--wait-timeout", str(wait))
+    current = states()
+    payload = {"ok": result.returncode == 0 and healthy(current, backend), "command": "up",
+               "backend": backend}
+    payload.update(describe(read_env(ENV_FILE), current))
+    payload.update({"envCreated": env_created, "envKeysAdded": env_added, "appUser": app_user,
+                    "seconds": round(time.time() - start, 1), "log": rel(LOG)})
+    if not payload["webBuild"]:
+        payload["warning"] = ("frontend/apps/web/dist/index.html manca: nginx risponde 404 finché "
+                              "non gira `npm run build -w @nutrevo/web`")
+    if not payload["ok"]:
+        payload["error"] = (result.stderr.strip().splitlines() or ["lo stack non è diventato healthy"])[-1]
+    emit(payload, 0 if payload["ok"] else 1)
+
+
+def cmd_mongo_init(args):
+    if args:
+        fail("mongo-init", "mongo-init non accetta argomenti", 2)
+    require_docker("mongo-init")
+    require_mongo("mongo-init")
+    env_created, env_added = ensure_env("mongo-init")
+    answer = mongo_init("mongo-init")
+    emit({"ok": True, "command": "mongo-init", "appUser": answer,
+          "envCreated": env_created, "envKeysAdded": env_added,
+          "runecatEnv": os.path.abspath(RUNECAT_ENV)})
+
+
+def cmd_status(args):
+    if args:
+        fail("status", "status non accetta argomenti", 2)
+    require_docker("status")
+    current = states()
+    refuse_foreign("status", current)
+    payload = {"ok": True, "command": "status"}
+    payload.update(describe(env_values(), current))
+    payload["healthy"] = healthy(current, current["backend"] is not None)
+    payload["envFile"] = os.path.exists(ENV_FILE)
+    emit(payload)
+
+
+def cmd_logs(args):
+    require_docker("logs")
+    tail, follow, chosen = "100", False, []
+    rest = list(args)
+    while rest:
+        arg = rest.pop(0)
+        if arg in ("-f", "--follow"):
+            follow = True
+        elif arg == "--tail" and rest:
+            tail = rest.pop(0)
+        elif arg in SERVICES:
+            chosen.append(arg)
+        else:
+            fail("logs", f"argomento sconosciuto {arg!r}: logs [{'|'.join(SERVICES)}] [--tail N] [-f]", 2)
+    command = (compose_args(*BACKEND_PROFILE, "logs", "--no-color", "--tail", tail)
+               + (["--follow"] if follow else []) + chosen)
+    os.execvpe("docker", command, compose_env())
+
+
+def cmd_down(args):
+    if args:
+        fail("down", "down non accetta argomenti", 2)
+    require_docker("down")
+    refuse_foreign("down", states())
+    # -p nutrevo-dev: compose can only reach the containers of this project. runecat's network is
+    # declared external and is left exactly as it was found.
+    result = compose(*BACKEND_PROFILE, "down")
+    emit({"ok": result.returncode == 0, "command": "down", "containers": list(SERVICES.values()),
+          "dataKept": True, "log": rel(LOG)}, 0 if result.returncode == 0 else 1)
+
+
+def cmd_reset(args):
+    if args not in ([], ["--yes"]):
+        fail("reset", "uso: tools/stack reset --yes", 2)
+    confirmed = args == ["--yes"]
+    require_docker("reset")
+    require_mongo("reset")
+    refuse_foreign("reset", states())
+    if not confirmed:
+        # Says exactly what it would delete, and deletes nothing.
+        emit({"ok": False, "command": "reset", "confirmed": False,
+              "wouldDrop": reset_collections("reset", drop=False),
+              "wouldRemove": list(SERVICES.values()),
+              "kept": [f"ogni collection senza prefisso {COLLECTION_PREFIX}",
+                       "i database di runecat e di trip-planner",
+                       "i volumi node_modules", "infra/.env"],
+              "error": "cancella le collection elencate in wouldDrop: ripetere con --yes"}, 2)
+    dropped = reset_collections("reset", drop=True)
+    down = compose(*BACKEND_PROFILE, "down")
+    emit({"ok": down.returncode == 0, "command": "reset", "confirmed": True, "dropped": dropped,
+          "containers": list(SERVICES.values()), "log": rel(LOG)},
+         0 if down.returncode == 0 else 1)
+
+
+def cmd_help(args):
+    print(__doc__.strip())
+    sys.exit(0)
+
+
+COMMANDS = {"up": cmd_up, "mongo-init": cmd_mongo_init, "status": cmd_status, "logs": cmd_logs,
+            "down": cmd_down, "reset": cmd_reset, "help": cmd_help}
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] not in COMMANDS:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    COMMANDS[argv[1]](argv[2:])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

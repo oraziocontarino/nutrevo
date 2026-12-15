@@ -1,0 +1,39 @@
+{
+  "name": "@nutrevo/web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Nutrevo — the web application: React + Vite, the hooks of business-logic mounted in the components of design-system/web",
+  "main": "./src/main.tsx",
+  "types": "./src/main.tsx",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:unit": "vitest run --passWithNoTests",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "7.0.20",
+    "@nutrevo/api-client": "0.0.0",
+    "@nutrevo/business-logic": "0.0.0",
+    "@nutrevo/contracts": "0.0.0",
+    "@nutrevo/design-system": "0.0.0",
+    "@reduxjs/toolkit": "2.16.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.93.0",
+    "react-redux": "9.3.1",
+    "react-router-dom": "7.18.7",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "jsdom": "31.3.0",
+    "vite": "7.3.8"
+  }
+}
