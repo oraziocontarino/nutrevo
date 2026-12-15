@@ -8,7 +8,7 @@ Aggiornato il 2026-12-16. Numeri verificati con `npm run verify` sui progetti in
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Impianto       | Monorepo npm workspaces + Nx, 9 progetti. Node 24.16.0. TypeScript 7.0.2 via `nutrevo-tsc`, 6.0.3 per gli strumenti. CI su typecheck/lint/contracts/unit                   |
 | Contratti      | Sorgente di verità in Zod, **33 operazioni** in `contracts/openapi.json`. Motore di punteggio sui sette criteri qui dentro. Filtri del catalogo e giro di accesso. 270 test |
-| Backend        | Fastify + MongoDB: catalogo con filtri nella query, lookup, fornitore AI, proposte e approvazione, **sette rotte di accesso** (registrazione, password, OAuth), limiti sui tentativi. 245 test |
+| Backend        | Fastify + MongoDB: catalogo con filtri nella query, lookup, fornitore AI, proposte e approvazione, **sette rotte di accesso** (registrazione, password, OAuth), limiti sui tentativi. 265 test |
 | api-client     | RTK Query generato dal codegen, `enhanceEndpoints`, rinnovo di sessione, middleware degli errori con whitelist. 65 test                                                   |
 | business-logic | Hook condivisi web/mobile, nessun JSX: filtri serializzabili, form di accesso, specie suggerita. 102 test                                                                 |
 | design-system  | Token più `web/` (react-aria-components) e `mobile/`, nomi in parità. `AppBar`, `Drawer`, `Sheet`, `TabBar`, `Menu`, `Icon`, `FilterChip`, `ChipGroup`. 159 test          |
@@ -18,8 +18,10 @@ Aggiornato il 2026-12-16. Numeri verificati con `npm run verify` sui progetti in
 | Infra          | `infra/compose.yaml` (nginx **8445 in TLS**, backend 127.0.0.1:3002), `tools/stack`, Mongo condiviso `db_nutrevo`                                                        |
 | Documentazione | `README.md`, `CLAUDE.md`, `docs/tech/API.md`, undici skill in `.claude/skills/`                                                                                          |
 
-**Totale:** 867 test di unità verdi su sei progetti (contracts 270, backend 245, design-system 159,
+**Totale:** 887 test di unità verdi su sei progetti (contracts 270, backend 265, design-system 159,
 business-logic 102, api-client 65, i18n 26), 48 percorsi end-to-end, `npm run verify` verde per intero.
+Il deploy è stato riacceso e risonato: guscio, catalogo, classifiche, filtri, registrazione, limiti sui
+tentativi, revoca delle sessioni e giro OAuth completo rispondono come devono.
 
 ## Aperto
 
@@ -137,6 +139,38 @@ E un difetto che nessun test avrebbe potuto vedere, trovato da un agente che leg
 lavoro: **`infra/compose.yaml` non inoltrava al contenitore le tre variabili nuove**, quindi il
 backend ignorava `infra/.env` e la consegna del reset sarebbe sembrata rotta.
 
+### La seconda accensione, e i tre difetti che solo lei poteva mostrare
+
+`npm run verify` usciva 0 **e il catalogo del deploy rispondeva 500**. Tre difetti, nessuno visibile
+ai 48 percorsi end-to-end né agli 867 test di unità di allora.
+
+- **Il campo obbligatorio che fa cadere tutto ciò che è già scritto.** `ProductSchema` ha guadagnato
+  `targets` obbligatorio, e il repository convalida **ogni documento letto** con lo schema del
+  contratto: i dieci prodotti scritti prima non lo superavano, quindi `/api/products` e ogni rotta
+  che incorpora un prodotto rispondevano 500. Nessun test poteva vederlo, perché **nessun test
+  scrive un documento nella forma vecchia**: i costruttori dei test e del seed erano stati
+  aggiornati insieme allo schema. La correzione non sta nei dati: **la forma salvata e la forma
+  promessa non sono la stessa cosa**, e il repository è il posto che le traduce — `targets` assente
+  significa «nessuna dichiarazione registrata», cioè `[]`. La regola è scritta accanto a
+  `parseStored`, perché il prossimo campo obbligatorio arriverà. Il test nuovo inserisce a mano un
+  documento nella forma vecchia, senza passare dai costruttori: visto fallire prima di essere
+  accettato. Ogni collection è stata ispezionata contro lo schema con cui viene letta, non solo
+  quella sospetta.
+- **Un indirizzo che un browser non può seguire.** `authorizationUrl` dell'avvio OAuth era costruito
+  sull'indirizzo di **ascolto** del processo — `http://0.0.0.0:3002` — cioè dove il backend sente,
+  non dove un browser può arrivare: da una pagina in https il salto viene bloccato come contenuto
+  misto, `0.0.0.0` non è un indirizzo a cui ci si collega, e la porta 3002 è pubblicata solo sul
+  loopback del Mac. Dal telefono «Accedi con Google» non faceva niente. Ora l'origine si ricava
+  dalla richiesta, con `NUTREVO_PUBLIC_URL` per chi non vuole dipendere da un'intestazione.
+- **Un redirect aperto.** L'elenco vuoto di `redirectUri` ammessi significava «qualunque indirizzo»,
+  ed era vuoto sul deploy: chiunque poteva farsi recapitare un codice di autorizzazione su una
+  pagina a scelta. Vuoto ora significa «la stessa origine pubblica della richiesta».
+
+E, della stessa famiglia del difetto di `compose.yaml` della prima accensione: **nove variabili che
+il backend legge non arrivavano al contenitore**, chiavi di Google e Apple comprese. Si configuravano
+in `infra/.env` e non succedeva niente — e due commenti di `.env.example` descrivevano il
+comportamento appena corretto, cioè mentivano.
+
 ## Storico
 
 Un commit per tappa, dal primo all'ultimo.
@@ -151,3 +185,4 @@ Un commit per tappa, dal primo all'ultimo.
 | README e chiusura della documentazione                        | Questo file e `README.md`                                                                         |
 | Biome al posto di ESLint e Prettier, e Nx Console                | `biome.jsonc` con 14 regole di architettura, target `lint`/`format` per progetto, `seed`         |
 | navigazione responsive, filtri, fotocamera e area privata      | Guscio a tre forme, `targets` e filtri nell'URL, TLS sul gateway, registrazione/password/OAuth   |
+| tre difetti che solo il deploy acceso poteva mostrare          | Confine documento/contratto, origine pubblica dell'OAuth, redirect confinato, variabili inoltrate |
