@@ -14,6 +14,13 @@ const BASE_URL = `http://localhost:${String(PORT)}`;
 
 export default defineConfig({
   testDir: "e2e/tests",
+  /**
+   * The suffix tells the two runners apart. Vitest collects `*.test.ts` and
+   * `*.spec.ts` wherever they are, `e2e/` included, and would try to run a Playwright
+   * file as a unit test: the end-to-end paths are `*.e2e.ts`, the unit tests of
+   * `e2e/mocks/` keep `*.test.ts`, and neither runner ever picks up the other's.
+   */
+  testMatch: "**/*.e2e.ts",
   fullyParallel: true,
   // A forgotten `.only` passes in silence otherwise.
   forbidOnly: isCI,

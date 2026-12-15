@@ -7,11 +7,16 @@
  * written: the sheet shows what the engine decided, and «Metodo di valutazione»
  * explains the rules it decided by.
  *
- * The product itself still comes from `useGetProductQuery` of api-client: there is
- * no `useProduct` in business-logic yet, and a mobile sheet would need the very
- * same call. It is flagged for the orchestrator, not worked around.
+ * **The sheet is public.** A reader who is not signed in must be able to open it,
+ * read it and share its link — that is why `API.md` keeps the catalogue outside
+ * the token. So nothing that belongs to a *person* is asked for from here unless
+ * there is a session: the favourites and the line of history are mounted in two
+ * small components of their own, and those components are only rendered when
+ * `useSession()` says somebody is signed in. The guard is the mounting, not an
+ * `if` inside the call: `useFavorites` queries on mount, and a hook that has been
+ * mounted has already asked.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   Badge,
@@ -23,11 +28,12 @@ import {
   Skeleton,
 } from "@nutrevo/design-system/web";
 import type { IngredientListItem } from "@nutrevo/design-system/web";
-import { useGetProductQuery } from "@nutrevo/api-client";
 import {
   useFavorites,
-  useHistory,
+  useProduct,
   useProductEvaluation,
+  useRecordProductView,
+  useSession,
 } from "@nutrevo/business-logic";
 import type {
   AnalyticalConstituents,
@@ -108,25 +114,50 @@ function constituentRows(
   ];
 }
 
+/**
+ * Il bottone dei preferiti, che esiste solo con una sessione.
+ *
+ * Sta in un componente suo perché `useFavorites` chiede l'elenco appena è
+ * montato: è il montaggio a decidere se la chiamata parte, e da sloggati non
+ * parte affatto.
+ */
+function FavoriteAction({ productId }: { readonly productId: string }) {
+  const { isFavorite, add, remove, pendingIds } = useFavorites();
+  const isSaved = isFavorite(productId);
+
+  return (
+    <Button
+      variant={isSaved ? "secondary" : "primary"}
+      isPending={pendingIds.includes(productId)}
+      onPress={() => {
+        if (isSaved) {
+          remove(productId);
+        } else {
+          add(productId);
+        }
+      }}
+    >
+      {isSaved ? it.product.removeFavorite : it.product.addFavorite}
+    </Button>
+  );
+}
+
+/**
+ * La riga di cronologia, scritta solo con una sessione. Non disegna nulla: è il
+ * montaggio stesso a essere la visita.
+ */
+function RecordVisit({ productId }: { readonly productId: string }) {
+  useRecordProductView(productId, "search");
+  return null;
+}
+
 export function ProductScreen() {
   const { productId } = useParams();
-  const { data: product, isLoading: isLoadingProduct } = useGetProductQuery(
-    { productId: productId ?? "" },
-    { skip: productId === undefined },
-  );
+  const { isAuthenticated } = useSession();
+  const { data: product, isLoading: isLoadingProduct } = useProduct(productId);
   const { evaluation, explanation, isLoading } =
     useProductEvaluation(productId);
-  const { isFavorite, add, remove, pendingIds } = useFavorites();
-  const { record } = useHistory();
   const [isReporting, setIsReporting] = useState(false);
-
-  // Opening a sheet is what writes a line of history. A mobile sheet would do
-  // exactly this, so it belongs in a hook of business-logic: flagged, not moved.
-  useEffect(() => {
-    if (productId !== undefined) {
-      record(productId, "search");
-    }
-  }, [productId, record]);
 
   if (productId === undefined) {
     return (
@@ -150,11 +181,9 @@ export function ProductScreen() {
     );
   }
 
-  const isSaved = isFavorite(productId);
-  const isBusy = pendingIds.includes(productId);
-
   return (
     <>
+      {isAuthenticated ? <RecordVisit productId={productId} /> : null}
       <BackLink to={paths.search} label={it.product.backToSearch} />
       <ScreenHeader title={productTitle(product.brand, product.name)} />
 
@@ -190,21 +219,15 @@ export function ProductScreen() {
                   size="lg"
                 />
                 <div className="nvw-Screen-actions">
-                  <Button
-                    variant={isSaved ? "secondary" : "primary"}
-                    isPending={isBusy}
-                    onPress={() => {
-                      if (isSaved) {
-                        remove(productId);
-                      } else {
-                        add(productId);
-                      }
-                    }}
-                  >
-                    {isSaved
-                      ? it.product.removeFavorite
-                      : it.product.addFavorite}
-                  </Button>
+                  {isAuthenticated ? (
+                    <FavoriteAction productId={productId} />
+                  ) : (
+                    // Niente stella che non fa nulla: un invito ad accedere, che
+                    // dice anche a che cosa serve accedere.
+                    <Link className="nvw-Product-link" to={paths.login}>
+                      {it.product.favoriteSignedOut}
+                    </Link>
+                  )}
                   <Link
                     className="nvw-Product-link"
                     to={paths.productAlternatives(productId)}

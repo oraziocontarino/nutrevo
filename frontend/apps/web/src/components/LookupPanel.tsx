@@ -14,13 +14,18 @@
  *   (`chooseNone()`), so it is a separate action, outside the list, with a heading
  *   and an explanation of its own. Modelling it as a list item would mean inventing
  *   it an identifier.
+ * - **A broken search is not an empty one**, and the four ways it breaks are not
+ *   one way: `failed` reads `serverReason` — the contract's own key — and says
+ *   what happened, inviting a retry only where retrying can change the answer.
  */
-import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button, Card, EmptyState, Spinner } from "@nutrevo/design-system/web";
-import { useLookupCandidateSelection } from "@nutrevo/business-logic";
+import {
+  useLookupCandidateSelection,
+  useOnLookupResolved,
+} from "@nutrevo/business-logic";
 import type { LookupState } from "@nutrevo/business-logic";
-import type { ProductCandidate } from "@nutrevo/contracts";
+import type { LookupFailureReason, ProductCandidate } from "@nutrevo/contracts";
 import { it } from "../i18n/it";
 import { paths } from "../app/paths";
 import "./LookupPanel.css";
@@ -31,7 +36,61 @@ export type LookupPanelProps = {
   readonly onReset: () => void;
 };
 
+/**
+ * I quattro motivi di fallimento del contratto, più il ripiego, e quali due
+ * invitano a riprovare.
+ *
+ * `reason` dice **chi** si è arreso (il client dopo le sue letture, la richiesta
+ * rifiutata, il server), `serverReason` **perché**: è il motivo del contratto, ed
+ * è quello che l'utente deve leggere. Tenerli separati è il motivo per cui la
+ * variante `failed` esiste.
+ */
+const RETRYABLE_SERVER_REASONS: readonly LookupFailureReason[] = [
+  "timeout",
+  "ai_unavailable",
+];
+
+type FailedCopy = {
+  readonly title: string;
+  readonly description: string;
+  readonly canRetry: boolean;
+};
+
+function failedCopy(
+  state: Extract<LookupState, { status: "failed" }>,
+): FailedCopy {
+  if (state.reason === "server") {
+    const key = state.serverReason ?? "unknown";
+    return {
+      ...it.lookup.failed[key],
+      canRetry:
+        state.serverReason !== undefined &&
+        RETRYABLE_SERVER_REASONS.includes(state.serverReason),
+    };
+  }
+  // The client gave up on its own, or the request was refused: in both cases
+  // asking again is the sensible way out.
+  const key = state.reason === "timeout" ? "timeout" : "unknown";
+  return { ...it.lookup.failed[key], canRetry: true };
+}
+
 export function LookupPanel({ state, onReset }: LookupPanelProps) {
+  const navigate = useNavigate();
+
+  /*
+   * The jump out of a resolved search: announced once per search by the hook of
+   * business-logic, and turned into a route change here, because the route is
+   * the one thing the mobile twin would not share.
+   *
+   * It is mounted on the panel rather than on the screen so that it covers the
+   * second way a search resolves as well — choosing one of the candidates, whose
+   * answer arrives in `CandidateChoice`, which hands it back to a panel of its
+   * own.
+   */
+  useOnLookupResolved(state, (productId) => {
+    void navigate(paths.product(productId), { replace: true });
+  });
+
   switch (state.status) {
     case "idle":
       return null;
@@ -86,41 +145,48 @@ export function LookupPanel({ state, onReset }: LookupPanelProps) {
       );
 
     case "failed":
-      return (
-        <EmptyState
-          title={
-            state.reason === "timeout"
-              ? it.lookup.failedTimeoutTitle
-              : it.lookup.failedApiTitle
-          }
-          description={
-            state.reason === "timeout"
-              ? it.lookup.failedTimeoutDescription
-              : it.lookup.failedApiDescription
-          }
-          action={
-            <Button variant="primary" onPress={onReset}>
-              {it.lookup.retry}
-            </Button>
-          }
-        />
-      );
+      return <Failed copy={failedCopy(state)} onReset={onReset} />;
   }
+}
+
+/**
+ * Una ricerca che si è rotta, con la via d'uscita che ha senso per il suo motivo:
+ * riprovare quando riprovare può cambiare l'esito, il catalogo quando no.
+ */
+function Failed({
+  copy,
+  onReset,
+}: {
+  readonly copy: FailedCopy;
+  readonly onReset: () => void;
+}) {
+  return (
+    <EmptyState
+      title={copy.title}
+      description={copy.description}
+      action={
+        copy.canRetry ? (
+          <Button variant="primary" onPress={onReset}>
+            {it.lookup.retry}
+          </Button>
+        ) : (
+          <Link className="nvw-LookupPanel-openLink" to={paths.search}>
+            {it.lookup.goToCatalogue}
+          </Link>
+        )
+      }
+    />
+  );
 }
 
 /**
  * The lookup landed on one product: the reader goes to its sheet.
  *
- * The jump is an effect, and the link under it is what the reader sees for the
- * frame in between — and what still works if the jump is refused.
+ * The jump itself is `useOnLookupResolved`, mounted at the top of the panel. What
+ * is left here is what the reader sees for the frame in between — and what still
+ * works if the jump is refused.
  */
 function Resolved({ productId }: { readonly productId: string }) {
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    void navigate(paths.product(productId), { replace: true });
-  }, [navigate, productId]);
-
   return (
     <EmptyState
       title={it.lookup.resolvedTitle}

@@ -4,14 +4,13 @@
  * Preferences filter and sort; they never touch a score, which is why nothing
  * here reads `scoring.ts`.
  *
- * The form is react-hook-form with `zodResolver(DietaryPreferencesSchema)`, the
- * contract's own schema, and submits through `useDietaryPreferences().update`.
- * There is no `useDietaryPreferencesForm` in business-logic yet and the mobile
- * twin would write this again word for word: flagged for the orchestrator.
+ * The form itself is `useDietaryPreferencesForm` of business-logic — react-hook-form
+ * with the contract's own schema, the current preferences filled in when they
+ * arrive, and a refused `422` landing under the field it is about. The mobile twin
+ * mounts the same hook; what is left here is only the drawing.
  */
-import { useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
+import { Controller } from "react-hook-form";
 import {
   Alert,
   Button,
@@ -19,17 +18,15 @@ import {
   Select,
   Skeleton,
 } from "@nutrevo/design-system/web";
-import { useDietaryPreferences } from "@nutrevo/business-logic";
+import { useDietaryPreferencesForm } from "@nutrevo/business-logic";
 import {
   AdditiveRiskSchema,
-  DietaryPreferencesSchema,
   INGREDIENT_CATEGORIES,
   LifeStageSchema,
   SpeciesSchema,
 } from "@nutrevo/contracts";
 import type {
   AdditiveRisk,
-  DietaryPreferences,
   IngredientCategory,
   LifeStage,
   Species,
@@ -62,26 +59,14 @@ function riskOf(value: string | null): AdditiveRisk | undefined {
 }
 
 export function PreferencesScreen() {
-  const { preferences, update, isLoading, isSaving } = useDietaryPreferences();
   const [isSaved, setIsSaved] = useState(false);
 
-  const { control, handleSubmit, reset } = useForm<DietaryPreferences>({
-    resolver: zodResolver(DietaryPreferencesSchema),
-    mode: "onBlur",
-    defaultValues: { avoidIngredientCategories: [] },
-  });
-
-  // What the server holds becomes what the form holds, once it has arrived.
-  useEffect(() => {
-    if (preferences !== undefined) {
-      reset(preferences);
-    }
-  }, [preferences, reset]);
-
-  const onSubmit = handleSubmit((values) => {
-    update(values);
-    setIsSaved(true);
-  });
+  const { control, onSubmit, isLoading, isSubmitting } =
+    useDietaryPreferencesForm({
+      onDone: () => {
+        setIsSaved(true);
+      },
+    });
 
   if (isLoading) {
     return <Skeleton shape="block" lines={4} label={it.preferences.loading} />;
@@ -183,7 +168,7 @@ export function PreferencesScreen() {
         />
 
         <div className="nvw-Screen-actions">
-          <Button type="submit" variant="primary" isPending={isSaving}>
+          <Button type="submit" variant="primary" isPending={isSubmitting}>
             {it.preferences.save}
           </Button>
         </div>
