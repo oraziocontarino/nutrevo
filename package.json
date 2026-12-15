@@ -33,7 +33,7 @@
     "test:e2e": "npm run test:e2e -w @nutrevo/web",
     "contracts:build": "npm run build -w @nutrevo/contracts",
     "api:codegen": "npm run codegen -w @nutrevo/api-client",
-    "contracts:check": "npm run contracts:build && npm run api:codegen && git diff --exit-code -- contracts/openapi.json frontend/packages/api-client/src/generated",
+    "contracts:check": "node tools/checkGenerated.mjs",
     "graph": "nx graph",
     "dev:web": "npm run dev -w @nutrevo/web",
     "dev:mobile": "npm run start -w @nutrevo/mobile",

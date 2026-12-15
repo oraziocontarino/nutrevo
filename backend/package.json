@@ -11,7 +11,7 @@
     "build": "nutrevo-tsc -p tsconfig.build.json",
     "start": "node --conditions=production dist/app.js",
     "typecheck": "nutrevo-tsc --noEmit -p tsconfig.json",
-    "test:unit": "vitest run --passWithNoTests",
+    "test:unit": "vitest run",
     "lint": "biome check .",
     "format": "biome format --write .",
     "seed": "tsx --env-file-if-exists=../infra/.env src/scripts/runSeed.ts",

@@ -44,7 +44,7 @@ export interface StoredUser {
  * The outcome of a write that may have gone either way.
  *
  * `created` is not a bare boolean in a tuple on purpose: the caller prints two
- * different sentences from it, and «account creato» and «account aggiornato» must not
+ * different sentences from it, and «account created» and «account updated» must not
  * depend on remembering which position meant what.
  */
 export interface SavedUser {

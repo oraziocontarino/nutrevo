@@ -13,31 +13,49 @@ Aggiornato il 2026-12-15. Numeri verificati con `npm run verify` sui progetti in
 | business-logic | Hook condivisi web/mobile, nessun JSX. 70 test                                                                                                               |
 | design-system  | Token più `web/` (react-aria-components) e `mobile/`, nomi in parità. 132 test                                                                               |
 | i18n           | Dizionario italiano completo, chiavi dai contratti. 25 test                                                                                                  |
-| Web            | Cinque destinazioni più il pannello di amministrazione. 39 test di unità, **22 percorsi end-to-end** Playwright con API finte                                |
+| Web            | Cinque destinazioni più il pannello di amministrazione. Nessun test di unità proprio: lo coprono **23 percorsi end-to-end** Playwright con API finte                                |
 | Mobile         | Expo, stessi hook, una sola copia di React nel monorepo. Nessun test di unità proprio                                                                        |
 | Infra          | `infra/compose.yaml` (nginx 8445, backend 127.0.0.1:3002), `tools/stack`, Mongo condiviso `db_nutrevo`                                                       |
 | Documentazione | `README.md`, `CLAUDE.md`, `docs/tech/API.md`, undici skill in `.claude/skills/`                                                                              |
 
-**Totale:** 722 test di unità verdi su 7 progetti, 22 percorsi end-to-end, `npm run contracts:check` verde.
+**Totale:** 702 test di unità verdi su sei progetti (contracts 242, backend 174, design-system 132,
+business-logic 72, api-client 57, i18n 25), 23 percorsi end-to-end, `npm run verify` verde per intero.
 
 ## Aperto
 
 - **Il primo account lo crea una persona.** `npm run user:create` è interattivo per costruzione e
   serve un terminale: finché non lo si lancia con ruolo `admin`, il pannello di amministrazione non
   ha nessuno che possa entrarci.
-- **`npm run verify` non può essere verde su lavoro non committato** quando cambia un contratto:
-  `contracts:check` finisce con `git diff --exit-code` sui file generati, quindi confonde
-  «il generato è allineato al sorgente» con «l'albero è pulito». Va confrontato per impronta.
-- **`test:unit` di `@nutrevo/web` e `@nutrevo/mobile` è un verde vuoto**: `--passWithNoTests` su
-  due progetti che hanno zero file di test. Il web è coperto dai 23 percorsi Playwright, il mobile
-  da niente.
 - **La licenza AI non è stata comprata**, quindi `httpAiProvider` non è mai stato provato contro un
   servizio vero. Tutto quello che è verde oggi gira sul fornitore finto.
 - **L'app mobile non ha test di unità propri.** È una scelta: le schermate sono sottili per
-  costruzione, perché la logica vive in `@nutrevo/business-logic` (70 test) e nei contratti (242).
+  costruzione, perché la logica vive in `@nutrevo/business-logic` (72 test) e nei contratti (242).
   Aggiungere ora uno stack di test per React Native costerebbe molto per coprire poco.
 - **Il tema su mobile segue solo quello di sistema**, mentre il web ha l'interruttore.
+- **Sei vulnerabilità moderate, tutte nella catena Expo/React Native** (`css-what` e `css-select`
+  via `react-native-svg`, `minimatch` e `@expo/fingerprint` via `expo`). Nessuna è raggiungibile
+  qui: chiedono selettori CSS o glob scelti da un attaccante, e noi non ne accettiamo da nessuno.
+  **Non sono state toccate**: l'unica correzione che npm propone è una retrocessione maggiore —
+  Expo 52 al posto di SDK 58, react-native-svg 10 al posto della versione in uso — cioè un passo
+  indietro di anni per chiudere un rischio che non corriamo. Un cambio maggiore è una decisione,
+  non una riparazione automatica.
 - **Non c'è deploy**, e non è previsto in questa forma: esiste solo lo stack locale.
+
+### L'anello di verifica, che mentiva anche lui
+
+Chiusi tre difetti del controllo, non del prodotto — e un verde che mente è peggio di un rosso:
+
+- **`contracts:check` confondeva due cose diverse.** Finiva con `git diff --exit-code`, quindi
+  provava che l'albero è pulito invece che il generato è allineato al sorgente: chi cambiava un
+  contratto e rigenerava correttamente trovava `verify` rosso finché non committava, cioè la regola
+  «prima verde, poi commit» era circolare. Ora `tools/checkGenerated.mjs` confronta i byte del
+  generato con sé stesso, **ripristina l'albero** (un controllo non muta ciò che controlla) e nomina
+  i file disallineati. Visto fallire e tornare verde in entrambi i versi.
+- **Due `test:unit` festeggiavano sul nulla.** Via il target da web e mobile, che hanno zero file di
+  test, e via `--passWithNoTests` dagli altri sei: ora cancellare l'ultimo test di un pacchetto lo
+  fa diventare rosso.
+- **Due comandi, due lingue.** `user:create` parlava italiano e `seed` inglese; l'uscita di uno
+  strumento da riga di comando sta col codice, quindi inglese.
 
 ### L'accensione, e i tre difetti che solo lei poteva trovare
 

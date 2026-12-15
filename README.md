@@ -99,8 +99,8 @@ superficie è di **26 operazioni HTTP**; `docs/tech/API.md` le elenca.
 | `npm run lint`                                   | Biome su tutto il repository (`lint:fix` corregge)                  |
 | `npm run format:check`                           | Formattazione (`npm run format` riscrive)                           |
 | `npm run contracts:check`                        | Contratti e client generati allineati alla sorgente                 |
-| `npm run test:unit`                              | Vitest ovunque: **722 test**                                        |
-| `npm run test:e2e`                               | Playwright headless, API tutte finte: **22 percorsi**               |
+| `npm run test:unit`                              | Vitest su sei progetti: **702 test**                                        |
+| `npm run test:e2e`                               | Playwright headless, API tutte finte: **23 percorsi**               |
 | `npm run dev:web` · `dev:backend` · `dev:mobile` | Le tre superfici in watch                                           |
 | `npm run graph`                                  | Il grafo Nx delle dipendenze                                        |
 

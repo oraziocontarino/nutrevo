@@ -254,16 +254,16 @@ const PASSWORD_ATTEMPTS = 3;
 /** Asks for the password twice, until the two agree. */
 async function askPassword(prompter: Prompter): Promise<string> {
   for (let attempt = 1; attempt <= PASSWORD_ATTEMPTS; attempt += 1) {
-    const password = await prompter.askSecret("password (non si vedrà): ");
-    const confirmation = await prompter.askSecret("conferma la password: ");
+    const password = await prompter.askSecret("password (not shown): ");
+    const confirmation = await prompter.askSecret("confirm the password: ");
 
     if (password === confirmation) {
       return password;
     }
 
     process.stderr.write(
-      `nutrevo-user-create: le due password non coincidono${
-        attempt < PASSWORD_ATTEMPTS ? ", riprova" : ""
+      `nutrevo-user-create: the two passwords do not match${
+        attempt < PASSWORD_ATTEMPTS ? ", try again" : ""
       }.\n`,
     );
   }
@@ -304,8 +304,8 @@ async function main(): Promise<void> {
   let input: CreateUserInput;
   try {
     const email = await prompter.ask("email: ");
-    const displayName = await prompter.ask("nome visualizzato: ");
-    const role = await prompter.ask("ruolo (user o admin): ");
+    const displayName = await prompter.ask("display name: ");
+    const role = await prompter.ask("role (user or admin): ");
     const password = await askPassword(prompter);
     input = { email, displayName, role, password };
   } finally {
@@ -345,8 +345,8 @@ async function main(): Promise<void> {
     `nutrevo-user-create: ${config.mongoDbName} — ` +
       `${
         outcome.created
-          ? "account creato"
-          : "account aggiornato, la password è stata cambiata"
+          ? "account created"
+          : "account updated, the password has been changed"
       }: ` +
       `${outcome.user.email} (${outcome.user.displayName}, ${outcome.user.role})\n`,
   );
