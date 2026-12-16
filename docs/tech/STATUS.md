@@ -11,15 +11,15 @@ Aggiornato il 2026-12-16. Numeri verificati con `npm run verify` sui progetti in
 | Backend        | Fastify + MongoDB: catalogo con filtri nella query, lookup, fornitore AI, proposte e approvazione, **sette rotte di accesso** (registrazione, password, OAuth), limiti sui tentativi. 265 test |
 | api-client     | RTK Query generato dal codegen, `enhanceEndpoints`, rinnovo di sessione, middleware degli errori con whitelist. 65 test                                                   |
 | business-logic | Hook condivisi web/mobile, nessun JSX: filtri serializzabili, form di accesso, specie suggerita. 102 test                                                                 |
-| design-system  | Token più `web/` (react-aria-components) e `mobile/`, nomi in parità. `AppBar`, `Drawer`, `Sheet`, `TabBar`, `Menu`, `Icon`, `FilterChip`, `ChipGroup`. 159 test          |
+| design-system  | Token più `web/` (react-aria-components) e `mobile/`, nomi in parità. `AppBar`, `Drawer`, `Sheet`, `TabBar`, `Menu`, `Icon`, `FilterChip`, `ChipGroup`. 164 test          |
 | i18n           | Dizionario italiano unico per web e mobile, chiavi dai contratti. 26 test                                                                                                |
-| Web            | Guscio responsive su tre soglie, cinque destinazioni, area privata completa. Nessun test di unità proprio: lo coprono **48 percorsi end-to-end** Playwright con API finte  |
+| Web            | Guscio responsive su tre soglie, cinque destinazioni **che dipendono dalla sessione**, area privata completa. Nessun test di unità proprio: lo coprono **50 percorsi end-to-end** Playwright con API finte |
 | Mobile         | Expo, stessi hook e stessa architettura dell'informazione. Nessun test di unità proprio                                                                                  |
 | Infra          | `infra/compose.yaml` (nginx **8445 in TLS**, backend 127.0.0.1:3002), `tools/stack`, Mongo condiviso `db_nutrevo`                                                        |
 | Documentazione | `README.md`, `CLAUDE.md`, `docs/tech/API.md`, undici skill in `.claude/skills/`                                                                                          |
 
-**Totale:** 887 test di unità verdi su sei progetti (contracts 270, backend 265, design-system 159,
-business-logic 102, api-client 65, i18n 26), 48 percorsi end-to-end, `npm run verify` verde per intero.
+**Totale:** 892 test di unità verdi su sei progetti (contracts 270, backend 265, design-system 164,
+business-logic 102, api-client 65, i18n 26), 50 percorsi end-to-end, `npm run verify` verde per intero.
 Il deploy è stato riacceso e risonato: guscio, catalogo, classifiche, filtri, registrazione, limiti sui
 tentativi, revoca delle sessioni e giro OAuth completo rispondono come devono.
 
@@ -123,8 +123,10 @@ Quattro cose segnalate dall'utente, e nessuna era una rifinitura.
   via `ref` prima di `srcObject`. Chi resta in `http` legge ora una frase che dice **cosa fare**, e
   il caricamento di una foto continua a funzionare.
 - **«La cronologia dice che non sono loggato» era un difetto di disegno.** La guardia sbatteva chi
-  non era autenticato su `/accesso` facendogli perdere il posto. Ora **una schermata privata
-  contiene l'invito ad accedere**, dice cosa si sta perdendo e ricorda da dove si veniva. Attorno è
+  non era autenticato su `/accesso` facendogli perdere il posto. La correzione di allora fu che **una
+  schermata privata contiene l'invito ad accedere** — superata poi dall'ondata successiva, che toglie
+  da ospite la voce stessa (vedi più sotto): si legga questa riga come cronaca, non come la regola
+  vigente. Attorno è
   nato il giro completo: registrazione, password dimenticata, reimpostazione, cambio password e
   accesso con Google e Apple — con un fornitore finto che permette di camminarlo tutto senza chiavi.
 
@@ -171,6 +173,41 @@ il backend legge non arrivavano al contenitore**, chiavi di Google e Apple compr
 in `infra/.env` e non succedeva niente — e due commenti di `.env.example` descrivevano il
 comportamento appena corretto, cioè mentivano.
 
+### Da ospite una porta che non si apre non si disegna
+
+L'utente ha chiesto di togliere le chiamate all'azione che dicono «devi fare la login» e di mettere al
+loro posto una voce di menù per accedere e registrarsi. La richiesta sembra di superficie e non lo è:
+rovescia una regola che questo progetto aveva scritto apposta — «una schermata privata **contiene**
+l'invito ad accedere, non rimbalza su `/accesso`» — e il rovesciamento è corretto. Quella regola
+difendeva chi *cliccava una voce visibile*; tolte le voci, difendeva un caso che non esiste più.
+
+Le destinazioni restano **cinque in entrambi gli stati**, e una sola cambia: da ospite «I miei prodotti»
+non c'è e al suo posto, quarta, sta «Accedi». Il numero dispari non è estetica — è la ragione per cui
+«Scansiona» può stare in mezzo, dov'è il pollice: scendere a quattro l'avrebbe spostata di lato, e la
+barra avrebbe perso la cosa che fa meglio.
+
+Quattro cose che gli agenti hanno deciso meglio di come le avevo chieste, e che vale la pena ricordare:
+
+- **Registrare non è disegnare.** Su mobile le cinque `Tab.Screen` restano registrate tutte e cambia solo
+  ciò che la barra disegna: cambiare l'elenco delle schermate di un navigator a sessione aperta rimonta
+  l'albero e fa perdere la pila. È un difetto che si vede usando l'app, mai in un typecheck.
+- **Lo slot in attesa è un vuoto che tiene la larghezza.** Finché la sessione memorizzata si rilegge non
+  si sa quale dei due elenchi è vero; disegnare un'etichetta e cambiarla un frame dopo non è solo
+  sfarfallio, uno screen reader la **legge**.
+- **Si prova la regola, non la frase.** I due test che garantiscono l'assenza dell'invito nella scheda
+  prodotto non cercano più una frase precisa — cercano che dentro `<main>` non ci sia **nessun** modo di
+  arrivare all'accesso. Un invito riscritto con altre parole sarebbe passato sotto la versione
+  precedente, ed è esattamente come un difetto torna in produzione.
+- **Una proprietà che non fa niente è peggio di una mancante.** La `label` di `Menu` finiva in
+  `aria-label`, ma `MenuTrigger` di react-aria passa anche un `aria-labelledby` che punta all'innesco, e
+  vince quello. Misurato, non dedotto: il test «è nominato dal controllo che l'ha aperto» passava *anche*
+  con `label` presente. La proprietà è stata **tolta**, non fatta funzionare: il nome giusto di quel menù
+  è proprio quello dell'innesco, ed è ciò che il lettore ha appena premuto.
+
+Coda della stessa ondata: un glifo `login` speculare a `logout`, perché da ospite gli slot 4 e 5
+condividevano l'icona `user` e in una barra l'icona è ciò che si riconosce prima della parola; e sette
+frasi uscite dal dizionario, che nessuna schermata diceva più.
+
 ## Storico
 
 Un commit per tappa, dal primo all'ultimo.
@@ -186,3 +223,4 @@ Un commit per tappa, dal primo all'ultimo.
 | Biome al posto di ESLint e Prettier, e Nx Console                | `biome.jsonc` con 14 regole di architettura, target `lint`/`format` per progetto, `seed`         |
 | navigazione responsive, filtri, fotocamera e area privata      | Guscio a tre forme, `targets` e filtri nell'URL, TLS sul gateway, registrazione/password/OAuth   |
 | tre difetti che solo il deploy acceso poteva mostrare          | Confine documento/contratto, origine pubblica dell'OAuth, redirect confinato, variabili inoltrate |
+| da ospite le voci private spariscono dalla navigazione         | Slot 4 «Accedi», guardie che reindirizzano e tornano, glifo `login`, `Menu` senza `label` muta    |

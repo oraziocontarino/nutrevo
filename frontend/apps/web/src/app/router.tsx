@@ -39,7 +39,6 @@ import { RegisterScreen } from "../screens/RegisterScreen";
 import { ResetPasswordScreen } from "../screens/ResetPasswordScreen";
 import { ScanScreen } from "../screens/ScanScreen";
 import { SearchScreen } from "../screens/SearchScreen";
-import { it } from "../i18n/it";
 
 export const router = createBrowserRouter([
   {
@@ -54,19 +53,38 @@ export const router = createBrowserRouter([
       { path: paths.rankingPattern, element: <RankingScreen /> },
 
       // «I miei prodotti»: the bare address picks the first tab, so the URL in
-      // the bar always says which of the two lists is on screen.
+      // the bar always says which of the two lists is on screen. The whole
+      // screen is private — both lists are the reader's own — so the guard is
+      // here and not inside the tab panels. The bare address is left unguarded
+      // on purpose: it is a redirect, and letting it land on the tab first makes
+      // `/i-miei-prodotti/cronologia` the address the reader is brought back to
+      // after signing in, rather than a redirect that would run again.
       {
         path: paths.mine,
         element: <Navigate to={paths.mineHistory} replace />,
       },
-      { path: paths.mineHistory, element: <MineScreen /> },
-      { path: paths.mineFavorites, element: <MineScreen /> },
+      {
+        path: paths.mineHistory,
+        element: (
+          <RequireAuth>
+            <MineScreen />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: paths.mineFavorites,
+        element: (
+          <RequireAuth>
+            <MineScreen />
+          </RequireAuth>
+        ),
+      },
 
       { path: paths.profile, element: <ProfileScreen /> },
       {
         path: paths.preferences,
         element: (
-          <RequireAuth signInTitle={it.auth.preferencesTitle}>
+          <RequireAuth>
             <PreferencesScreen />
           </RequireAuth>
         ),
@@ -85,7 +103,7 @@ export const router = createBrowserRouter([
       {
         path: paths.changePassword,
         element: (
-          <RequireAuth signInTitle={it.auth.profileTitle}>
+          <RequireAuth>
             <ChangePasswordScreen />
           </RequireAuth>
         ),
@@ -94,7 +112,7 @@ export const router = createBrowserRouter([
       {
         path: paths.admin,
         element: (
-          <RequireAdmin signInTitle={it.auth.adminTitle}>
+          <RequireAdmin>
             <AdminScreen />
           </RequireAdmin>
         ),

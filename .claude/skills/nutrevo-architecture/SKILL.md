@@ -1,6 +1,6 @@
 ---
 name: nutrevo-architecture
-description: Usa in Nutrevo sempre, prima di creare, spostare, dividere o rinominare un file, prima di decidere in quale pacchetto va una cosa nuova e prima di scrivere un brief per un agente. Dice com'è fatto il monorepo npm workspaces orchestrato da Nx (contracts, backend, frontend/packages, frontend/apps), qual è la direzione delle dipendenze e quali frecce il lint vieta, dove vanno schemi, endpoint, hook, componenti, regole di dominio e accessi a Mongo, la regola «se web e mobile farebbero la stessa cosa è un hook di business-logic», le cinque destinazioni (Cronologia, Alternative, Scansiona, Classifiche, Cerca) con il pannello di amministrazione solo web e BarcodeScanner come unica eccezione di piattaforma, il percorso di valutazione di un prodotto (a database, AI, esatto/simili/niente) e il modello di brief per senior-worker e junior-worker.
+description: Usa in Nutrevo sempre, prima di creare, spostare, dividere o rinominare un file, prima di decidere in quale pacchetto va una cosa nuova e prima di scrivere un brief per un agente. Dice com'è fatto il monorepo npm workspaces orchestrato da Nx (contracts, backend, frontend/packages, frontend/apps), qual è la direzione delle dipendenze e quali frecce il lint vieta, dove vanno schemi, endpoint, hook, componenti, regole di dominio e accessi a Mongo, la regola «se web e mobile farebbero la stessa cosa è un hook di business-logic», le cinque destinazioni (Cerca, Classifiche, Scansiona, I miei prodotti o Accedi da ospite, Profilo) con il pannello di amministrazione solo web e BarcodeScanner come unica eccezione di piattaforma, la regola che da ospite una voce privata non si disegna affatto, il percorso di valutazione di un prodotto (a database, AI, esatto/simili/niente) e il modello di brief per senior-worker e junior-worker.
 ---
 
 # Nutrevo — architettura
@@ -84,7 +84,14 @@ infra/ (compose, nginx, Mongo) · tools/ (stack, codemods/) · docs/tech/ · .cl
 
 ## Le cinque destinazioni
 
-**Cronologia · Alternative · Scansiona · Classifiche · Cerca**, le stesse su web e mobile: barra in basso su mobile, navigazione laterale sul web. Le schermate vivono in `apps/web/src` e `apps/mobile/src`, ma montano gli **stessi** hook di `business-logic`. Il **pannello di amministrazione** (approvazione delle proposte di modifica) è **solo web**: non esiste una schermata mobile gemella.
+**Cerca · Classifiche · Scansiona · I miei prodotti · Profilo**, le stesse su web e mobile. Le schermate vivono in `apps/web/src` e `apps/mobile/src`, ma montano gli **stessi** hook di `business-logic`. Il **pannello di amministrazione** (approvazione delle proposte di modifica) è **solo web**, sotto Profilo: non esiste una schermata mobile gemella.
+
+Due cose che questo elenco ha già smentito una volta, e che vanno lette come vincoli e non come cronaca:
+
+- **«Alternative» non è una destinazione.** Senza un prodotto quella pagina è vuota per definizione: vive dentro la scheda prodotto, e la rotta `/alternative/:productId` resta solo per i collegamenti. **«Cronologia» e «Preferiti» non sono due destinazioni**: sono le due schede di «I miei prodotti», perché rispondono alla stessa domanda.
+- **Scansiona è la terza, in mezzo, disegnata più in grande.** Il numero dispari non è estetica: è la ragione per cui può stare in mezzo, dov'è il pollice. Chi aggiunge o toglie una destinazione deve tenere il conto dispari e il posto centrale.
+
+**Le destinazioni sono cinque in entrambi gli stati della sessione, e una sola cambia**: da ospite «I miei prodotti» non c'è e al suo posto, quarta, sta **Accedi**. Da ospite **una voce privata non si disegna affatto** — niente riquadri «Accedi per vedere la tua cronologia», niente stella che rimanda al modulo, niente voce che risponde «prima accedi». Una rotta privata chiesta per indirizzo (segnalibro, collegamento vecchio, deep link) manda all'accesso portandosi dietro da dove si veniva, e ci riporta subito dopo.
 
 `BarcodeScanner` è **l'unica eccezione di piattaforma** del progetto: stesso nome e stesse proprietà (`onDetected(barcode)`) in `design-system/web` e `design-system/mobile`, due implementazioni diverse — `expo-camera` su mobile, `BarcodeDetector` con ripiego sul caricamento di un'immagine sul web. Ovunque altrove la differenza si ferma allo stile; qui arriva fino all'implementazione, e va detto a voce alta.
 

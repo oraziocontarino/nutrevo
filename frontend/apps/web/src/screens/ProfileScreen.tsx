@@ -6,15 +6,18 @@
  * destinations one visits daily: gathered here they free the navigation for the
  * five places that are, and they are where somebody would look for them.
  *
- * Signed out, the invitation comes first and the private entries are simply not
- * drawn: a link that answers «accedi prima» is a trap, not a feature.
+ * Signed out the private entries are simply not drawn — a link that answers
+ * «accedi prima» is a trap, not a feature — and there is no invitation to sign
+ * in either: the way in is a destination of its own in the navigation now, and
+ * repeating it here would be a second door to the same room. What is left is a
+ * page in its own right, not a stub: «Metodo di valutazione» and the theme ask
+ * for no account at all.
  */
 import { Link } from "react-router-dom";
 import { Button, Divider, Switch } from "@nutrevo/design-system/web";
 import { useLogout, useSession } from "@nutrevo/business-logic";
 import { it } from "../i18n/it";
 import { paths } from "../app/paths";
-import { SignInInvitation } from "../app/SignInInvitation";
 import { useAppTheme } from "../app/ThemeProvider";
 import { ScreenHeader } from "../components/ProductCard";
 import "./screens.css";
@@ -32,15 +35,11 @@ export function ProfileScreen() {
         description={it.profile.description}
       />
 
-      {isAuthenticated ? (
-        user === null ? null : (
-          <p className="nvw-Screen-text">
-            {it.profile.signedInAs} <strong>{user.displayName}</strong>
-          </p>
-        )
-      ) : (
-        <SignInInvitation title={it.auth.profileTitle} />
-      )}
+      {isAuthenticated && user !== null ? (
+        <p className="nvw-Screen-text">
+          {it.profile.signedInAs} <strong>{user.displayName}</strong>
+        </p>
+      ) : null}
 
       <ul className="nvw-Profile-list">
         {isAuthenticated ? (

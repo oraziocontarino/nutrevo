@@ -22,11 +22,6 @@ export const product = {
   addFavorite: "Aggiungi ai preferiti",
   removeFavorite: "Togli dai preferiti",
   favoriteBusy: "Aggiornamento dei preferiti",
-  /**
-   * Da sloggati la scheda resta leggibile: al posto di una stella che non
-   * farebbe nulla c'è l'invito ad accedere, che dice anche a cosa serve.
-   */
-  favoriteSignedOut: "Accedi per salvarlo nei preferiti",
   seeAlternatives: "Vedi le alternative",
   seeMethod: "Metodo di valutazione",
   reportProblem: "Un problema con questo prodotto?",

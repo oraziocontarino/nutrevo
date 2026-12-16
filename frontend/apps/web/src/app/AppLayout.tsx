@@ -22,7 +22,9 @@
  * exists while the drawer is open. `aria-current="page"` comes from `NavLink`.
  *
  * Scansiona is the middle destination and is drawn larger and raised: the
- * barcode is a first class way in, not the third item of a list.
+ * barcode is a first class way in, not the third item of a list. That it *can*
+ * be the middle one is why the row is always five entries long, signed in or
+ * not: a list that changed length would move it under a different thumb.
  */
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -56,8 +58,20 @@ type Destination = {
   readonly icon: IconName;
 };
 
-/** The five primary destinations, in the order they are read. */
-const destinations: readonly Destination[] = [
+/**
+ * The five primary destinations, in the order they are read.
+ *
+ * Only the fourth slot depends on the session: «I miei prodotti» for whoever is
+ * signed in, «Accedi» for whoever is not. A guest is never shown a destination
+ * that would answer «accedi prima» — the entry is not drawn at all, and the way
+ * in stands in its place. The other four, «Scansiona» third of five above all,
+ * never move.
+ *
+ * «Accedi» is drawn with `login`, not with `user`: it sits immediately before
+ * «Profilo», and two neighbours with the same glyph are one entry to the corner
+ * of the eye — which is how a bar of five icons is actually read.
+ */
+const destinationsFor = (isAuthenticated: boolean): readonly Destination[] => [
   { key: "search", to: paths.search, label: it.nav.search, icon: "search" },
   {
     key: "rankings",
@@ -66,12 +80,17 @@ const destinations: readonly Destination[] = [
     icon: "ranking",
   },
   { key: "scan", to: paths.scan, label: it.nav.scan, icon: "scan" },
-  { key: "mine", to: paths.mine, label: it.nav.mine, icon: "history" },
+  isAuthenticated
+    ? { key: "mine", to: paths.mine, label: it.nav.mine, icon: "history" }
+    : { key: "login", to: paths.login, label: it.nav.login, icon: "login" },
   { key: "profile", to: paths.profile, label: it.nav.profile, icon: "user" },
 ];
 
 /** The destination a path belongs to, or `undefined` on a page that is nobody's. */
-const destinationOf = (pathname: string): string | undefined =>
+const destinationOf = (
+  pathname: string,
+  destinations: readonly Destination[],
+): string | undefined =>
   destinations.find(
     (destination) =>
       pathname === destination.to || pathname.startsWith(`${destination.to}/`),
@@ -114,7 +133,18 @@ export function AppLayout() {
     setOpenedOn(open ? location.pathname : null);
   };
 
-  const selectedKey = destinationOf(location.pathname);
+  /**
+   * While the stored session is being read back, `isAuthenticated` is still
+   * `false` and neither list is known to be true. The guest list is taken as the
+   * fallback on purpose: it is the one that is right for anybody who has never
+   * signed in, the correction it can cause is additive — a destination appears,
+   * nothing the reader was about to press is taken away — and above all the row
+   * stays five entries long, so «Scansiona» never jumps sideways a frame after
+   * the page has been drawn. Leaving the slot empty until the answer comes would
+   * do exactly that.
+   */
+  const destinations = destinationsFor(isAuthenticated);
+  const selectedKey = destinationOf(location.pathname, destinations);
 
   const accountItems: readonly MenuItemSpec[] = isAuthenticated
     ? [
@@ -126,14 +156,24 @@ export function AppLayout() {
           isDestructive: true,
         },
       ]
-    : [{ key: "login", label: it.nav.login, icon: "user" }];
+    : [
+        { key: "login", label: it.nav.login, icon: "login" },
+        // Both ways in, side by side: with no private entry left to press, the
+        // foot of the rail is the only place a guest is offered an account.
+        { key: "register", label: it.nav.register },
+      ];
+
+  const accountDestinations: Readonly<Record<string, string>> = {
+    login: paths.login,
+    register: paths.register,
+  };
 
   const onAccountAction = (key: string): void => {
     if (key === "logout") {
       void logout();
       return;
     }
-    void navigate(key === "login" ? paths.login : paths.profile);
+    void navigate(accountDestinations[key] ?? paths.profile);
   };
 
   const secondaryEntries = (
@@ -218,8 +258,12 @@ export function AppLayout() {
           </ul>
 
           <div className="nvw-AppLayout-foot">
+            {/*
+              The menu has no name of its own: react-aria names it after the
+              button below, which is why that button says the reader's name —
+              or «Accedi» — rather than something generic.
+            */}
             <Menu
-              label={it.app.accountMenu}
               placement="top start"
               items={accountItems}
               onAction={onAccountAction}
@@ -285,11 +329,18 @@ export function AppLayout() {
             <ul className="nvw-AppLayout-list">
               {secondaryEntries}
               {isAuthenticated ? null : (
-                <li>
-                  <NavLink className="nvw-AppLayout-link" to={paths.login}>
-                    {it.nav.login}
-                  </NavLink>
-                </li>
+                <>
+                  <li>
+                    <NavLink className="nvw-AppLayout-link" to={paths.login}>
+                      {it.nav.login}
+                    </NavLink>
+                  </li>
+                  <li>
+                    <NavLink className="nvw-AppLayout-link" to={paths.register}>
+                      {it.nav.register}
+                    </NavLink>
+                  </li>
+                </>
               )}
             </ul>
           </nav>

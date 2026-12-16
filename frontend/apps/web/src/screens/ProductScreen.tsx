@@ -205,15 +205,16 @@ export function ProductScreen() {
                   size="lg"
                 />
                 <div className="nvw-Screen-actions">
+                  {/*
+                   * Niente stella che non fa nulla, e nemmeno l'invito ad
+                   * accedere che stava al suo posto: da ospite la riga resta
+                   * quella che è utile senza un account, le alternative. Chi
+                   * vuole un account lo trova nella navigazione, dove la voce
+                   * «Accedi» è una destinazione intera.
+                   */}
                   {isAuthenticated ? (
                     <FavoriteAction productId={productId} />
-                  ) : (
-                    // Niente stella che non fa nulla: un invito ad accedere, che
-                    // dice anche a che cosa serve accedere.
-                    <Link className="nvw-Product-link" to={paths.login}>
-                      {it.product.favoriteSignedOut}
-                    </Link>
-                  )}
+                  ) : null}
                   <Link
                     className="nvw-Product-link"
                     to={paths.productAlternatives(productId)}

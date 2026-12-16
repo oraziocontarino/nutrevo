@@ -3,11 +3,19 @@
  * session: `useSession()` of business-logic, which reads the auth slice of
  * api-client. There is no administration panel here to guard — it is web-only.
  *
- * **It does not navigate.** A private screen *contains* the invitation to sign
- * in: pushing the sign-in card over the top would make the reader lose their
- * place, which is what made «la cronologia dice che non sono loggato» feel like
- * a bug rather than a door. `signInTitle` says what this particular screen is
- * holding, so the invitation is never the same empty sentence twice.
+ * **It sends an anonymous reader to the sign-in screen.** It used to draw the
+ * invitation in place instead, and that was right while the private
+ * destinations were still *visible* to a guest: pressing one and being thrown
+ * at a form made the reader lose their place. They are not visible any more —
+ * «I miei prodotti» is simply not in the bar without a session
+ * (`Navigation.tsx`) — so the only way to arrive here signed out is a deep link
+ * or a link followed on purpose, and landing on the door one has just knocked
+ * at is the right answer, not an ambush.
+ *
+ * **The navigation happens in an effect, never during the render.** Calling
+ * `navigate` while React is rendering changes another component's state in the
+ * middle of a render pass; react-navigation warns about it and the result is
+ * undefined. So the render returns `null` and the effect does the moving.
  *
  * **The guard is the mounting.** The hooks of `/api/me/*` query as soon as they
  * are mounted, so an anonymous reader must never reach a render that mounts one:
@@ -18,30 +26,36 @@
  * the prop keeps that shape.
  *
  * While the stored session is being read back out of the secure store, the status
- * is neither signed in nor signed out: showing the invitation then would throw
- * out a reader who is in fact signed in, so the guard waits.
+ * is neither signed in nor signed out: sending somebody away then would throw out
+ * a reader who is in fact signed in, so the guard waits.
  */
-import type { ReactElement } from "react";
+import { useEffect, type ReactElement } from "react";
 import { Spinner } from "@nutrevo/design-system/mobile";
 import { useSession } from "@nutrevo/business-logic";
 import { it } from "../i18n/it";
-import { SignInInvitation } from "./SignInInvitation";
+import { useAppNavigation } from "./routes";
 
 export type RequireAuthProps = {
-  /** What is behind the door, for whoever is not signed in. */
-  readonly signInTitle: string;
   /** Called only once there is a session: nothing below it mounts before then. */
   readonly children: () => ReactElement;
 };
 
-export function RequireAuth({ signInTitle, children }: RequireAuthProps) {
+export function RequireAuth({ children }: RequireAuthProps) {
+  const navigation = useAppNavigation();
   const { isAuthenticated, isLoading } = useSession();
+  const isBarred = !isLoading && !isAuthenticated;
+
+  useEffect(() => {
+    if (isBarred) {
+      navigation.navigate("Login");
+    }
+  }, [isBarred, navigation]);
 
   if (isLoading) {
     return <Spinner label={it.app.loading} />;
   }
   if (!isAuthenticated) {
-    return <SignInInvitation title={signInTitle} />;
+    return null;
   }
   return children();
 }

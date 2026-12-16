@@ -20,8 +20,14 @@
  * where the thing is done, because somebody looking for them has to find an
  * answer and not a blank. See the report.
  *
- * Signed out, the invitation comes first and the private entries are simply not
- * drawn: a link that answers «accedi prima» is a trap, not a feature.
+ * **Signed out, this page is still a real page, and it holds exactly what does
+ * not need an account**: the method and the theme. Everything that speaks of
+ * *the reader's* account goes away with the account — preferenze, «Esci», the
+ * «Hai effettuato l'accesso come» line, and the two «Dal sito» rows too: they
+ * say where *your* password and *your* linked providers are changed, which is
+ * an answer to a question a guest has not asked. There is no invitation to sign
+ * in either: «Accedi» is a destination of the bar now, and saying it twice on
+ * the same screen as the thing one came for is noise.
  */
 import { StyleSheet, View } from "react-native";
 import {
@@ -34,7 +40,6 @@ import { spacing } from "@nutrevo/design-system/tokens";
 import { useLogout, useSession } from "@nutrevo/business-logic";
 import { it } from "../i18n/it";
 import { useAppNavigation } from "../shell/routes";
-import { SignInInvitation } from "../shell/SignInInvitation";
 import { useAppTheme } from "../shell/ThemeProvider";
 import {
   DefinitionRow,
@@ -60,43 +65,43 @@ export function ProfileScreen() {
         description={it.profile.description}
       />
 
-      {isAuthenticated ? (
-        user === null ? null : (
-          <Paragraph>{`${it.profile.signedInAs} ${user.displayName}`}</Paragraph>
-        )
-      ) : (
-        <SignInInvitation title={it.auth.profileTitle} />
+      {!isAuthenticated || user === null ? null : (
+        <Paragraph>{`${it.profile.signedInAs} ${user.displayName}`}</Paragraph>
       )}
 
-      <Section title={it.profile.sectionAccount}>
-        {isAuthenticated ? (
-          <Button
-            variant="secondary"
-            onPress={() => {
-              navigation.navigate("Preferences");
-            }}
-          >
-            {it.nav.preferences}
-          </Button>
-        ) : null}
+      {isAuthenticated ? (
+        <>
+          <Section title={it.profile.sectionAccount}>
+            <Button
+              variant="secondary"
+              onPress={() => {
+                navigation.navigate("Preferences");
+              }}
+            >
+              {it.nav.preferences}
+            </Button>
 
-        {/*
-         * Not buttons: there is nothing to press. They are the two lines that
-         * tell whoever is looking where the thing is done, and a disabled
-         * button would say the same while looking broken.
-         */}
-        <DefinitionRow
-          label={it.profile.passwordOnWebsite}
-          value={it.profile.onWebsite}
-        />
-        <DefinitionRow
-          label={it.profile.providersOnWebsite}
-          value={it.profile.onWebsite}
-        />
-        <Paragraph tone="muted">{it.profile.onWebsiteDescription}</Paragraph>
-      </Section>
+            {/*
+             * Not buttons: there is nothing to press. They are the two lines
+             * that tell whoever is looking where the thing is done, and a
+             * disabled button would say the same while looking broken.
+             */}
+            <DefinitionRow
+              label={it.profile.passwordOnWebsite}
+              value={it.profile.onWebsite}
+            />
+            <DefinitionRow
+              label={it.profile.providersOnWebsite}
+              value={it.profile.onWebsite}
+            />
+            <Paragraph tone="muted">
+              {it.profile.onWebsiteDescription}
+            </Paragraph>
+          </Section>
 
-      <Divider />
+          <Divider />
+        </>
+      ) : null}
 
       <Section title={it.profile.sectionApp}>
         <Button

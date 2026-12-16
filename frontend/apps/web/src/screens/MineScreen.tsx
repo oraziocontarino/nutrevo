@@ -11,15 +11,14 @@
  * page. RAC mounts only the selected panel, so only one of the two lists is
  * ever fetched.
  *
- * The sign-in invitation sits inside each panel rather than around the whole
- * screen: the tabs stay usable, and the sentence says which list is behind the
- * door.
+ * The screen is private as a whole — both lists are the reader's own — so the
+ * guard is on the routes in `router.tsx` and not inside the panels: a guest
+ * never gets here, and two tabs over an empty room were never worth drawing.
  */
 import { useLocation, useNavigate } from "react-router-dom";
 import { Tabs } from "@nutrevo/design-system/web";
 import { it } from "../i18n/it";
 import { paths } from "../app/paths";
-import { RequireAuth } from "../app/guards";
 import { ScreenHeader } from "../components/ProductCard";
 import { FavoritesScreen } from "./FavoritesScreen";
 import { HistoryScreen } from "./HistoryScreen";
@@ -50,20 +49,12 @@ export function MineScreen() {
           {
             id: HISTORY,
             label: it.nav.history,
-            content: (
-              <RequireAuth signInTitle={it.auth.historyTitle}>
-                <HistoryScreen showHeader={false} />
-              </RequireAuth>
-            ),
+            content: <HistoryScreen showHeader={false} />,
           },
           {
             id: FAVORITES,
             label: it.nav.favorites,
-            content: (
-              <RequireAuth signInTitle={it.auth.favoritesTitle}>
-                <FavoritesScreen showHeader={false} />
-              </RequireAuth>
-            ),
+            content: <FavoritesScreen showHeader={false} />,
           },
         ]}
       />

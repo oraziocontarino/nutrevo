@@ -1,9 +1,10 @@
 /**
  * Preferiti — the products set aside, with the way to take one off again.
  *
- * One of the two tabs of «I miei prodotti». `RequireAuth` wraps the body and
- * does not mount it without a session — see the note in `shell/guards.tsx` —
- * and what an anonymous reader gets is the invitation naming *this* list.
+ * One of the two tabs of «I miei prodotti», which a guest cannot reach from the
+ * bar. `RequireAuth` wraps the body and does not mount it without a session —
+ * see the note in `shell/guards.tsx` — and somebody arriving here by deep link
+ * is taken to the sign-in screen.
  *
  * The frame and the heading belong to `MineScreen`: this is a panel, not a
  * screen of its own.
@@ -25,11 +26,7 @@ import { ProductRow } from "../components/ProductRow";
 import { Section } from "../components/Screen";
 
 export function FavoritesScreen() {
-  return (
-    <RequireAuth signInTitle={it.auth.favoritesTitle}>
-      {() => <FavoritesList />}
-    </RequireAuth>
-  );
+  return <RequireAuth>{() => <FavoritesList />}</RequireAuth>;
 }
 
 function FavoritesList() {

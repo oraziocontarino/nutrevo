@@ -9,9 +9,9 @@
  * no React Native. (It is not emitted into theme.css: a `d` attribute is not a
  * custom property.)
  *
- * Why no icon library: fifteen glyphs are a few hundred bytes of strings. A
- * dependency that ships ten thousand icons so that we may use fifteen is weight
- * the reader downloads.
+ * Why no icon library: a handful of glyphs are a few hundred bytes of strings.
+ * A dependency that ships ten thousand icons so that we may use seventeen is
+ * weight the reader downloads.
  *
  * The rules every glyph here obeys, so that one <svg> wrapper fits them all:
  *   - a 24×24 viewBox;
@@ -41,6 +41,7 @@ export const ICON_NAMES = [
   "check",
   "sun",
   "moon",
+  "login",
   "logout",
 ] as const;
 
@@ -110,6 +111,23 @@ export const iconPaths: Readonly<Record<IconName, readonly string[]>> = {
     "M17.7 6.3l1.4-1.4",
   ],
   moon: ["M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"],
+  /*
+   * A door with an arrow through it, twice. `login` is the exact mirror of
+   * `logout` across the middle of the square (x becomes 24-x, every arc sweep
+   * flipped): the door is on the left and the arrow leaves it pointing left,
+   * where `logout` has the door on the right and the arrow pointing right.
+   *
+   * Mirroring rather than inventing a second shape is the point. Signing in and
+   * signing out are one pair, and a pair is recognised by the fact that the two
+   * halves are the same drawing turned round; two unrelated glyphs would have to
+   * be learned one at a time. It also keeps the two apart from `user`, which is
+   * what the fourth and fifth entries of the navigation used to share.
+   */
+  login: [
+    "M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3",
+    "M14 17l-5-5 5-5",
+    "M9 12H21",
+  ],
   logout: [
     "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3",
     "M10 17l5-5-5-5",

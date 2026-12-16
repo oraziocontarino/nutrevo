@@ -25,10 +25,27 @@ describe("the icon set", () => {
       "check",
       "sun",
       "moon",
+      "login",
       "logout",
     ]) {
       expect(ICON_NAMES).toContain(name);
     }
+  });
+
+  /*
+   * Signing in and signing out sit next to each other in the navigation of a
+   * guest — «Accedi» in the fourth slot, «Profilo» in the fifth — and before
+   * `login` existed the fourth slot borrowed `user` from the fifth. Two
+   * adjacent entries drawn with the same glyph are one entry to the corner of
+   * the eye, which is how a navigation bar is read. So: the two exist, and they
+   * are different drawings.
+   */
+  it("tells signing in apart from signing out, and both from the person", () => {
+    for (const name of ["login", "logout", "user"]) {
+      expect(ICON_NAMES).toContain(name);
+    }
+    expect(iconPaths.login).not.toEqual(iconPaths.logout);
+    expect(iconPaths.login).not.toEqual(iconPaths.user);
   });
 
   it("is closed: the table and the name list say the same thing", () => {

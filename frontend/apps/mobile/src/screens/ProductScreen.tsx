@@ -205,20 +205,17 @@ export function ProductScreen({ route }: Props) {
                 )}
                 size="lg"
               />
+              {/*
+               * Signed out there is no star and nothing in its place. The
+               * button that used to stand here said «Accedi per salvarlo nei
+               * preferiti»: an invitation to sign in, on a sheet somebody
+               * opened to read a score. «Accedi» is a destination of the bar
+               * now, so a reader who wants an account knows where it is, and
+               * this card stays about the product.
+               */}
               {isAuthenticated ? (
                 <FavoriteAction productId={productId} />
-              ) : (
-                // Niente stella che non fa nulla: un invito ad accedere, che
-                // dice anche a che cosa serve accedere.
-                <Button
-                  variant="secondary"
-                  onPress={() => {
-                    navigation.navigate("Login");
-                  }}
-                >
-                  {it.product.favoriteSignedOut}
-                </Button>
-              )}
+              ) : null}
               <Button
                 variant="secondary"
                 onPress={() => {

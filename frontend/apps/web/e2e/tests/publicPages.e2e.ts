@@ -67,13 +67,18 @@ test("a visitor with no session reads a product sheet and stays on it", async ({
     page.getByRole("heading", { name: words.login.title }),
   ).toHaveCount(0);
 
-  // No star that would do nothing: an invitation to sign in, instead.
+  // No star that would do nothing.
   await expect(
     page.getByRole("button", { name: words.product.addFavorite }),
   ).toHaveCount(0);
+  // As a guest the product sheet offers no way in to the sign in page: signing in
+  // is a destination of the navigation (outside `main`), not a part of the sheet.
+  // Checked as a rule, not as one sentence, so a reworded invitation fails too.
+  const main = page.getByRole("main");
+  await expect(main.locator(`a[href$="${paths.login}"]`)).toHaveCount(0);
   await expect(
-    page.getByRole("link", { name: words.product.favoriteSignedOut }),
-  ).toBeVisible();
+    main.getByRole("button", { name: /accedi|login|registr/i }),
+  ).toHaveCount(0);
 });
 
 test("a visitor with no session reads the alternatives of a product", async ({

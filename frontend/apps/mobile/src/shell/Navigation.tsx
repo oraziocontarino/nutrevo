@@ -13,10 +13,18 @@
  * The **administration panel does not exist here**: approving a proposed change
  * is web-only, and leaving it out is the design, not an omission.
  *
+ * **The fourth slot depends on the session, and only the fourth.** Signed in it
+ * is «I miei prodotti»; signed out it is «Accedi», and the private destination
+ * is not drawn at all. A door that answers «accedi prima» is a trap: either the
+ * entry is there and works, or it is not there. The web rail says the same five
+ * words in the same five places.
+ *
  * **Scansiona is the middle destination and is drawn larger and raised.** The
  * barcode is a first class way in, not the third item of a list, and an odd
  * number of destinations exists so that it can be the middle one — the place a
- * thumb reaches without moving the hand. The same emphasis is in the web rail.
+ * thumb reaches without moving the hand. That is why the session swaps a slot
+ * and never adds or removes one: four destinations would leave the barcode off
+ * centre. The same emphasis is in the web rail.
  *
  * **The bar is the design system's `TabBar`, not react-navigation's.** The
  * navigator keeps the routing and the state; the drawing is ours, which is how
@@ -60,6 +68,7 @@ import { useSession } from "@nutrevo/business-logic";
 import { it } from "../i18n/it";
 import { ApiErrorBridge } from "./ApiErrorBridge";
 import { navigationRef } from "./navigationRef";
+import { useAppNavigation } from "./routes";
 import type { RootStackParamList, TabParamList } from "./routes";
 import { LoginScreen } from "../screens/LoginScreen";
 import { LookupScreen } from "../screens/LookupScreen";
@@ -80,18 +89,73 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 /** The destination whose icon is raised: the middle one, and only that one. */
 const SCAN_KEY = "ScanTab";
 
-/** The five, in the order of the bar. `ScanTab` is third of five on purpose. */
-const destinations: readonly {
-  readonly key: keyof TabParamList;
+/** The slot held open while the stored session is still being read back. */
+const PENDING_KEY = "PendingTab";
+
+/**
+ * One slot of the bar. `target` says what a press means, and the three values
+ * are the three things a slot can be: a destination of the tab navigator, a card
+ * pushed on the root stack, or the placeholder described in `AppTabBar`.
+ */
+type Destination = {
   readonly label: string;
   readonly icon: IconName;
-}[] = [
-  { key: "SearchTab", label: it.nav.search, icon: "search" },
-  { key: "RankingsTab", label: it.nav.rankings, icon: "ranking" },
-  { key: SCAN_KEY, label: it.nav.scan, icon: "scan" },
-  { key: "MineTab", label: it.nav.mine, icon: "history" },
-  { key: "ProfileTab", label: it.nav.profile, icon: "user" },
-];
+} & (
+  | { readonly target: "tab"; readonly key: keyof TabParamList }
+  | { readonly target: "stack"; readonly key: "Login" }
+  | { readonly target: "pending"; readonly key: typeof PENDING_KEY }
+);
+
+/**
+ * The fourth slot, the only one the session decides.
+ *
+ * Signed out it is the sign-in screen, and it is a **card on the root stack**,
+ * not a sixth tab: registering the account screens as destinations would make
+ * the list of `Screen`s change with the session, which remounts the whole tree
+ * and loses every stack. The registration stays fixed; only what the bar draws
+ * moves. Registration for a new reader is not a slot of its own either —
+ * `LoginScreen` already carries the way over to `RegisterScreen`.
+ *
+ * Its glyph is `login`, never `user`: the fifth slot is «Profilo», which is the
+ * person, and two neighbouring tabs drawn the same are one tab to the corner of
+ * the eye. The waiting slot borrows the same glyph rather than `user` for the
+ * same reason — the wait is short, but it is drawn.
+ */
+function sessionDestination(
+  isAuthenticated: boolean,
+  isLoading: boolean,
+): Destination {
+  if (isLoading) {
+    return {
+      target: "pending",
+      key: PENDING_KEY,
+      label: it.app.loading,
+      icon: "login",
+    };
+  }
+  return isAuthenticated
+    ? { target: "tab", key: "MineTab", label: it.nav.mine, icon: "history" }
+    : { target: "stack", key: "Login", label: it.nav.login, icon: "login" };
+}
+
+/** The five, in the order of the bar. `ScanTab` is third of five on purpose. */
+function destinationsFor(
+  isAuthenticated: boolean,
+  isLoading: boolean,
+): readonly Destination[] {
+  return [
+    { target: "tab", key: "SearchTab", label: it.nav.search, icon: "search" },
+    {
+      target: "tab",
+      key: "RankingsTab",
+      label: it.nav.rankings,
+      icon: "ranking",
+    },
+    { target: "tab", key: SCAN_KEY, label: it.nav.scan, icon: "scan" },
+    sessionDestination(isAuthenticated, isLoading),
+    { target: "tab", key: "ProfileTab", label: it.nav.profile, icon: "user" },
+  ];
+}
 
 /** The push from a product sheet, which is the only way into this screen. */
 function ProductAlternativesScreen({
@@ -107,10 +171,22 @@ function ProductAlternativesScreen({
  * outlined disc behind the icon — and where a press becomes a navigation. The
  * accessible name and the selected state are the `Pressable`'s, because the
  * design system's fallback rendering is replaced here, not wrapped.
+ *
+ * **While the stored session is being read back, the fourth slot is drawn empty
+ * and announced as nothing.** During that instant neither list is true, and
+ * either one of them would be a word that changes under the reader's eyes a
+ * frame later — worse for whoever uses a screen reader, who would hear it. The
+ * slot keeps its width, so the bar does not shift and «Scansiona» does not move
+ * off centre; it just holds nothing until there is something true to hold.
  */
 function AppTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
+  // The root stack, for the one slot that pushes a card instead of switching
+  // destination. `navigate` walks up to the parent navigator by itself.
+  const rootNavigation = useAppNavigation();
+  const { isAuthenticated, isLoading } = useSession();
+  const destinations = destinationsFor(isAuthenticated, isLoading);
   const selected = state.routes[state.index];
 
   return (
@@ -123,41 +199,61 @@ function AppTabBar({ state, navigation }: BottomTabBarProps) {
         label: destination.label,
         icon: destination.icon,
       }))}
-      renderItem={({ item, isSelected, style, children }) => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={item.label}
-          accessibilityState={{ selected: isSelected }}
-          onPress={() => {
-            navigation.navigate(item.key);
-          }}
-          style={style}
-        >
-          {item.key === SCAN_KEY ? (
+      renderItem={({ item, isSelected, style, children }) => {
+        const destination = destinations.find(
+          (candidate) => candidate.key === item.key,
+        );
+
+        if (destination === undefined || destination.target === "pending") {
+          return (
             <View
-              accessible={false}
-              style={[
-                styles.scan,
-                {
-                  // The emphasis is the disc, not another colour: whether this
-                  // destination is the current one is already told by the
-                  // indicator bar, the tint and the weight of the label, all
-                  // three of them the `TabBar`'s. One more colour here would
-                  // say the same thing a fourth time, and say it only to
-                  // whoever can see it.
-                  backgroundColor: theme.colors.surfaceSunken,
-                  borderColor: theme.colors.accent,
-                  borderWidth: theme.borderWidths.thick,
-                },
-              ]}
-            >
-              {children}
-            </View>
-          ) : (
-            children
-          )}
-        </Pressable>
-      )}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={style}
+            />
+          );
+        }
+
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={item.label}
+            accessibilityState={{ selected: isSelected }}
+            onPress={() => {
+              if (destination.target === "stack") {
+                rootNavigation.navigate(destination.key);
+                return;
+              }
+              navigation.navigate(destination.key);
+            }}
+            style={style}
+          >
+            {item.key === SCAN_KEY ? (
+              <View
+                accessible={false}
+                style={[
+                  styles.scan,
+                  {
+                    // The emphasis is the disc, not another colour: whether this
+                    // destination is the current one is already told by the
+                    // indicator bar, the tint and the weight of the label, all
+                    // three of them the `TabBar`'s. One more colour here would
+                    // say the same thing a fourth time, and say it only to
+                    // whoever can see it.
+                    backgroundColor: theme.colors.surfaceSunken,
+                    borderColor: theme.colors.accent,
+                    borderWidth: theme.borderWidths.thick,
+                  },
+                ]}
+              >
+                {children}
+              </View>
+            ) : (
+              children
+            )}
+          </Pressable>
+        );
+      }}
     />
   );
 }
@@ -204,6 +300,19 @@ function Tabs() {
   );
 }
 
+/**
+ * The five screens, registered once and for all.
+ *
+ * **This list does not depend on the session, and that is the point.** Adding or
+ * removing a `Screen` while the application is running rebuilds the navigator's
+ * state: the tree remounts, every pushed card is lost, and a reader who was on
+ * the destination that just went away ends up on a route that no longer exists.
+ * Signing in and signing out must cost none of that, so `MineTab` stays
+ * registered even for a guest who cannot see it — `AppTabBar` decides what is
+ * *drawn*, and `RequireAuth` decides what is *mounted*. Drawing and registering
+ * were already two things here, because the bar is ours and arrives through
+ * `tabBar`; this is what that seam was for.
+ */
 function TabsNavigator() {
   return (
     <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={AppTabBar}>

@@ -4,8 +4,9 @@
  * The whole chain is under test: the call is refused, the base query spends the
  * refresh token once, the renewal is refused too, the middleware ends the session
  * and says so, and the error bridge of the shell does the rest. No screen writes a
- * line of that — and no route guard either: a guard now shows the invitation to sign
- * in where the reader already is, it is the ended session that moves them.
+ * line of that. A guard would send the reader to the same page, so the assertion is
+ * on the notice and not on the address: the sentence is the proof that it was the
+ * ended session that moved them.
  */
 import { paths } from "../../src/app/paths";
 import { it as words, translate } from "../../src/i18n/it";

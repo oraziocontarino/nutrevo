@@ -254,6 +254,10 @@ Cinque destinazioni, le stesse su web e mobile: **Cerca**, **Classifiche**, **Sc
 prodotti** (cronologia e preferiti, due schede) e **Profilo** (preferenze, metodo, tema, account). Il
 **pannello di amministrazione** (approvazione delle proposte di modifica) è **solo web**, sotto Profilo.
 
+Le destinazioni sono cinque **in entrambi gli stati della sessione**, e una sola cambia: da ospite «I miei
+prodotti» non c'è e al suo posto, quarta, sta **Accedi**. Restano cinque perché il numero dispari non è
+estetica — è la ragione per cui «Scansiona» può stare in mezzo, dov'è il pollice.
+
 **Scansiona sta in mezzo ed è disegnata più in grande**: è una via d'ingresso di primo livello, non una
 voce come le altre. **Alternative non è una destinazione**: vive dentro la scheda prodotto, perché senza
 un prodotto quella pagina è vuota per definizione — la rotta `/alternative/:productId` resta per i
@@ -265,9 +269,15 @@ non è *nascosto* con una classe ma **rimosso dal layout**, o chi naviga da tast
 invece di una; e il contenuto riserva esattamente l'altezza della barra più la *safe area*, o l'ultima riga
 di ogni pagina resta coperta.
 
-**Una schermata privata contiene l'invito ad accedere, non rimbalza su `/accesso`.** Mandare altrove chi
-non è autenticato gli fa perdere il posto ed è ostile; il riquadro dice **cosa si sta perdendo** («Accedi
-per vedere la tua cronologia») e ricorda da dove si veniva.
+**Da ospite una voce privata non si disegna affatto.** Niente riquadri «Accedi per vedere la tua
+cronologia», niente stella che rimanda al modulo, niente voce di menù che risponde «prima accedi»: una
+porta che si vede e non si apre è un dispetto, e la via d'ingresso sta nella navigazione — la destinazione
+**Accedi** e, accanto, **Registrati**. Chi è autenticato vede le voci private; chi non lo è non sa che
+esistono finché non entra.
+Conseguenza: una rotta privata chiesta **per indirizzo** — un segnalibro, un collegamento vecchio, un deep
+link — manda all'accesso portandosi dietro da dove si veniva, e ci riporta subito dopo. È l'opposto della
+regola che questo file ha avuto fino al 16 dicembre 2026, e il rovesciamento ha una ragione: quella regola
+difendeva chi *cliccava una voce visibile*, e quelle voci ora non ci sono più.
 
 La **scansione del codice a barre** è una via d'ingresso di primo livello, non una comodità: su mobile con la
 fotocamera (`expo-camera`), sul web con `BarcodeDetector` e ripiego sul caricamento di un'immagine. Il

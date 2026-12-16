@@ -57,7 +57,6 @@ export const it = {
     openMenu: "Apri il menù",
     closeMenu: "Chiudi il menù",
     menuTitle: "Menù",
-    accountMenu: "Account",
     buildLabel: (builtAt: string): string => `Build del ${builtAt}`,
   },
   nav: {

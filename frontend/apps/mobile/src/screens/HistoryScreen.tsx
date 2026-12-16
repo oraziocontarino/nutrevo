@@ -3,12 +3,11 @@
  * can delete. The history is user data, kept in the RTK Query cache and never
  * copied into a slice.
  *
- * It is one of the two tabs of «I miei prodotti», so an anonymous reader lands
- * on it: `RequireAuth` wraps the body and **does not mount it** without a
- * session, because `useHistory` asks the server the moment it is mounted and
- * `/api/me/*` without a token is a 401 the reader never asked for. What they get
- * instead is the invitation, with the sentence that names *this* list — the
- * tabs stay usable underneath it.
+ * It is one of the two tabs of «I miei prodotti», which a guest cannot reach
+ * from the bar at all. `RequireAuth` still wraps the body and **does not mount
+ * it** without a session, because `useHistory` asks the server the moment it is
+ * mounted and `/api/me/*` without a token is a 401 the reader never asked for;
+ * somebody arriving here by deep link is taken to the sign-in screen.
  *
  * The frame and the heading belong to `MineScreen`: this is a panel, not a
  * screen of its own, and two scroll views one inside the other is the defect
@@ -31,11 +30,7 @@ import { ProductRow } from "../components/ProductRow";
 import { Section } from "../components/Screen";
 
 export function HistoryScreen() {
-  return (
-    <RequireAuth signInTitle={it.auth.historyTitle}>
-      {() => <HistoryList />}
-    </RequireAuth>
-  );
+  return <RequireAuth>{() => <HistoryList />}</RequireAuth>;
 }
 
 function HistoryList() {

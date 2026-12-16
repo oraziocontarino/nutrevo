@@ -10,6 +10,8 @@
  * field it is about. What is left here is only the drawing.
  *
  * `RequireAuth` wraps the body: the hook reads `/api/me/preferences` on mount.
+ * «Profilo» only draws the way in here with a session, so a guest who arrives
+ * all the same came by deep link, and is taken to the sign-in screen.
  */
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -40,11 +42,7 @@ import { RequireAuth } from "../shell/guards";
 import { Screen, ScreenHeader, Section } from "../components/Screen";
 
 export function PreferencesScreen() {
-  return (
-    <RequireAuth signInTitle={it.auth.preferencesTitle}>
-      {() => <PreferencesForm />}
-    </RequireAuth>
-  );
+  return <RequireAuth>{() => <PreferencesForm />}</RequireAuth>;
 }
 
 function PreferencesForm() {
