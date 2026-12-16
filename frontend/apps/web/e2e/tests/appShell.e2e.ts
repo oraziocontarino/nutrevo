@@ -26,6 +26,7 @@ import {
   anAdminSession,
   aUser,
   baseScenario,
+  loggedOutScenario,
   seedSession,
 } from "../mocks/index";
 import { expect, test } from "./fixtures";
@@ -78,6 +79,49 @@ test("sul telefono c'è la TabBar, il rail no, e il menù si chiude da solo", as
   await expect(page).toHaveURL(paths.method);
   await expect(drawer).toHaveCount(0);
 });
+
+/**
+ * «Scansiona» sta in mezzo, e ci sta in tutt'e due gli stati della sessione.
+ *
+ * Il posto centrale non è estetica: quella voce è disegnata più in grande
+ * perché il codice a barre è una via d'ingresso di primo livello, e il centro
+ * è dove arriva il pollice senza spostare la mano. Le destinazioni sono
+ * quattro, quindi la `TabBar` aggiunge in coda uno spazio di riempimento che
+ * **non è una voce** — ed è per questo che qui si contano i collegamenti, per
+ * ruolo: il riempimento è fuori dall'albero di accessibilità e non deve
+ * comparire in questo conto, oggi né mai.
+ */
+for (const [name, signedIn] of [
+  ["da autenticato", true],
+  ["da ospite", false],
+] as const) {
+  test(`sul telefono le destinazioni restano quattro e «Scansiona» è la centrale, ${name}`, async ({
+    page,
+    mock,
+  }) => {
+    await page.setViewportSize(PHONE);
+    if (signedIn) {
+      await seedSession(page);
+      await mock(baseScenario);
+    } else {
+      await mock(loggedOutScenario);
+    }
+
+    await page.goto(paths.search);
+
+    const navigation = page.getByRole("navigation", {
+      name: words.app.navigation,
+    });
+    const entries = navigation.getByRole("link");
+    await expect(entries).toHaveCount(4);
+    // Terza di quattro: con il riempimento in coda, è lo spazio di mezzo dei
+    // cinque che la barra disegna.
+    await expect(entries.nth(2)).toHaveAccessibleName(words.nav.scan);
+    await expect(entries.nth(3)).toHaveAccessibleName(
+      signedIn ? words.nav.mine : words.nav.login,
+    );
+  });
+}
 
 test("sul telefono l'account sta dietro l'avatar, e anche nel Drawer", async ({
   page,

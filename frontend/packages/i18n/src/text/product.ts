@@ -18,6 +18,8 @@ export const product = {
   rationaleTitle: "Perché questo voto",
   rationaleByAi: "Motivazione scritta dall'AI",
   rationaleByHuman: "Motivazione rivista da una persona",
+  rationaleByEngine:
+    "Valutazione calcolata dal motore, senza motivazione scritta",
   constituentsTitle: "Componenti analitici",
   addFavorite: "Aggiungi ai preferiti",
   removeFavorite: "Togli dai preferiti",

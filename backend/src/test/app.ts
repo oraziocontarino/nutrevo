@@ -16,14 +16,22 @@ export interface TestApp {
   stop(): Promise<void>;
 }
 
-/** A configuration that needs nothing from the machine the test runs on. */
-export function testConfig(): AppConfig {
+/**
+ * A configuration that needs nothing from the machine the test runs on.
+ *
+ * The AI provider is left at its default, which is `none`: a test that wants the
+ * fake catalogue asks for it with `testConfig({ NUTREVO_AI_PROVIDER: "fake" })`, the
+ * same way a machine does. Nothing is invented unless somebody wrote down that they
+ * wanted inventions.
+ */
+export function testConfig(overrides: NodeJS.ProcessEnv = {}): AppConfig {
   return parseConfig({
     NODE_ENV: "test",
     // Never read: `buildApp` is handed an open connection. Present so the shape of
     // the configuration is the real one.
     NUTREVO_MONGO_URI: "mongodb://127.0.0.1:27017/db_nutrevo_unused",
     NUTREVO_APP_DB: "db_nutrevo_unused",
+    ...overrides,
   });
 }
 

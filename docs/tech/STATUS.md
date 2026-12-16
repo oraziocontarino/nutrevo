@@ -8,18 +8,18 @@ Aggiornato il 2026-12-16. Numeri verificati con `npm run verify` sui progetti in
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Impianto       | Monorepo npm workspaces + Nx, 9 progetti. Node 24.16.0. TypeScript 7.0.2 via `nutrevo-tsc`, 6.0.3 per gli strumenti. CI su typecheck/lint/contracts/unit                   |
 | Contratti      | Sorgente di verità in Zod, **33 operazioni** in `contracts/openapi.json`. Motore di punteggio sui sette criteri qui dentro. Filtri del catalogo e giro di accesso. 270 test |
-| Backend        | Fastify + MongoDB: catalogo con filtri nella query, lookup, fornitore AI, proposte e approvazione, **sette rotte di accesso** (registrazione, password, OAuth), limiti sui tentativi. 265 test |
+| Backend        | Fastify + MongoDB: catalogo con filtri nella query, lookup, **tre fornitori AI** (`none` predefinito, `fake`, `http`), proposte e approvazione, **sette rotte di accesso** (registrazione, password, OAuth), limiti sui tentativi. 268 test |
 | api-client     | RTK Query generato dal codegen, `enhanceEndpoints`, rinnovo di sessione, middleware degli errori con whitelist. 65 test                                                   |
 | business-logic | Hook condivisi web/mobile, nessun JSX: filtri serializzabili, form di accesso, specie suggerita. 102 test                                                                 |
-| design-system  | Token più `web/` (react-aria-components) e `mobile/`, nomi in parità. `AppBar`, `Drawer`, `Sheet`, `TabBar`, `Menu`, `Icon`, `FilterChip`, `ChipGroup`, `BarcodeScanner` col mirino. 166 test          |
+| design-system  | Token più `web/` (react-aria-components) e `mobile/`, nomi in parità. `AppBar`, `Drawer`, `Sheet`, `TabBar`, `Menu`, `Icon`, `FilterChip`, `ChipGroup`, `BarcodeScanner` col mirino, `TabBar` a slot dispari. 171 test          |
 | i18n           | Dizionario italiano unico per web e mobile, chiavi dai contratti. 26 test                                                                                                |
-| Web            | Guscio responsive su tre soglie, **quattro destinazioni** più l'account nel menù dell'avatar, area privata completa. Nessun test di unità proprio: lo coprono **55 percorsi end-to-end** Playwright con API finte |
+| Web            | Guscio responsive su tre soglie, **quattro destinazioni** più lo slot di riempimento che tiene «Scansiona» al centro, account nel menù dell'avatar, area privata completa. Nessun test di unità proprio: lo coprono **58 percorsi end-to-end** Playwright con API finte |
 | Mobile         | Expo, stessi hook e stessa architettura dell'informazione. Nessun test di unità proprio                                                                                  |
 | Infra          | `infra/compose.yaml` (nginx **8445 in TLS**, backend 127.0.0.1:3002), `tools/stack`, Mongo condiviso `db_nutrevo`                                                        |
 | Documentazione | `README.md`, `CLAUDE.md`, `docs/tech/API.md`, undici skill in `.claude/skills/`                                                                                          |
 
-**Totale:** 894 test di unità verdi su sei progetti (contracts 270, backend 265, design-system 166,
-business-logic 102, api-client 65, i18n 26), 55 percorsi end-to-end, `npm run verify` verde per intero.
+**Totale:** 902 test di unità verdi su sei progetti (contracts 270, backend 268, design-system 171,
+business-logic 102, api-client 65, i18n 26), 58 percorsi end-to-end, `npm run verify` verde per intero.
 Il deploy è stato riacceso e risonato: guscio, catalogo, classifiche, filtri, registrazione, limiti sui
 tentativi, revoca delle sessioni e giro OAuth completo rispondono come devono.
 
@@ -246,6 +246,47 @@ Due cose imparate, che valgono oltre questa ondata:
   sono l'inizio di una deriva: sono diventati i token `onCamera` e `cameraVeil`, uguali nei due temi, e
   quell'uguaglianza *è* la dichiarazione di che cosa sono.
 
+## Il finto smette di rispondere alle persone
+
+Alla domanda «la ricerca via scansione cosa restituisce oggi?» la risposta onesta era: per i dieci
+prodotti seminati un risultato vero, per **tutto il resto tre prodotti inventati**, sempre gli stessi,
+qualunque scatola si inquadri. Il fornitore finto rispondeva anche a chi usava l'applicazione.
+
+- **Un terzo fornitore, `none`, ed è il predefinito.** Il finto resta — è deterministico, serve ai test
+  e allo sviluppo, ed è il motivo per cui il progetto gira senza spendere — ma non è più lui a parlare
+  con una persona. `none` cerca e non trova: `not_found`, che nel contratto esiste già e non è un
+  guasto. Predefinito perché, avviando il backend senza configurazione, il male minore è non trovare
+  nulla, non inventare.
+- **`rationaleSource` guadagna `engine`.** Una valutazione calcolata dal motore senza una riga scritta
+  dall'AI non è né `ai` né `human`, e scrivere `"ai"` sarebbe una bugia nel database. La decisione di
+  realizzazione vale più del valore in sé: l'origine è un **campo del fornitore**, non un `if` al punto
+  in cui si salva. Chi salva non deve sapere chi gli ha risposto — e una valutazione `engine` a cui un
+  amministratore corregge un criterio non diventa `ai` per distrazione.
+- **L'attesa dice perché è lunga.** `pending` *è* il segnale che il catalogo non conosceva il prodotto,
+  quindi la frase dice quello: «È la prima volta che qualcuno cerca questo prodotto». È l'unica
+  risposta alla domanda che si fa chi guarda girare una rotella.
+- **Le parole descrivono l'esito, non il meccanismo.** «Non siamo riusciti a trovarlo *sul web*»
+  raccontava un lavoro che senza licenza non avviene, e chi legge non ha modo di accorgersene. Via
+  anche le promesse: «Cerca sul web con l'AI» era un bottone che il web non apre. Due frasi per il «non
+  trovato» e non una, perché il passo successivo è diverso: chi ha scritto una descrizione può
+  riscriverla, a chi ha inquadrato una scatola quel consiglio non dice niente — il codice è stato letto
+  bene — e l'unica strada utile è il catalogo.
+- **«Scansiona» torna al centro.** Con quattro destinazioni la barra del telefono riceve in coda uno
+  slot di riempimento, così gli slot restano dispari. Non è una voce: niente etichetta, niente icona,
+  `aria-hidden`, fuori dal percorso di tabulazione — un tab vuoto e senza nome letto da uno screen
+  reader sarebbe peggio del disallineamento che risolve. La regola sta dove si costruiscono gli slot, e
+  si disfa da sé se le destinazioni tornano dispari.
+
+Due cose imparate:
+
+- **Un agente che si ferma vale più di un agente che improvvisa.** Il tipo che distingue «cercato
+  scrivendo» da «cercato inquadrando» era dichiarato dentro il componente web, e il telefono non può
+  importare da un'altra app. Il junior si è fermato e ha chiesto dove metterlo invece di ridichiararlo:
+  due tipi gemelli sarebbero passati da ogni controllo e sarebbero divergiti al primo valore nuovo.
+- **La staffetta fra due attese è un difetto che solo l'uso mostra.** Fra «Codice rilevato» e il
+  pannello della ricerca comparivano per un istante due rotelle. Non lo vedeva nessun test, perché
+  nessun test guarda quanti spinner ci sono insieme.
+
 ## Storico
 
 Un commit per tappa, dal primo all'ultimo.
@@ -263,3 +304,4 @@ Un commit per tappa, dal primo all'ultimo.
 | tre difetti che solo il deploy acceso poteva mostrare          | Confine documento/contratto, origine pubblica dell'OAuth, redirect confinato, variabili inoltrate |
 | da ospite le voci private spariscono dalla navigazione         | Slot 4 «Accedi», guardie che reindirizzano e tornano, glifo `login`, `Menu` senza `label` muta    |
 | account nel menù dell'avatar, fotocamera che parte da sola | Barra a quattro voci, mirino con velo e angoli, scansione automatica, token `onCamera` |
+| il finto smette di rispondere alle persone | Fornitore `none` predefinito, `rationaleSource: engine`, attesa e «non trovato» che non promettono il web, slot dispari |

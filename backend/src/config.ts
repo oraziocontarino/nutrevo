@@ -18,8 +18,20 @@
  */
 import { z } from "zod";
 
-/** How the AI is reached. Without a key the fake provider answers, and that is fine. */
-export const AI_PROVIDERS = ["fake", "http"] as const;
+/**
+ * How the AI is reached.
+ *
+ * `none` is the default, and it is the only honest answer when no licence has been
+ * bought: a search finds nothing, the lookup ends `not_found`, and nobody is shown a
+ * product that does not exist. `fake` answers from a small local catalogue and is
+ * what development and the tests run on — deterministic, free, and never pointed at
+ * a real person. `http` is the real provider, and it needs a key.
+ *
+ * The default is `none` rather than `fake` on purpose: if somebody boots the service
+ * without configuration, the worst that happens is that nothing is found, not that
+ * invented products are served as real ones.
+ */
+export const AI_PROVIDERS = ["none", "fake", "http"] as const;
 
 /**
  * How the identity providers are reached.
@@ -449,7 +461,7 @@ export function parseConfig(source: NodeJS.ProcessEnv): AppConfig {
   }
 
   const ai: AiConfig = {
-    provider: env.NUTREVO_AI_PROVIDER ?? "fake",
+    provider: env.NUTREVO_AI_PROVIDER ?? "none",
     baseUrl: env.NUTREVO_AI_BASE_URL,
     model: env.NUTREVO_AI_MODEL,
     apiKey: env.NUTREVO_AI_API_KEY,
@@ -457,7 +469,8 @@ export function parseConfig(source: NodeJS.ProcessEnv): AppConfig {
 
   if (ai.provider === "http" && ai.apiKey === undefined) {
     throw new ConfigError(
-      "NUTREVO_AI_PROVIDER=http needs NUTREVO_AI_API_KEY. Without a key leave it on `fake`.",
+      "NUTREVO_AI_PROVIDER=http needs NUTREVO_AI_API_KEY. Without a key leave it on " +
+        "`none`, or on `fake` for development.",
     );
   }
 

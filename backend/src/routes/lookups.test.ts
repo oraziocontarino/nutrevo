@@ -12,7 +12,6 @@ import {
   type LookupFailureReason,
 } from "@nutrevo/contracts";
 import { ensureIndexes } from "../plugins/indexes.js";
-import { parseConfig } from "../config.js";
 import {
   createFakeAiProvider,
   FAKE_INVALID_ANSWER_QUERY,
@@ -22,13 +21,17 @@ import {
 import { AppError } from "../plugins/errorHandler.js";
 import { aProduct, anEvaluation } from "../test/factories.js";
 import { signIn } from "../test/auth.js";
-import { startTestApp, type TestApp } from "../test/app.js";
+import { startTestApp, testConfig, type TestApp } from "../test/app.js";
 import type { AiProvider } from "../services/ai/index.js";
 
 let harness: TestApp;
 
 beforeAll(async () => {
-  harness = await startTestApp();
+  // This whole file is about what the AI does, so it asks for the fake catalogue
+  // explicitly: the default provider is `none`, which answers nothing.
+  harness = await startTestApp({
+    config: testConfig({ NUTREVO_AI_PROVIDER: "fake" }),
+  });
 }, 120_000);
 
 afterAll(async () => {
@@ -78,6 +81,7 @@ describe("createLookup: the catalogue is asked first", () => {
     const forbidden: AiProvider = {
       name: "forbidden",
       model: "none",
+      rationaleSource: "ai",
       searchProduct: refuses,
       extractRecipe: refuses,
       writeRationale: refuses,
@@ -391,10 +395,8 @@ describe("the cost guard", () => {
     // Two searches per window, so the third one is refused. The limit is read from
     // the configuration, not written into the service.
     const limited = await startTestApp({
-      config: parseConfig({
-        NODE_ENV: "test",
-        NUTREVO_MONGO_URI: "mongodb://127.0.0.1:27017/db_nutrevo_unused",
-        NUTREVO_APP_DB: "db_nutrevo_unused",
+      config: testConfig({
+        NUTREVO_AI_PROVIDER: "fake",
         NUTREVO_LOOKUP_RATE_LIMIT: "2",
       }),
     });
@@ -424,10 +426,8 @@ describe("the cost guard", () => {
 
   it("counts the window per user, so one caller cannot spend another's", async () => {
     const limited = await startTestApp({
-      config: parseConfig({
-        NODE_ENV: "test",
-        NUTREVO_MONGO_URI: "mongodb://127.0.0.1:27017/db_nutrevo_unused",
-        NUTREVO_APP_DB: "db_nutrevo_unused",
+      config: testConfig({
+        NUTREVO_AI_PROVIDER: "fake",
         NUTREVO_LOOKUP_RATE_LIMIT: "1",
       }),
     });
@@ -547,6 +547,7 @@ describe("a search that broke is not a product that does not exist", () => {
     const breaks: AiProvider = {
       name: fake.name,
       model: fake.model,
+      rationaleSource: fake.rationaleSource,
       searchProduct: fake.searchProduct.bind(fake),
       writeRationale: fake.writeRationale.bind(fake),
       extractRecipe: () => {

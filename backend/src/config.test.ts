@@ -60,8 +60,11 @@ describe("parseConfig", () => {
     ).toThrow(/NUTREVO_AI_API_KEY/);
   });
 
-  it("falls back to the fake ai provider, so the project works without a key", () => {
-    expect(parseConfig({ ...credentials }).ai.provider).toBe("fake");
+  it("falls back to no ai provider at all, rather than to invented products", () => {
+    // The worst an unconfigured boot can do is find nothing. Serving the fake
+    // catalogue to a real person would be worse, so the default is `none` and a
+    // machine that wants the fake asks for it.
+    expect(parseConfig({ ...credentials }).ai.provider).toBe("none");
   });
 
   it("reads an empty variable as «not set» rather than as an empty value", () => {

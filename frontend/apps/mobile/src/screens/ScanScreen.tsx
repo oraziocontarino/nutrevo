@@ -137,8 +137,16 @@ export function ScanScreen() {
         ) : null}
       </Section>
 
+      {/*
+        La staffetta fra la scheda «Codice rilevato» e il pannello, esclusiva nei
+        due versi come sul web: finché l'attesa è quella del codice appena letto
+        il pannello non si disegna, perché il suo stato `submitting` ha una
+        rotella propria e sarebbe la seconda.
+      */}
       <Section>
-        <LookupPanel state={lookup} onReset={startOver} />
+        {isSearchingFromCode ? null : (
+          <LookupPanel state={lookup} onReset={startOver} origin="scan" />
+        )}
       </Section>
 
       {canStartOver ? (

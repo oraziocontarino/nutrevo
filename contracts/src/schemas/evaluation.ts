@@ -390,10 +390,11 @@ export const EvaluationSchema = z
     }),
     rationale: z.string().min(1).openapi({
       description:
-        "The reasoning in plain words. Written by the AI, or by a human after an approved edit. It explains the score, it does not decide it.",
+        "The reasoning in plain words. Written by the AI, by a human after an approved edit, or stated by the engine itself when no AI answered. It explains the score, it does not decide it.",
     }),
-    rationaleSource: z.enum(["ai", "human"]).openapi({
-      description: "Who wrote the reasoning",
+    rationaleSource: z.enum(["ai", "human", "engine"]).openapi({
+      description:
+        "Who wrote the reasoning: the AI, a person, or the scoring engine itself — `engine` means the grade was computed and nobody wrote a sentence about it",
       example: "ai",
     }),
     scoringVersion: z.string().min(1).openapi({

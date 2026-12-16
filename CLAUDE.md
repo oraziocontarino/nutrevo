@@ -113,7 +113,20 @@ Dettagli: skill `nutrevo-contracts`.
   progetto e sono fuori dalla nostra portata: `tools/stack mongo-init` le **chiede al momento** e serve un
   terminale. La password dell'utente applicativo sta solo in `infra/.env`, ignorato da git.
 - **L'AI si chiama solo dal backend**, dietro l'interfaccia `AiProvider`. Il frontend non conosce né
-  fornitore né chiave. Senza chiave il progetto funziona lo stesso: parte il fornitore finto.
+  fornitore né chiave. Tre fornitori: **`none`** (il predefinito), **`fake`** e **`http`**.
+  **Il finto non risponde mai a una persona vera.** È deterministico e serve ai test e allo sviluppo, ma
+  il suo catalogo di tre voci, servito a chi scansiona una scatola, è un prodotto inventato presentato
+  come trovato — che è peggio di nessun prodotto. Senza licenza gira `none`: cerca davvero, non trova
+  niente, e l'esito è `not_found`, che nel contratto esiste già e **non è un guasto**.
+  Conseguenza sul dominio: `rationaleSource` vale `ai`, `human` o **`engine`**. Una valutazione calcolata
+  dal motore senza una riga scritta dall'AI non è né l'una né l'altra, e scrivere `"ai"` sarebbe una
+  bugia nel database. Ogni fornitore **dichiara da sé** che origine ha ciò che produce: chi salva non
+  deve sapere chi gli ha risposto.
+- **Non dire mai all'utente una cosa che non è successa.** Le parole dell'interfaccia descrivono
+  **l'esito**, non il meccanismo né il luogo in cui abbiamo guardato: «non l'abbiamo trovato», non «non
+  l'abbiamo trovato sul web», perché senza licenza il web non è stato letto affatto e chi legge non ha
+  modo di accorgersene. Vale anche per le promesse: niente «cerca sul web con l'AI» su un bottone che,
+  oggi, il web non lo apre.
 - **Niente segreti nei file tracciati,** nei log o nei rapporti: arrivano da `infra/.env` (modo 600,
   ignorato) o da `infra/secrets/`.
 - **Versioni fissate** in `package.json` (niente `^`). Un aggiornamento maggiore è una decisione: fermarsi e
@@ -262,11 +275,15 @@ cui la barra ne ha quattro e non cinque. **Sul telefono il tab «Profilo» resta
 nativa il tab account è la convenzione e non c'è una barra in alto dove mettere un avatar: è l'unico
 punto in cui le due superfici divergono di proposito.
 
-**Scansiona è disegnata più in grande e rialzata**: è una via d'ingresso di primo livello, non una voce
-come le altre. Con quattro voci è la terza, quindi appena a destra del centro — non più esattamente in
-mezzo come quando erano cinque, e lo accettiamo perché il pollice destro sta a destra del centro. Questa
-riga sostituisce la regola del «numero dispari», vera fino al 16 dicembre 2026 e vera solo finché
-l'account occupava uno slot. **Alternative non è una destinazione**: vive dentro la scheda prodotto,
+**Scansiona è disegnata più in grande e rialzata, e sta al centro della barra**: è una via d'ingresso di
+primo livello, non una voce come le altre. Il centro non è negoziabile, quindi **gli slot della barra sono
+sempre in numero dispari**: quando le destinazioni sono pari — oggi quattro — la barra del telefono riceve
+in coda uno **slot di riempimento**. Occupa la larghezza di una voce e non è una voce: niente etichetta,
+niente icona, `aria-hidden`, non raggiungibile da tastiera, perché un tab vuoto e senza nome letto da uno
+screen reader sarebbe peggio del disallineamento che risolve. La regola sta dove si costruiscono gli slot,
+non in un `if` nel JSX: se le destinazioni tornano dispari il riempimento sparisce da sé. Sul rail
+verticale non esiste, perché lì il centro non vuol dire niente. **Alternative non è una destinazione**:
+vive dentro la scheda prodotto,
 perché senza un prodotto quella pagina è vuota per definizione — la rotta `/alternative/:productId`
 resta per i collegamenti.
 

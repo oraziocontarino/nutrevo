@@ -136,6 +136,7 @@ export function createReviewEditService(
 
       const applied = applyChanges(scoreProduct(scorable), edit.changes, {
         rationale: current.rationale,
+        rationaleSource: current.rationaleSource,
       });
 
       if (applied.recipeChanged) {

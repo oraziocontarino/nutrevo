@@ -1,9 +1,9 @@
 /**
  * Which provider answers, and the ledger every call is written to.
  *
- * `createAiProvider` reads the configuration and hands back the fake or the real one.
- * Without a key the fake answers and the project works — that is the whole point of
- * the default, and it is why nothing above this file knows which one it is talking to.
+ * `createAiProvider` reads the configuration and hands back one of three: the one that
+ * answers nothing (`none`, the default), the deterministic fake of development and the
+ * tests, or the real one. Nothing above this file knows which it is talking to.
  *
  * `withAiCallLedger` wraps whichever it is and writes one row of `nv_ai_calls` per
  * call: provider, model, operation, how long it took, how it went, and the cost when
@@ -18,6 +18,7 @@ import type {
 } from "../../repositories/index.js";
 import { createFakeAiProvider } from "./fakeAiProvider.js";
 import { createHttpAiProvider } from "./httpAiProvider.js";
+import { createNoneAiProvider } from "./noneAiProvider.js";
 import type { AiProvider } from "./aiProvider.js";
 
 export type {
@@ -29,6 +30,7 @@ export type {
 export { parseAiAnswer, toCandidates } from "./aiProvider.js";
 export { createFakeAiProvider } from "./fakeAiProvider.js";
 export { createHttpAiProvider } from "./httpAiProvider.js";
+export { createNoneAiProvider, engineRationale } from "./noneAiProvider.js";
 
 /** How a thrown failure is filed in the ledger. */
 export function outcomeOf(error: unknown): AiOutcome {
@@ -98,6 +100,7 @@ export function withAiCallLedger(
   return {
     name: provider.name,
     model: provider.model,
+    rationaleSource: provider.rationaleSource,
     searchProduct: async (query) =>
       record("searchProduct", () => provider.searchProduct(query)),
     extractRecipe: async (candidate) =>
@@ -112,8 +115,8 @@ export function withAiCallLedger(
 /**
  * The provider the configuration asks for, already writing to the ledger.
  *
- * `fake` is the default and needs nothing. `http` needs a key, and the configuration
- * has already refused to boot without one — the check here is the second lock, so a
+ * `none` and `fake` need nothing. `http` needs a key, and the configuration has
+ * already refused to boot without one — the check here is the second lock, so a
  * provider is never built half configured.
  */
 export function createAiProvider(
@@ -121,8 +124,13 @@ export function createAiProvider(
   aiCalls: AiCallRepository,
   onLedgerError?: (error: unknown) => void,
 ): AiProvider {
-  if (config.ai.provider === "fake") {
-    return withAiCallLedger(createFakeAiProvider(), {
+  if (config.ai.provider === "none" || config.ai.provider === "fake") {
+    const provider =
+      config.ai.provider === "none"
+        ? createNoneAiProvider()
+        : createFakeAiProvider();
+
+    return withAiCallLedger(provider, {
       aiCalls,
       ...(onLedgerError === undefined ? {} : { onLedgerError }),
     });

@@ -6,11 +6,25 @@ export const lookup = {
   formBarcodeLabel: "Codice a barre (facoltativo)",
   formSpeciesLabel: "Animale",
   speciesPlaceholder: "Scegli l'animale",
-  submit: "Cerca sul web",
+  submit: "Avvia la ricerca",
   submitting: "Invio in corso",
-  pendingTitle: "Sto cercando sul web",
+  /**
+   * L'attesa, e il perché dell'attesa.
+   *
+   * Lo stato `pending` **è** il segnale che il catalogo non conosceva il
+   * prodotto: il backend lo scrive solo quando la risposta immediata non c'è.
+   * Quindi la frase dice quella cosa lì — è la prima volta che questo prodotto
+   * viene chiesto — perché è l'unica risposta alla domanda che si fa chi guarda
+   * una rotella girare: «perché ci mette tanto?».
+   *
+   * Quello che la frase **non** dice è dove stiamo guardando. «Leggiamo le
+   * pagine del produttore» era una promessa: senza licenza della ricerca
+   * assistita nessuna pagina viene letta, e una frase che racconta un lavoro
+   * che non sta avvenendo è una bugia detta a chi aspetta.
+   */
+  pendingTitle: "È la prima volta che qualcuno cerca questo prodotto",
   pendingDescription:
-    "Leggiamo le pagine del produttore, estraiamo la ricetta e la valutiamo. Ci vuole qualche decina di secondi: puoi restare qui.",
+    "Non ce l'abbiamo ancora in catalogo, quindi lo stiamo cercando da zero: ci vogliono alcune decine di secondi. Puoi restare su questa pagina, il risultato compare qui appena è pronto.",
   pendingSpinner: "Ricerca in corso",
   resolvedTitle: "Prodotto trovato",
   resolvedDescription: "Abbiamo la ricetta e la valutazione.",
@@ -25,9 +39,25 @@ export const lookup = {
   noneDescription:
     "Se nessuno corrisponde, riprendiamo la ricerca con quello che ci hai detto.",
   chooseNone: "Non è tra questi",
+  /**
+   * Niente trovato: l'**esito**, non il luogo in cui abbiamo guardato.
+   *
+   * «Non siamo riusciti a trovarlo sul web» diceva una cosa che non sempre è
+   * successa — senza licenza della ricerca assistita il web non viene letto
+   * affatto — e chi legge non ha modo di accorgersene. Resta vero in ogni caso
+   * quello che conta per lui: il prodotto non ce l'abbiamo, e la ricerca non ha
+   * dato niente.
+   *
+   * Due frasi e non una, perché il passo successivo è diverso. Chi ha scritto
+   * una descrizione può riscriverla meglio; a chi ha inquadrato una scatola
+   * «riprova con un'altra descrizione» non dice niente — il codice l'ha già
+   * letto bene — e l'unica strada utile è il catalogo.
+   */
   notFoundTitle: "Non l'abbiamo trovato",
   notFoundDescription:
-    "Non siamo riusciti a trovare questo prodotto sul web. Prova a scrivere la marca e il nome come sono stampati sulla confezione, oppure cerca a catalogo.",
+    "Questo prodotto non è nel nostro catalogo e la ricerca non ha dato risultati. Prova a scrivere la marca e il nome come sono stampati sulla confezione, oppure cercalo a catalogo.",
+  notFoundScanDescription:
+    "Il codice a barre l'abbiamo letto, ma questo prodotto non è nel nostro catalogo e la ricerca non ha dato risultati. Puoi scansionare un altro prodotto, oppure cercarlo a catalogo per marca e nome.",
   retry: "Riprova con un'altra descrizione",
   backToSearch: "Torna alla ricerca",
   goToCatalogue: "Cerca a catalogo",

@@ -91,3 +91,10 @@
   outline: var(--nv-focus-ring-width) solid var(--nv-color-focus-ring);
   outline-offset: calc(-1 * var(--nv-focus-ring-offset));
 }
+
+/* Il riempimento che tiene dispari il numero di spazi: larghezza e basta.
+   Non ha contenuto, quindi `flex: 1 1 0` della voce è tutto ciò che gli serve;
+   `pointer-events: none` perché non ci sia niente da premere nemmeno per caso. */
+.nv-TabBar-item--filler {
+  pointer-events: none;
+}

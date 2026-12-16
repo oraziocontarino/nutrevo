@@ -27,6 +27,7 @@ import {
   SpeciesSchema,
   z,
   type CreateLookupRequest,
+  type Evaluation,
   type Product,
   type ProductCandidate,
   type ScoreResult,
@@ -105,6 +106,15 @@ export interface AiProvider {
   readonly name: string;
   /** The model, as the ledger records it. */
   readonly model: string;
+  /**
+   * Who an evaluation born from this provider credits its sentence to.
+   *
+   * `ai` for the providers that really write one; `engine` for the provider that
+   * only states what the deterministic engine computed. The field is here, and not
+   * guessed at the call site, because writing `"ai"` next to a sentence no AI wrote
+   * is a lie stored in the database.
+   */
+  readonly rationaleSource: Evaluation["rationaleSource"];
   /** What the search found, closest first. An empty list is «nothing», not a failure. */
   searchProduct(query: AiSearchQuery): Promise<ProductCandidate[]>;
   /** The recipe and the analytical constituents of one candidate. */

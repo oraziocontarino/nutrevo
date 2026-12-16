@@ -1,8 +1,10 @@
 /**
  * The provider that needs no key, and the one development and the tests run on.
  *
- * `NUTREVO_AI_PROVIDER=fake` is the default, so the whole project works before anybody
- * buys a licence, and buying one later changes a variable and not a line of code.
+ * `NUTREVO_AI_PROVIDER=fake` is what development and the tests run on, so the whole
+ * project works before anybody buys a licence, and buying one later changes a variable
+ * and not a line of code. It is **not** the default: a catalogue of invented boxes must
+ * never be what answers somebody who scanned a real one — that is `none`.
  *
  * It is **deterministic**: the same question gives the same answer, always. No clock,
  * no randomness, no counter — a fake that drifts turns a failing test into a coin toss.
@@ -306,6 +308,8 @@ export function createFakeAiProvider(): AiProvider {
   return {
     name: "fake",
     model: "fake-catalogue",
+    // It stands in for an AI, sentence included, so that is what it credits.
+    rationaleSource: "ai",
 
     async searchProduct(query) {
       const text = query.query === undefined ? "" : normalise(query.query);

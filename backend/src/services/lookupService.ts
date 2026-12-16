@@ -212,7 +212,9 @@ export function createLookupService(
       fromScoreResult(scored, {
         productId: product.id,
         rationale,
-        rationaleSource: "ai",
+        // Whoever actually wrote that sentence says so: the provider that only
+        // states what the engine computed credits `engine`, not `ai`.
+        rationaleSource: ai.rationaleSource,
         version: 1,
       }),
     );

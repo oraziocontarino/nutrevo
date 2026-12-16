@@ -42,6 +42,9 @@ export function lookupPollDelayMs(attempt: number): number {
  */
 export type LookupFailureReason = "timeout" | "api" | "server";
 
+/** Where a search came from: the same empty result is told differently to who typed a description and who framed a box. */
+export type LookupOrigin = "query" | "scan";
+
 export type LookupState =
   /** Nothing asked yet, or `reset()` was called. */
   | { status: "idle" }

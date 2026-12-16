@@ -18,6 +18,7 @@ import {
   toGrade,
   toScoreBand,
   type CriterionScore,
+  type Evaluation,
   type IngredientFlag,
   type ReviewEditChange,
   type ScoreResult,
@@ -27,7 +28,7 @@ import {
 export interface AppliedEdit {
   readonly scored: ScoreResult;
   readonly rationale: string;
-  readonly rationaleSource: "ai" | "human";
+  readonly rationaleSource: Evaluation["rationaleSource"];
   /** The composition as the proposal would read it, when it changed one. */
   readonly recipeChanged: boolean;
 }
@@ -113,12 +114,14 @@ function withFlag(
 export function applyChanges(
   scored: ScoreResult,
   changes: readonly ReviewEditChange[],
-  current: { rationale: string },
+  current: Pick<Evaluation, "rationale" | "rationaleSource">,
 ): AppliedEdit {
   let criteria: CriterionScore[] = [...scored.criteria];
   let flags: IngredientFlag[] = [...scored.flags];
   let rationale = current.rationale;
-  let rationaleSource: "ai" | "human" = "ai";
+  // Untouched, a proposal does not change who explained the grade: an evaluation
+  // the engine produced stays `engine` when only a criterion was corrected.
+  let rationaleSource: Evaluation["rationaleSource"] = current.rationaleSource;
   let recipeChanged = false;
 
   for (const change of changes) {

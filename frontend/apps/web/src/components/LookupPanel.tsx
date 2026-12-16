@@ -25,7 +25,7 @@ import {
   useLookupCandidateSelection,
   useOnLookupResolved,
 } from "@nutrevo/business-logic";
-import type { LookupState } from "@nutrevo/business-logic";
+import type { LookupOrigin, LookupState } from "@nutrevo/business-logic";
 import type { ProductCandidate } from "@nutrevo/contracts";
 import { it } from "../i18n/it";
 import { paths } from "../app/paths";
@@ -35,6 +35,8 @@ export type LookupPanelProps = {
   readonly state: LookupState;
   /** What the «try again» way out does: usually clearing the form. */
   readonly onReset: () => void;
+  /** Da dove veniva la ricerca; per difetto una descrizione scritta. */
+  readonly origin?: LookupOrigin;
 };
 
 type FailedCopy = {
@@ -57,8 +59,18 @@ function failedCopy(
   return { ...it.lookup.failed[key], canRetry };
 }
 
-export function LookupPanel({ state, onReset }: LookupPanelProps) {
+export function LookupPanel({
+  state,
+  onReset,
+  origin = "query",
+}: LookupPanelProps) {
   const navigate = useNavigate();
+  /*
+   * «Riprova» vuol dire due cose diverse a seconda di come si è arrivati qui, e
+   * la via d'uscita è la stessa funzione: riaprire la fotocamera di là, svuotare
+   * il modulo di qua.
+   */
+  const retryLabel = origin === "scan" ? it.scan.reset : it.lookup.retry;
 
   /*
    * The jump out of a resolved search: announced once per search by the hook of
@@ -111,24 +123,46 @@ export function LookupPanel({ state, onReset }: LookupPanelProps) {
           lookupId={state.lookupId}
           candidates={state.candidates}
           onReset={onReset}
+          origin={origin}
         />
       );
 
     case "notFound":
+      /*
+       * Non un vicolo cieco: le due cose che si possono fare adesso stanno
+       * tutt'e due sotto la frase, perché una sola delle due serve a chi ha
+       * scritto e l'altra a chi ha scansionato, e indovinare chi è costerebbe
+       * più di mostrarle entrambe.
+       */
       return (
         <EmptyState
           title={it.lookup.notFoundTitle}
-          description={it.lookup.notFoundDescription}
+          description={
+            origin === "scan"
+              ? it.lookup.notFoundScanDescription
+              : it.lookup.notFoundDescription
+          }
           action={
-            <Button variant="primary" onPress={onReset}>
-              {it.lookup.retry}
-            </Button>
+            <div className="nvw-LookupPanel-actions">
+              <Button variant="primary" onPress={onReset}>
+                {retryLabel}
+              </Button>
+              <Link className="nvw-LookupPanel-openLink" to={paths.search}>
+                {it.lookup.goToCatalogue}
+              </Link>
+            </div>
           }
         />
       );
 
     case "failed":
-      return <Failed copy={failedCopy(state)} onReset={onReset} />;
+      return (
+        <Failed
+          copy={failedCopy(state)}
+          onReset={onReset}
+          retryLabel={retryLabel}
+        />
+      );
   }
 }
 
@@ -139,9 +173,11 @@ export function LookupPanel({ state, onReset }: LookupPanelProps) {
 function Failed({
   copy,
   onReset,
+  retryLabel,
 }: {
   readonly copy: FailedCopy;
   readonly onReset: () => void;
+  readonly retryLabel: string;
 }) {
   return (
     <EmptyState
@@ -150,7 +186,7 @@ function Failed({
       action={
         copy.canRetry ? (
           <Button variant="primary" onPress={onReset}>
-            {it.lookup.retry}
+            {retryLabel}
           </Button>
         ) : (
           <Link className="nvw-LookupPanel-openLink" to={paths.search}>
@@ -197,16 +233,18 @@ function CandidateChoice({
   lookupId,
   candidates,
   onReset,
+  origin,
 }: {
   readonly lookupId: string;
   readonly candidates: readonly ProductCandidate[];
   readonly onReset: () => void;
+  readonly origin: LookupOrigin;
 }) {
   const { state, chooseCandidate, chooseNone, isChoosing } =
     useLookupCandidateSelection(lookupId);
 
   if (state.status !== "idle") {
-    return <LookupPanel state={state} onReset={onReset} />;
+    return <LookupPanel state={state} onReset={onReset} origin={origin} />;
   }
 
   return (

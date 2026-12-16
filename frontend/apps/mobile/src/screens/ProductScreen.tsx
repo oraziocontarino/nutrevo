@@ -40,6 +40,7 @@ import {
 } from "@nutrevo/business-logic";
 import type {
   AnalyticalConstituents,
+  Evaluation,
   Ingredient,
   IngredientFlag,
 } from "@nutrevo/contracts";
@@ -106,6 +107,24 @@ function constituentRows(
         ? it.product.constituents.undeclared
         : formatMeasurement(row.value, row.unit),
   }));
+}
+
+/**
+ * Chi ha scritto la motivazione, in parole.
+ *
+ * `engine` non è un ripiego grafico di `ai`: dice che il voto è calcolato e che
+ * nessuno ha scritto un commento, che è quello che succede quando il fornitore AI
+ * non c'è. Le tre fonti hanno tre frasi, e il compilatore chiede tutte e tre.
+ */
+function rationaleSourceLabel(source: Evaluation["rationaleSource"]): string {
+  switch (source) {
+    case "ai":
+      return it.product.rationaleByAi;
+    case "human":
+      return it.product.rationaleByHuman;
+    case "engine":
+      return it.product.rationaleByEngine;
+  }
 }
 
 /**
@@ -261,11 +280,9 @@ export function ProductScreen({ route }: Props) {
           <Section title={it.product.rationaleTitle}>
             <Paragraph>{evaluation.rationale}</Paragraph>
             <Paragraph tone="muted">
-              {`${
-                evaluation.rationaleSource === "ai"
-                  ? it.product.rationaleByAi
-                  : it.product.rationaleByHuman
-              } · ${it.product.scoringVersion} ${evaluation.scoringVersion}`}
+              {`${rationaleSourceLabel(evaluation.rationaleSource)} · ${
+                it.product.scoringVersion
+              } ${evaluation.scoringVersion}`}
             </Paragraph>
           </Section>
 

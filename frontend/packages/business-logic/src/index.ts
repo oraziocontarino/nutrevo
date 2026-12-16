@@ -15,6 +15,7 @@ export {
   LOOKUP_POLL_DELAYS_MS,
   MAX_LOOKUP_POLL_ATTEMPTS,
   type LookupFailureReason,
+  type LookupOrigin,
   type LookupState,
 } from "./lookup/lookupState.js";
 export {

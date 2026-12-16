@@ -131,6 +131,13 @@ export function ScanScreen() {
    * frame the reader must not be left guessing in, so it replaces the viewfinder
    * with a spinner and a sentence. As soon as the search has something to say,
    * `LookupPanel` takes over — two spinners at once would be two waits.
+   *
+   * La staffetta è esclusiva per costruzione, e deve esserlo in tutt'e due i
+   * versi: finché questa riga è vera il pannello non si disegna affatto (vedi
+   * sotto), perché il suo stato `submitting` ha una rotella propria e sarebbe
+   * la seconda. Appena il `pending` arriva — anche se arriva subito — questa
+   * diventa falsa e il pannello prende il posto della scheda, senza un fotogramma
+   * in cui ci siano tutt'e due o nessuna delle due.
    */
   const isSearchingFromCode =
     state.status === "detected" &&
@@ -213,7 +220,9 @@ export function ScanScreen() {
       </div>
 
       <div className="nvw-Screen-section">
-        <LookupPanel state={lookup} onReset={startOver} />
+        {isSearchingFromCode ? null : (
+          <LookupPanel state={lookup} onReset={startOver} origin="scan" />
+        )}
       </div>
 
       {canStartOver ? (

@@ -440,10 +440,10 @@ export type Evaluation = {
   /** The weighted average of the seven criteria, from 0 to 100 */
   overallScore: number;
   productId: Id & unknown;
-  /** The reasoning in plain words. Written by the AI, or by a human after an approved edit. It explains the score, it does not decide it. */
+  /** The reasoning in plain words. Written by the AI, by a human after an approved edit, or stated by the engine itself when no AI answered. It explains the score, it does not decide it. */
   rationale: string;
-  /** Who wrote the reasoning */
-  rationaleSource: "ai" | "human";
+  /** Who wrote the reasoning: the AI, a person, or the scoring engine itself — `engine` means the grade was computed and nobody wrote a sentence about it */
+  rationaleSource: "ai" | "human" | "engine";
   /** Version of the scoring engine that produced this, so old scores stay readable */
   scoringVersion: string;
   supersededBy?: Id & unknown;

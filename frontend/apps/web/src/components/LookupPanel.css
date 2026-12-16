@@ -74,3 +74,12 @@
   border-radius: var(--nv-radius-lg);
   background: var(--nv-color-surface-sunken);
 }
+
+/* Le due vie d'uscita di un «non trovato», affiancate finché c'è spazio. */
+.nvw-LookupPanel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nv-space-md);
+}

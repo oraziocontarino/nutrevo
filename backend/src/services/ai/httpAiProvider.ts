@@ -227,6 +227,7 @@ export function createHttpAiProvider(
   return {
     name: "http",
     model: options.model,
+    rationaleSource: "ai",
 
     async searchProduct(query: AiSearchQuery) {
       const asked = [
