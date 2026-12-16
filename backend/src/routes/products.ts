@@ -2,7 +2,7 @@
  * `products` — the catalogue and its evaluations.
  *
  * All three are **open**: a product sheet is made to be indexed, linked and shown to
- * someone who has not signed up yet, so none of them goes through `requireUser`.
+ * someone who has not signed up yet, so none of them declares `config.auth`.
  * See `docs/tech/API.md`, «Chi può chiamare cosa».
  */
 import {

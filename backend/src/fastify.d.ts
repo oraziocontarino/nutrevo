@@ -34,10 +34,6 @@ declare module "fastify" {
     readonly repositories: Repositories;
     /** Signing in, renewing, resolving a token. */
     readonly auth: AuthService;
-    /** `preHandler` that refuses a request without a valid token. */
-    readonly requireUser: preHandlerHookHandler;
-    /** `preHandler` that also refuses a user who is not an administrator. */
-    readonly requireAdmin: preHandlerHookHandler;
     /** The AI, behind its interface. Already writing to `nv_ai_calls`. */
     readonly ai: AiProvider;
     /** How the search behind a `pending` lookup is started. */
@@ -60,8 +56,21 @@ declare module "fastify" {
     readonly me: MeService;
   }
 
+  /**
+   * What a route asks of its caller, read by the one `onRequest` hook of
+   * `plugins/auth.ts`. A route that declares nothing is open.
+   *
+   * It is a marker and not a hook on purpose: `onRequest` runs before schema
+   * validation and `preHandler` runs after it, so a guard listed by each route is
+   * a guard that can be listed in the wrong phase — which is exactly what made
+   * anonymous calls to the panel answer `422` instead of `401`.
+   */
+  interface FastifyContextConfig {
+    readonly auth?: "user" | "admin";
+  }
+
   interface FastifyRequest {
-    /** The user behind the token, once `requireUser` or `requireAdmin` has run. */
+    /** The user behind the token, once the `onRequest` guard has run. */
     user?: SessionUser;
     /**
      * The session the token belongs to, set by the same hook.

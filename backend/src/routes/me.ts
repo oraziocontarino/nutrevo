@@ -1,7 +1,7 @@
 /**
  * `me` — favourites, history and dietary preferences of the signed in user.
  *
- * Every route here goes through `requireUser`, and **no path carries a user
+ * Every route here declares `config: { auth: "user" }`, and **no path carries a user
  * identifier**: the user comes from the token. That is not a style choice — a user
  * identifier in a path is an invitation to read somebody else's favourites.
  */
@@ -37,7 +37,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/api/me/favorites",
     {
-      preHandler: app.requireUser,
+      config: { auth: "user" },
       schema: {
         operationId: "listFavorites",
         tags: ["me"],
@@ -57,7 +57,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
   app.put(
     "/api/me/favorites/:productId",
     {
-      preHandler: app.requireUser,
+      config: { auth: "user" },
       schema: {
         operationId: "addFavorite",
         tags: ["me"],
@@ -87,7 +87,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     "/api/me/favorites/:productId",
     {
-      preHandler: app.requireUser,
+      config: { auth: "user" },
       schema: {
         operationId: "removeFavorite",
         tags: ["me"],
@@ -110,7 +110,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/api/me/history",
     {
-      preHandler: app.requireUser,
+      config: { auth: "user" },
       schema: {
         operationId: "listHistory",
         tags: ["me"],
@@ -130,7 +130,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/api/me/history",
     {
-      preHandler: app.requireUser,
+      config: { auth: "user" },
       schema: {
         operationId: "recordHistoryEntry",
         tags: ["me"],
@@ -159,7 +159,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     "/api/me/history/:entryId",
     {
-      preHandler: app.requireUser,
+      config: { auth: "user" },
       schema: {
         operationId: "deleteHistoryEntry",
         tags: ["me"],
@@ -184,7 +184,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/api/me/preferences",
     {
-      preHandler: app.requireUser,
+      config: { auth: "user" },
       schema: {
         operationId: "getDietaryPreferences",
         tags: ["me"],
@@ -202,7 +202,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
   app.put(
     "/api/me/preferences",
     {
-      preHandler: app.requireUser,
+      config: { auth: "user" },
       schema: {
         operationId: "updateDietaryPreferences",
         tags: ["me"],

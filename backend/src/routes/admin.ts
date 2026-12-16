@@ -2,7 +2,8 @@
  * `admin` — the administration panel: two queues, and the two things that may be
  * done to a product.
  *
- * Every route goes through `requireAdmin`: a valid token and the `admin` role, or
+ * Every route declares `config: { auth: "admin" }`: a valid token and the `admin`
+ * role, or
  * `403`. This is the only tag that reads `ReviewEdit` rather than
  * `DecidedReviewEdit`, because the queue is made of the pending ones, and the only
  * one that ever carries `openReportCount`.
@@ -13,7 +14,8 @@
  * the object is the secret. Here nothing is secret: these paths are in the public
  * OpenAPI document, so pretending they do not exist would hide nothing and would
  * tell an administrator whose role was just taken away that the panel has vanished.
- * No data crosses either way: `requireAdmin` refuses before a handler runs.
+ * No data crosses either way: the `onRequest` guard refuses before the body is
+ * even validated, so an anonymous caller is told `401` and nothing about the form.
  */
 import {
   ListProductReportsQuerySchema,
@@ -42,7 +44,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/api/admin/review-edits",
     {
-      preHandler: app.requireAdmin,
+      config: { auth: "admin" },
       schema: {
         operationId: "listReviewEdits",
         tags: ["admin"],
@@ -63,7 +65,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/api/admin/review-edits/:reviewEditId/approve",
     {
-      preHandler: app.requireAdmin,
+      config: { auth: "admin" },
       schema: {
         operationId: "approveReviewEdit",
         tags: ["admin"],
@@ -88,7 +90,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/api/admin/review-edits/:reviewEditId/reject",
     {
-      preHandler: app.requireAdmin,
+      config: { auth: "admin" },
       schema: {
         operationId: "rejectReviewEdit",
         tags: ["admin"],
@@ -118,7 +120,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/api/admin/product-reports",
     {
-      preHandler: app.requireAdmin,
+      config: { auth: "admin" },
       schema: {
         operationId: "listProductReports",
         tags: ["admin"],
@@ -141,7 +143,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/api/admin/product-reports/:reportId/status",
     {
-      preHandler: app.requireAdmin,
+      config: { auth: "admin" },
       schema: {
         operationId: "setProductReportStatus",
         tags: ["admin"],
@@ -171,7 +173,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/api/admin/products/:productId/retire",
     {
-      preHandler: app.requireAdmin,
+      config: { auth: "admin" },
       schema: {
         operationId: "retireProduct",
         tags: ["admin"],
@@ -201,7 +203,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch(
     "/api/admin/products/:productId",
     {
-      preHandler: app.requireAdmin,
+      config: { auth: "admin" },
       schema: {
         operationId: "updateProduct",
         tags: ["admin"],

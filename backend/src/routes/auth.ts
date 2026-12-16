@@ -138,7 +138,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/api/auth/me",
     {
-      preHandler: app.requireUser,
+      config: { auth: "user" },
       schema: {
         operationId: "getCurrentUser",
         tags: ["auth"],
@@ -151,7 +151,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     (request) => {
-      // `requireUser` has run, so the user is there. Checked rather than asserted:
+      // The guard has run, so the user is there. Checked rather than asserted:
       // a non-null assertion would hide the day a hook stops running.
       if (request.user === undefined) {
         throw new AppError("unauthorized");
@@ -210,7 +210,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/api/auth/password/change",
     {
-      preHandler: app.requireUser,
+      config: { auth: "user" },
       schema: {
         operationId: "changePassword",
         tags: ["auth"],
@@ -228,7 +228,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       const user = userOf(request);
       const sessionId = request.sessionId;
       if (sessionId === undefined) {
-        // `requireUser` sets it alongside the user; if it is not there the hook did
+        // The guard sets it alongside the user; if it is not there the hook did
         // not run, and nothing below may run either.
         throw new AppError("unauthorized");
       }

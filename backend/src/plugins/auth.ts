@@ -1,15 +1,34 @@
 /**
- * Who is asking: `app.requireUser` and `app.requireAdmin`.
+ * Who is asking — decided **before** anything else about the request is judged.
  *
- * Both are `preHandler` hooks a route lists in its options. They verify the bearer
- * token, load the user and put it on `request.user`, so a handler reads an identity
- * and never a token.
+ * A route says what it asks of its caller with `config: { auth: "user" }` or
+ * `config: { auth: "admin" }`, and **one** `onRequest` hook enforces it for every
+ * route at once. A route that says nothing is open.
+ *
+ * **Why a marker and a single hook, and not a guard listed route by route.** Until
+ * December 2026 each route carried `preHandler: app.requireAdmin`, and Fastify runs
+ * schema validation **after** `onRequest` but **before** `preHandler`. The result
+ * was that an anonymous `POST /api/admin/products/:id/retire` answered `422` about
+ * the shape of its body instead of `401`: the service gave a stranger an opinion on
+ * a form they were never allowed to fill in, and inverted the precedence of two
+ * checks that have one. Eleven of the twenty-two protected routes behaved that way,
+ * and the eleven that did not were only the ones with no body to validate.
+ *
+ * Moving the guard to `onRequest` would have fixed it; declaring it as a marker
+ * makes it **unrepeatable**. A decorator named `requireAdmin` does not say which
+ * hook it belongs to, so the next route is one autocomplete away from the same bug,
+ * and no type would object — `onRequestHookHandler` and `preHandlerHookHandler`
+ * have the same signature. With a marker there is no phase to choose: the route
+ * declares *what* it needs and this file decides *when* that is checked.
+ *
+ * `authOrder.test.ts` enumerates the protected operations from the OpenAPI document
+ * and demands `401` from an anonymous caller with an empty body, so the ordering is
+ * proved without a running stack — which is how it was found in the first place.
+ *
+ * The hook verifies the bearer token and puts the user on `request.user`, so a
+ * handler reads an identity and never a token.
  */
-import type {
-  FastifyInstance,
-  FastifyRequest,
-  preHandlerHookHandler,
-} from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { AppError } from "./errorHandler.js";
 import {
   createAuthService,
@@ -36,7 +55,7 @@ async function authenticate(
   request.sessionId = resolved.sessionId;
 }
 
-/** Decorates the instance with the service and the two guards. */
+/** Decorates the instance with the service and installs the one guard. */
 export function registerAuth(
   app: FastifyInstance,
   repositories: Repositories,
@@ -44,26 +63,25 @@ export function registerAuth(
 ): void {
   const auth = createAuthService(repositories, options);
 
-  const requireUser: preHandlerHookHandler = async (request) => {
-    await authenticate(auth, request);
-  };
-
-  const requireAdmin: preHandlerHookHandler = async (request) => {
-    await authenticate(auth, request);
-
-    // The role is read off the user, never off the session: taking `admin` away has
-    // to take effect at the very next request.
-    if (request.user?.role !== "admin") {
-      throw new AppError("forbidden");
-    }
-  };
-
   app.decorate("auth", auth);
-  app.decorate("requireUser", requireUser);
-  app.decorate("requireAdmin", requireAdmin);
 
   // Declared so every request has the property, even the open ones: Fastify wants a
   // decorator to exist before a handler reads it.
   app.decorateRequest("user", undefined);
   app.decorateRequest("sessionId", undefined);
+
+  app.addHook("onRequest", async (request) => {
+    const required = request.routeOptions.config.auth;
+    if (required === undefined) {
+      return;
+    }
+
+    await authenticate(auth, request);
+
+    // The role is read off the user, never off the session: taking `admin` away has
+    // to take effect at the very next request.
+    if (required === "admin" && request.user?.role !== "admin") {
+      throw new AppError("forbidden");
+    }
+  });
 }

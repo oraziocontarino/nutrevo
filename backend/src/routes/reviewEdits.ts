@@ -23,7 +23,7 @@ export const reviewEditRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/api/evaluations/:evaluationId/edits",
     {
-      preHandler: app.requireUser,
+      config: { auth: "user" },
       schema: {
         operationId: "submitReviewEdit",
         tags: ["reviewEdits"],

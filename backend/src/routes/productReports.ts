@@ -23,7 +23,7 @@ export const productReportRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/api/products/:productId/reports",
     {
-      preHandler: app.requireUser,
+      config: { auth: "user" },
       schema: {
         operationId: "reportProduct",
         tags: ["productReports"],

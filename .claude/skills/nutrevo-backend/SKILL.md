@@ -12,7 +12,7 @@ Node + TypeScript + **Fastify** + driver **mongodb** ufficiale. Nessun ORM. Codi
 src/
   app.ts                          buildApp(): costruisce Fastify e registra tutto; ascolta solo se eseguito direttamente
   plugins/mongo.ts                connessione, creazione degli indici, decorazione `app.db`
-  plugins/auth.ts                 verifica della sessione, decorazioni `app.requireUser` e `app.requireAdmin`
+  plugins/auth.ts                 verifica della sessione, un solo hook `onRequest` guidato da `config.auth`
   plugins/errorHandler.ts         OGNI errore esce come application/problem+json
   routes/<tag>.ts                 un file per tag OpenAPI: health · auth · products · lookups ·
                                   reviewEdits · admin · rankings · me
@@ -43,7 +43,7 @@ Tutti i percorsi iniziano con `/api`. Se non è in `contracts/src/registry.ts`, 
 | `rankings` | `GET /api/rankings` · `GET /api/rankings/{categoryKey}` |
 | `me` | `GET/PUT/DELETE /api/me/favorites[/{productId}]` · `GET/POST/DELETE /api/me/history[/{entryId}]` · `GET/PUT /api/me/preferences` |
 
-Le rotte `me` passano tutte da `app.requireUser`. Codici d'errore nuovi: `payload_too_large`, `ranking_not_found`, `favorite_already_exists`, `history_entry_not_found`.
+Le rotte `me` dichiarano tutte `config: { auth: "user" }`. Codici d'errore nuovi: `payload_too_large`, `ranking_not_found`, `favorite_already_exists`, `history_entry_not_found`.
 
 `POST /api/lookups` risponde un `LookupResult`, **unione discriminata su `status`**: `resolved` (prodotto + valutazione) · `candidates` (**al massimo 3** simili) · `not_found` · `pending` (ricerca AI in corso: il client ripete `GET /api/lookups/{lookupId}`). «Non è tra questi» **non** è un elemento della lista: è una variante del corpo di `POST /api/lookups/{lookupId}/select`.
 
@@ -60,7 +60,7 @@ app.get("/api/products/:productId", {
 
 - **Una rotta senza schema di risposta è un difetto.** È lo schema che tipizza `request` e che impedisce la deriva dal contratto.
 - Il backend **non ridefinisce** le forme: le importa. Nessuna `interface` scritta a mano per dati di rete.
-- Le rotte che vogliono un utente passano da `app.requireUser`; quelle del tag `admin` da `app.requireAdmin`.
+- Una rotta dichiara che cosa chiede al chiamante con `config: { auth: "user" }` o `config: { auth: "admin" }`, e **basta quello**: un solo hook `onRequest` in `plugins/auth.ts` lo applica a tutte. **Mai una guardia in `preHandler`**: Fastify valida lo schema dopo `onRequest` ma prima di `preHandler`, e una guardia messa lì fa rispondere `422` sulla forma del corpo a un anonimo invece di `401` — è successo davvero su 11 rotte su 22. `routes/authOrder.test.ts` enumera le operazioni protette dal documento OpenAPI e pretende `401` da anonimo con corpo e parametri volutamente sbagliati.
 
 ## Mongo
 - **Istanza MongoDB condivisa** della macchina (`casita-mongodb`), un database per progetto: il nostro è **solo `db_nutrevo`**; **mai** toccare i database degli altri progetti (`db_runecat`, `db_runecat_test`). L'URI porta sempre `directConnection=true&authSource=db_nutrevo` — il replica set annuncia `mongo:27017`, nome che da fuori non si risolve.

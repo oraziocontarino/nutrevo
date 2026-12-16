@@ -185,15 +185,10 @@ async function readDeclaredRoutes(): Promise<DeclaredRoute[]> {
     });
   });
 
-  // `requireUser` is a decorator of the real instance; this bare one only needs the
-  // declarations, so the hook is stubbed into place.
-  app.decorate("requireUser", async () => undefined);
-  app.decorate("requireAdmin", async () => undefined);
-
-  // The services the handlers reach for are not decorated here, and they do not
-  // need to be: a handler reads `app.lookups` when it runs, and this instance is
-  // readied and closed without a single request. Only the two `preHandler`
-  // decorators are needed, because a route reads those while it registers.
+  // Nothing is decorated here, and nothing needs to be: a route asks for its
+  // caller with `config: { auth: … }`, which is data rather than a decorator it
+  // reads while it registers, and a handler reaches for `app.lookups` only when it
+  // runs. This instance is readied and closed without a single request.
   await app.register(healthRoutes);
   await app.register(authRoutes);
   await app.register(productRoutes);

@@ -21,7 +21,7 @@ export const lookupRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/api/lookups",
     {
-      preHandler: app.requireUser,
+      config: { auth: "user" },
       schema: {
         operationId: "createLookup",
         tags: ["lookups"],
@@ -52,7 +52,7 @@ export const lookupRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/api/lookups/:lookupId",
     {
-      preHandler: app.requireUser,
+      config: { auth: "user" },
       schema: {
         operationId: "getLookup",
         tags: ["lookups"],
@@ -76,7 +76,7 @@ export const lookupRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/api/lookups/:lookupId/select",
     {
-      preHandler: app.requireUser,
+      config: { auth: "user" },
       schema: {
         operationId: "selectLookupCandidate",
         tags: ["lookups"],

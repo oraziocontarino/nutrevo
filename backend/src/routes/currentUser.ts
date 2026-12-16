@@ -1,7 +1,7 @@
 /**
  * The user of a request, read once and in one place.
  *
- * `requireUser` and `requireAdmin` put it on the request, but the type keeps it
+ * The `onRequest` guard of `plugins/auth.ts` puts it on the request, but the type keeps it
  * optional — every route is typed the same way, guarded or not. Checking it here
  * rather than asserting it means the day a `preHandler` stops running the service
  * answers `401` instead of crashing with a message about `undefined`.
