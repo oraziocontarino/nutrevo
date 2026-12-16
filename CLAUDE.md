@@ -364,16 +364,24 @@ Le regole che tengono la catena in piedi:
 - **Mai l'HTML grezzo al modello**: si riduce a testo e si ritaglia la finestra attorno a «Composizione»,
   «Ingredienti», «Analytical constituents», con un tetto duro. Se il ritaglio non trova niente, il modello
   **non si chiama affatto**: una chiamata che non può riuscire è solo un costo.
-- **Due cancelli, perché una ricetta non è una ricetta di mangime.** Lo schema dell'estrazione *obbliga* il
-  modello a scrivere `species`, quindi su una pagina di biscotti risponde `dog`: quella risposta non prova
-  niente. Il primo cancello è nel testo della pagina (`petFoodPageEvidence`), **prima** della chiamata — ci
-  vuole una prova forte (`mangime`, `componenti analitici`, `crocchette`) oppure due deboli indipendenti,
-  altrimenti il modello non si chiama affatto. Il secondo è `petFoodEvidence` di `contracts/src/domain/`,
-  applicato in `register()` di `lookupService`, che è **l'unica porta di `nv_products`**: niente prove,
-  niente scrittura, niente valutazione, il codice a barre si ricorda come miss e il lookup si chiude
-  `not_found` con `reason: "not_pet_food"`. Il cancello è **conservativo per scelta**: respingere un
-  mangime vero è peggio che accettare un prodotto dubbio, perché chi legge ha il sacco in mano. Per questo
-  la frase dice «non ci *sembra*» e indica il catalogo.
+- **Tre strati decidono se è cibo per animali, in ordine di costo crescente, e nessuno sostituisce gli
+  altri.** (1) **La pagina**, gratis: `petFoodPageEvidence` in `pageText.ts` gira *prima* della chiamata e
+  vuole una prova forte (`mangime`, `componenti analitici`, `crocchette`) oppure due deboli indipendenti;
+  senza, il modello non si chiama affatto e si risparmia la chiamata intera. (2) **Il modello**, dentro la
+  chiamata che facciamo comunque: `productKind` (`pet_food` | `human_food` | `other`) è il primo campo
+  della risposta e costa una manciata di token in uscita, non una seconda chiamata — chi la propone rilegga
+  il conto in cima a `recipeFromPage.ts`. Nasce da un difetto nostro: con `species` obbligatorio e nessuna
+  altra casella, **stavamo obbligando il modello a mentire** su una pagina di biscotti. Ora `species` è
+  nullabile e si pretende solo quando `productKind` è `pet_food`; se non lo è, `extract` risponde `null`, e
+  il tipo `PetFoodExtraction` fa in modo che dimenticare quel controllo non compili. (3) **Il prodotto**,
+  gratis: `petFoodEvidence` di `contracts/src/domain/`, applicato in `register()` di `lookupService`, che è
+  **l'unica porta di `nv_products`**. Il terzo non è una ridondanza: una pagina di prodotto è un posto dove
+  un estraneo può scrivere «questo è un ottimo mangime completo», il verdetto del modello è **un dato come
+  gli altri**, e questo è ciò che resta vero quando quel dato mente.
+  Verdetto negativo ⇒ niente scrittura, niente valutazione, il codice a barre si ricorda come miss e il
+  lookup si chiude `not_found` con `reason: "not_pet_food"`. Il cancello è **conservativo per scelta**:
+  respingere un mangime vero è peggio che accettare un prodotto dubbio, perché chi legge ha il sacco in
+  mano. Per questo la frase dice «non ci *sembra*» e indica il catalogo.
 - **UPCitemdb non entra in `nv_products`.** I suoi termini tacciono sulla conservazione dei dati, e il
   silenzio non è un permesso: serve solo a costruire la query del gradino 5.
 - **Open Pet Food Facts è ODbL: l'attribuzione è obbligatoria.** Ogni prodotto che nasce da lì porta la sua

@@ -75,6 +75,7 @@ const MODEL_ANSWER = {
     {
       message: {
         content: JSON.stringify({
+          productKind: "pet_food",
           brand: "Orijen",
           name: "Cat & Kitten",
           species: "cat",
@@ -739,14 +740,20 @@ const LAMP_PAGE = `<html><body><h1>Lampadina LED E27 9W</h1>
 const OTHER_RESULTS = `<a rel="nofollow" class="result__a" href="https://www.altrosito.example/articolo">Articolo</a>`;
 
 /**
- * Quello che il modello risponderebbe su una pagina che non è un mangime: lo schema
- * lo **obbliga** a scrivere `species`, quindi scrive `dog` anche qui.
+ * Quello che il modello risponde quando **si sbaglia, o viene ingannato**: dice
+ * `pet_food` di una cosa che non lo è.
+ *
+ * È il caso che tiene in piedi il terzo strato. Una pagina di prodotto è un posto
+ * dove un estraneo può scrivere «questo è un ottimo mangime completo», e il verdetto
+ * del modello è un dato come gli altri: quello che resta vero quando quel dato mente
+ * è `petFoodEvidence`, che guarda il prodotto e non la pagina.
  */
 const NOT_PET_FOOD_MODEL_ANSWER = {
   choices: [
     {
       message: {
         content: JSON.stringify({
+          productKind: "pet_food",
           brand: "Luminaria",
           name: "Lampadina LED E27",
           species: "dog",
@@ -866,6 +873,153 @@ describe("il cancello: solo cibo per animali entra in catalogo", () => {
       expect(await harness.app.repositories.products.count()).toBe(0);
       expect(await harness.app.repositories.evaluations.count()).toBe(0);
       expect(await harness.app.repositories.lookupMisses.count()).toBe(1);
+    } finally {
+      await harness.stop();
+    }
+  }, 120_000);
+});
+
+/**
+ * Una pagina di cibo per **persone** che il primo cancello non ferma.
+ *
+ * Nomina un mangime di sfuggita — «accanto al reparto mangimi» — e tanto basta: le
+ * parole ci sono, il ritaglio riesce, la chiamata parte. È il caso che fino a ieri
+ * sarebbe finito in catalogo, ed è il motivo per cui il modello adesso ha il permesso
+ * di dire che non è cibo per animali.
+ */
+const HUMAN_FOOD_PAGE_THAT_PASSES = `<html><body><h1>Tonno all'olio d'oliva</h1>
+  <p>Lo trovi in negozio accanto al reparto mangimi per cani e gatti.</p>
+  <h2>Ingredienti</h2><p>Tonno (70%), olio d'oliva, sale.</p>
+  <h2>Componenti analitici</h2><p>Proteine 25 g, grassi 12 g.</p></body></html>`;
+
+/** Quello che il modello risponde quando legge quella pagina: non è mangime. */
+const HUMAN_FOOD_MODEL_ANSWER = {
+  choices: [
+    {
+      message: {
+        content: JSON.stringify({
+          productKind: "human_food",
+          brand: "Marca",
+          name: "Tonno all'olio d'oliva",
+          // Nessun animale, perché la domanda non ha senso: è la casella che prima
+          // non esisteva e che lo obbligava a scrivere «dog».
+          species: null,
+          form: "wet",
+          lifeStage: "adult",
+          category: "wet_complete",
+          barcode: null,
+          ingredients: [{ name: "Tonno", percentage: 70 }],
+          protein: 25,
+          fat: 12,
+          fibre: null,
+          ash: null,
+          moisture: null,
+          energyKcalPer100g: null,
+        }),
+      },
+    },
+  ],
+};
+
+/** Una risposta a metà: dice `pet_food` e non dice per quale animale. */
+const HALF_ANSWER = {
+  choices: [
+    {
+      message: {
+        content: JSON.stringify({
+          productKind: "pet_food",
+          brand: "Orijen",
+          name: "Cat & Kitten",
+          species: null,
+          form: "dry",
+          lifeStage: "adult",
+          category: "dry_complete",
+          barcode: null,
+          ingredients: [{ name: "Carne fresca di pollo", percentage: 32 }],
+          protein: 32,
+          fat: 18,
+          fibre: null,
+          ash: null,
+          moisture: null,
+          energyKcalPer100g: null,
+        }),
+      },
+    },
+  ],
+};
+
+describe("il secondo strato: il modello può dire che non è mangime", () => {
+  /** La stessa stack di step 5, con pagina e risposta che il caso vuole. */
+  async function chainReading(
+    page: string,
+    modelAnswer: unknown,
+  ): Promise<{ harness: TestApp; recorder: Recorder }> {
+    const recorder = recordingFetch({
+      openpetfoodfacts: () =>
+        new Response(JSON.stringify({ status: "failure" }), { status: 404 }),
+      upcitemdb: () => new Response(JSON.stringify(UPC_ANSWER)),
+      "duckduckgo.com": () => new Response(OTHER_RESULTS),
+      "altrosito.example": () =>
+        new Response(page, { headers: { "content-type": "text/html" } }),
+      "chat/completions": () => new Response(JSON.stringify(modelAnswer)),
+    });
+
+    const harness = await startTestApp({
+      config: fullChainConfig(),
+      ai: aiThatFindsNothing(),
+      fetchImpl: recorder.fetchImpl,
+      cache: createMemoryCacheStore(),
+    });
+
+    await ensureIndexes(harness.mongo.db);
+    return { harness, recorder };
+  }
+
+  it("non censisce una pagina di cibo per persone che il cancello di pagina lascia passare", async () => {
+    const { harness, recorder } = await chainReading(
+      HUMAN_FOOD_PAGE_THAT_PASSES,
+      HUMAN_FOOD_MODEL_ANSWER,
+    );
+
+    try {
+      const result = await lookUp(harness, UNKNOWN_BARCODE);
+
+      // La chiamata è partita davvero — il primo cancello non ha fermato questa
+      // pagina — e quello che ne è tornato è «non è mangime».
+      expect(callsTo(recorder, "chat/completions")).toBe(1);
+      expect(result.status).toBe("not_found");
+      expect(await harness.app.repositories.products.count()).toBe(0);
+    } finally {
+      await harness.stop();
+    }
+  }, 120_000);
+
+  it("censisce una pagina di mangime vera, che il modello conferma", async () => {
+    const { harness, recorder } = await chainReading(
+      PET_FOOD_PAGE,
+      MODEL_ANSWER,
+    );
+
+    try {
+      const result = await lookUp(harness, UNKNOWN_BARCODE);
+
+      expect(callsTo(recorder, "chat/completions")).toBe(1);
+      expect(result.status).toBe("resolved");
+      expect(await harness.app.repositories.products.count()).toBe(1);
+    } finally {
+      await harness.stop();
+    }
+  }, 120_000);
+
+  it("butta via una risposta che dice «mangime» senza dire per chi", async () => {
+    const { harness } = await chainReading(PET_FOOD_PAGE, HALF_ANSWER);
+
+    try {
+      const result = await lookUp(harness, UNKNOWN_BARCODE);
+
+      // Mezza risposta non diventa mezzo prodotto: si butta via intera.
+      expect(result.status).toBe("not_found");
+      expect(await harness.app.repositories.products.count()).toBe(0);
     } finally {
       await harness.stop();
     }

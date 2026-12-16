@@ -351,3 +351,4 @@ Un commit per tappa, dal primo all'ultimo.
 | la catena a sei gradini per un codice a barre | Redis, Open Pet Food Facts, UPCitemdb, ricerca + una chiamata al modello, memoria dei non trovati |
 | solo cibo per animali entra in catalogo | Cancello di pagina prima della chiamata al modello, `petFoodEvidence` in `register()`, `not_found` con il suo motivo |
 | i tag della forma, simmetrici per costruzione | `en:dry-dog-food` finalmente letto: `OPFF_FORM_TAGS` generato da specie × forma, con il test della simmetria |
+| il modello può dire che non è mangime | `productKind` nella stessa chiamata, `species` nullabile, `PetFoodExtraction` che non si dimentica, tre strati |

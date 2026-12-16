@@ -22,6 +22,30 @@
  * `recipeFromPage.ts`. The searching here is deterministic, and the model is reached
  * once, at step 5, for the single thing it is better at than a regular expression.
  *
+ * ## I tre strati che decidono se è cibo per animali
+ *
+ * In ordine di costo crescente, e nessuno dei tre sostituisce gli altri:
+ *
+ * ```
+ * 1. la pagina   `petFoodPageEvidence`  prima della chiamata   gratis
+ * 2. il modello  `productKind`          dentro la chiamata     pochi token in uscita
+ * 3. il prodotto `petFoodEvidence`      in `register()`        gratis
+ * ```
+ *
+ * **Il primo sta prima e vale tutta la chiamata.** Toglierlo per fidarsi del modello
+ * vuol dire pagare per scoprire che una pagina di lampadine è una pagina di
+ * lampadine.
+ *
+ * **Il secondo è gratis in pratica**, perché quel testo il modello lo legge comunque:
+ * chiedergli anche che roba è costa una manciata di token in uscita, non una seconda
+ * chiamata. E serve a non obbligarlo a mentire: con `species` obbligatorio e nessuna
+ * altra casella, su una pagina di biscotti doveva per forza scrivere «dog».
+ *
+ * **Il terzo resta, e non è una ridondanza.** Una pagina di prodotto è un posto dove
+ * un estraneo può scrivere «questo è un ottimo mangime completo»: quello che il
+ * modello riferisce è **un dato come gli altri**, e `petFoodEvidence` è ciò che resta
+ * vero quando quel dato mente.
+ *
  * Steps 1 and 2 are the business of `lookupService`, which owns the catalogue and the
  * order it is read in. This service owns 3 to 6, plus the cache entries that make step
  * 1 possible.

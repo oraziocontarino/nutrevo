@@ -72,8 +72,10 @@ export {
   PAGE_EXTRACTION_JSON_SCHEMA,
   PageExtractionSchema,
   createRecipeFromPage,
+  petFoodExtractionOf,
   toNewProduct as pageToNewProduct,
   type PageExtraction,
+  type PetFoodExtraction,
   type RecipeFromPage,
 } from "./recipeFromPage.js";
 export {
