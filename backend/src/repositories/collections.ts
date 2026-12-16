@@ -14,6 +14,7 @@ export const COLLECTIONS = {
   products: "nv_products",
   evaluations: "nv_evaluations",
   lookups: "nv_lookups",
+  lookupMisses: "nv_lookup_misses",
   reviewEdits: "nv_review_edits",
   users: "nv_users",
   sessions: "nv_sessions",

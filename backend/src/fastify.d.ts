@@ -12,6 +12,8 @@ import type { MongoConnection } from "./plugins/mongo.js";
 import type { Repositories } from "./repositories/index.js";
 import type { AuthService } from "./services/authService.js";
 import type { AiProvider } from "./services/ai/index.js";
+import type { CacheStore } from "./services/cache/index.js";
+import type { ProductDiscovery } from "./services/discovery/index.js";
 import type { DiscoveryService } from "./services/discoveryService.js";
 import type { LookupService } from "./services/lookupService.js";
 import type { MeService } from "./services/meService.js";
@@ -38,6 +40,10 @@ declare module "fastify" {
     readonly ai: AiProvider;
     /** How the search behind a `pending` lookup is started. */
     readonly taskRunner: TaskRunner;
+    /** Step 1 of the chain. Knows products, never people; failing it is a miss. */
+    readonly cache: CacheStore;
+    /** Steps 1 and 3 to 6: the cache, the open databases, the search, the memory. */
+    readonly productDiscovery: ProductDiscovery;
     /** Catalogue first, AI second: the orchestration of a search. */
     readonly lookups: LookupService;
     /** Proposals to change an evaluation, and the administrator's decisions. */

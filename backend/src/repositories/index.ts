@@ -33,6 +33,10 @@ import {
   type LookupRepository,
 } from "./lookupRepository.js";
 import {
+  createLookupMissRepository,
+  type LookupMissRepository,
+} from "./lookupMissRepository.js";
+import {
   createOAuthStateRepository,
   type OAuthStateRepository,
 } from "./oauthStateRepository.js";
@@ -102,6 +106,11 @@ export type {
   PasswordResetLookup,
   PasswordResetRepository,
 } from "./passwordResetRepository.js";
+export type { LookupMissRepository } from "./lookupMissRepository.js";
+export {
+  LOOKUP_MISS_TTL_DAYS,
+  LOOKUP_MISS_TTL_SECONDS,
+} from "./lookupMissRepository.js";
 export type {
   LookupOutcome,
   LookupRepository,
@@ -151,6 +160,8 @@ export interface Repositories {
   readonly rateLimits: RateLimitRepository;
   readonly additives: AdditiveRepository;
   readonly lookups: LookupRepository;
+  /** The barcodes nobody could find, so the chain does not pay for the same «no» twice. */
+  readonly lookupMisses: LookupMissRepository;
   readonly reviewEdits: ReviewEditRepository;
   readonly favorites: FavoriteRepository;
   readonly history: HistoryRepository;
@@ -171,6 +182,7 @@ export function createRepositories(db: Db): Repositories {
     rateLimits: createRateLimitRepository(db),
     additives: createAdditiveRepository(db),
     lookups: createLookupRepository(db),
+    lookupMisses: createLookupMissRepository(db),
     reviewEdits: createReviewEditRepository(db),
     favorites: createFavoriteRepository(db),
     history: createHistoryRepository(db),

@@ -93,6 +93,23 @@ export const INDEX_DECLARATIONS: readonly IndexDeclaration[] = [
     why: "A lookup is read back by the user who started it, and by nobody else.",
   },
   {
+    collection: COLLECTIONS.lookupMisses,
+    name: "nv_lookup_misses_barcode_unique",
+    key: { barcode: 1 },
+    options: { unique: true },
+    why: "One row per barcode: `remember` upserts on it and `isRemembered` reads it.",
+  },
+  {
+    collection: COLLECTIONS.lookupMisses,
+    name: "nv_lookup_misses_expires_ttl",
+    key: { expiresAt: 1 },
+    options: { expireAfterSeconds: 0 },
+    // A hole that never expired would make a product added to the open databases next
+    // month permanently invisible to us, which is the worst failure of this chain
+    // because it is silent.
+    why: "A barcode absent today may exist next month: the memory of a hole expires.",
+  },
+  {
     collection: COLLECTIONS.reviewEdits,
     name: "nv_review_edits_status_created",
     key: { status: 1, createdAt: -1 },

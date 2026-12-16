@@ -114,3 +114,54 @@ describe("redactMongoUri", () => {
     );
   });
 });
+
+describe("the discovery chain", () => {
+  /** The environment of a machine with nothing of the chain configured. */
+  function base(): NodeJS.ProcessEnv {
+    return {
+      NUTREVO_MONGO_URI: "mongodb://127.0.0.1:27017/db_nutrevo",
+      NUTREVO_APP_DB: "db_nutrevo",
+    };
+  }
+
+  it("is off by default, which is what runs on the machine today", () => {
+    const config = parseConfig(base());
+
+    // Steps 4 and 5 off, no cache. Steps 1, 2, 3 and 6 work regardless, and that is
+    // the point: the application is better today with the model still off.
+    expect(config.search.provider).toBe("none");
+    expect(config.barcodeDirectory).toBe("none");
+    expect(config.redisUrl).toBeUndefined();
+  });
+
+  it("refuses to start with exa and no key, rather than searching nothing", () => {
+    // Somebody who wrote `exa` meant to switch step 5 on. Starting with it silently
+    // off is how a deployment ends up believing it searches the web when it does not.
+    expect(() =>
+      parseConfig({ ...base(), NUTREVO_SEARCH_PROVIDER: "exa" }),
+    ).toThrow(ConfigError);
+  });
+
+  it("asks nothing of duckduckgo, which needs no key", () => {
+    expect(
+      parseConfig({ ...base(), NUTREVO_SEARCH_PROVIDER: "duckduckgo" }).search
+        .provider,
+    ).toBe("duckduckgo");
+  });
+
+  it("never prints the search key nor the cache url", () => {
+    const printed = JSON.stringify(
+      redactConfig(
+        parseConfig({
+          ...base(),
+          NUTREVO_SEARCH_PROVIDER: "exa",
+          NUTREVO_SEARCH_API_KEY: "exa-the-secret-key",
+          NUTREVO_REDIS_URL: "redis://user:a-cache-password@127.0.0.1:6379",
+        }),
+      ),
+    );
+
+    expect(printed).not.toContain("exa-the-secret-key");
+    expect(printed).not.toContain("a-cache-password");
+  });
+});

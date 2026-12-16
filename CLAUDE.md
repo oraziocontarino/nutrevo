@@ -336,3 +336,41 @@ richiesta di valutazione
 
 Finché l'AI cerca, il lookup è `pending` e il client ripete la lettura con attesa crescente: è l'unico punto
 del progetto in cui si interroga ripetutamente il server, e si ferma da solo.
+
+## Come si risolve un codice a barre: sei gradini, e il primo che risponde vince
+
+Il disegno sopra dice *cosa* succede; questa è la catena che lo realizza, ed è fatta per **non spendere**.
+
+```
+1. cache Redis            esito già noto per questo codice      zero
+2. nv_products            il nostro catalogo, per codice         zero
+3. Open Pet Food Facts    database aperto, dà gli ingredienti    zero
+4. UPCitemdb              dà marca e nome, non gli ingredienti   zero
+5. ricerca + UNA chiamata al modello sul testo ritagliato        ~3k token
+6. niente → not_found, e lo si ricorda                           zero
+```
+
+**Non è un agente, ed è deliberato.** Un agente è un ciclo che rimanda l'intera conversazione al modello a
+ogni passo, e il costo cresce con il quadrato dei passi. Qui il modello compare **una volta sola**, al
+gradino 5, per il solo mestiere che gli compete: trasformare testo sporco nel nostro schema. Chi vorrà
+«lasciar decidere al modello quando cercare» deve prima misurare quanto costa.
+
+Le regole che tengono la catena in piedi:
+- **Si scende solo quando il gradino non risponde.** Un prodotto a catalogo non interroga nemmeno Open Pet
+  Food Facts, e c'è un test con un fornitore che fallisce se invocato.
+- **Il gradino 4 e il 5 sono spenti di default** (`NUTREVO_BARCODE_DIRECTORY`, `NUTREVO_SEARCH_PROVIDER`,
+  `NUTREVO_AI_PROVIDER`): si accendono quando la catena è provata. I gradini 1, 2, 3 e 6 funzionano sempre,
+  e il 3 **dà prodotti veri e attribuiti senza spendere un token**.
+- **Mai l'HTML grezzo al modello**: si riduce a testo e si ritaglia la finestra attorno a «Composizione»,
+  «Ingredienti», «Analytical constituents», con un tetto duro. Se il ritaglio non trova niente, il modello
+  **non si chiama affatto**: una chiamata che non può riuscire è solo un costo.
+- **UPCitemdb non entra in `nv_products`.** I suoi termini tacciono sulla conservazione dei dati, e il
+  silenzio non è un permesso: serve solo a costruire la query del gradino 5.
+- **Open Pet Food Facts è ODbL: l'attribuzione è obbligatoria.** Ogni prodotto che nasce da lì porta la sua
+  fonte in `sources`, con URL e `retrievedAt`. Non è una gentilezza, è la condizione d'uso.
+- **La cache non conosce persone**, solo prodotti: niente preferiti, cronologia o sessioni in Redis. E
+  **se Redis è spento tutto funziona lo stesso**, solo più lento — una cache che può far cadere
+  l'applicazione non è una cache. In cache non va la valutazione, che cambia versione quando una proposta
+  viene approvata, ma solo la coppia codice→prodotto.
+- **La memoria dei «non trovati» vive su Mongo, non solo in Redis** (`nv_lookup_misses`, con TTL): Redis si
+  svuota a ogni riavvio, e quella memoria è ciò che impedisce di ripagare la stessa ricerca a vuoto.

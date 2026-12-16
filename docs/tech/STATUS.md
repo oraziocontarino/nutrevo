@@ -8,17 +8,17 @@ Aggiornato il 2026-12-16. Numeri verificati con `npm run verify` sui progetti in
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Impianto       | Monorepo npm workspaces + Nx, 9 progetti. Node 24.16.0. TypeScript 7.0.2 via `nutrevo-tsc`, 6.0.3 per gli strumenti. CI su typecheck/lint/contracts/unit                   |
 | Contratti      | Sorgente di verità in Zod, **33 operazioni** in `contracts/openapi.json`. Motore di punteggio sui sette criteri qui dentro. Filtri del catalogo e giro di accesso. 270 test |
-| Backend        | Fastify + MongoDB: catalogo con filtri nella query, lookup, **tre fornitori AI** (`none` predefinito, `fake`, `http`), proposte e approvazione, **sette rotte di accesso** (registrazione, password, OAuth), limiti sui tentativi. 268 test |
+| Backend        | Fastify + MongoDB + Redis: catalogo con filtri nella query, **catena a sei gradini** per risolvere un codice a barre, tre fornitori AI (`none` predefinito, `fake`, `http`), proposte e approvazione, **sette rotte di accesso** (registrazione, password, OAuth), limiti sui tentativi. 334 test |
 | api-client     | RTK Query generato dal codegen, `enhanceEndpoints`, rinnovo di sessione, middleware degli errori con whitelist. 65 test                                                   |
 | business-logic | Hook condivisi web/mobile, nessun JSX: filtri serializzabili, form di accesso, specie suggerita. 102 test                                                                 |
 | design-system  | Token più `web/` (react-aria-components) e `mobile/`, nomi in parità. `AppBar`, `Drawer`, `Sheet`, `TabBar`, `Menu`, `Icon`, `FilterChip`, `ChipGroup`, `BarcodeScanner` col mirino, `TabBar` a slot dispari. 171 test          |
 | i18n           | Dizionario italiano unico per web e mobile, chiavi dai contratti. 26 test                                                                                                |
 | Web            | Guscio responsive su tre soglie, **quattro destinazioni** più lo slot di riempimento che tiene «Scansiona» al centro, account nel menù dell'avatar, area privata completa. Nessun test di unità proprio: lo coprono **58 percorsi end-to-end** Playwright con API finte |
 | Mobile         | Expo, stessi hook e stessa architettura dell'informazione. Nessun test di unità proprio                                                                                  |
-| Infra          | `infra/compose.yaml` (nginx **8445 in TLS**, backend 127.0.0.1:3002), `tools/stack`, Mongo condiviso `db_nutrevo`                                                        |
+| Infra          | `infra/compose.yaml` (nginx **8445 in TLS**, backend 127.0.0.1:3002, **redis 127.0.0.1:6379**), `tools/stack`, Mongo condiviso `db_nutrevo`                                                        |
 | Documentazione | `README.md`, `CLAUDE.md`, `docs/tech/API.md`, undici skill in `.claude/skills/`                                                                                          |
 
-**Totale:** 902 test di unità verdi su sei progetti (contracts 270, backend 268, design-system 171,
+**Totale:** 968 test di unità verdi su sei progetti (contracts 270, backend 334, design-system 171,
 business-logic 102, api-client 65, i18n 26), 58 percorsi end-to-end, `npm run verify` verde per intero.
 Il deploy è stato riacceso e risonato: guscio, catalogo, classifiche, filtri, registrazione, limiti sui
 tentativi, revoca delle sessioni e giro OAuth completo rispondono come devono.
@@ -287,6 +287,49 @@ Due cose imparate:
   pannello della ricerca comparivano per un istante due rotelle. Non lo vedeva nessun test, perché
   nessun test guarda quanti spinner ci sono insieme.
 
+## Sei gradini, e il primo che risponde vince
+
+Un codice a barre che il catalogo non conosce finiva subito a «non trovato». Ora c'è la catena che lo
+risolve, costruita per **non spendere**: cache Redis, `nv_products`, Open Pet Food Facts, UPCitemdb,
+ricerca più **una** chiamata al modello, memoria dei non trovati. **Cinque gradini su sei costano zero**, e
+il quinto costa ~0,005 $ a prodotto.
+
+- **Non è un agente, ed è scritto nel codice perché non lo diventi.** Un agente è un ciclo che rimanda
+  l'intera conversazione al modello a ogni passo. Qui il modello compare una volta sola, e solo per
+  trasformare testo sporco nello schema. Il commento in testa al file dice quanto costerebbe l'altra via,
+  perché qualcuno prima o poi vorrà «lasciar decidere al modello».
+- **Il gradino che cambia i conti è gratis.** Open Pet Food Facts è il gemello di Open Food Facts dedicato
+  al cibo per animali. Misurato su 20 croccantini veri: **tre su quattro hanno la lista degli ingredienti**.
+  Tre prodotti su quattro si censiscono senza toccare né la ricerca né il modello.
+- **Una trappola che avrebbe falsato i voti in silenzio.** Il campo `nutrition_data_per` di quel database
+  non vale sempre `100g`: a volte vale `1kg`, e allora i valori analitici sono **dieci volte più piccoli**.
+  Un 28% di proteine sarebbe diventato 2,8%, voto rovinato, senza che niente si rompesse. Quei pannelli
+  ora si scartano invece di usarli.
+- **Il silenzio di una licenza non è un permesso.** I termini di UPCitemdb non vietano di conservare i
+  dati: tacciono. Trattato come un no — serve solo a costruire la query, e niente di loro entra in
+  `nv_products`. Barcode Lookup e Go-UPC coprono di più e sono esclusi per la ragione opposta: vietano
+  esplicitamente la ridistribuzione, che è esattamente quello che fa un catalogo.
+
+Tre cose imparate, due delle quali su noi stessi:
+
+- **«Nessuna dipendenza» non è una virtù, «versione fissata» sì.** Per non aggiungere un pacchetto, la
+  cache era nata come **341 righe che parlavano il protocollo di Redis a mano**. Codice che si possiede per
+  sempre e che nessuno rivede: riconnessione, timeout, socket che muore a metà risposta. Sostituito con
+  `redis@6.4.0` — e il client vero ha fatto emergere che in produzione le chiavi uscivano **`nv:nv:…`**,
+  doppio prefisso, perché la guardia veniva applicata in due punti. Nei test ne passava uno solo.
+- **Due pezzi simili sono più onesti di un'astrazione che li costringe.** La chiamata al modello del
+  gradino 5 duplica ~60 righe dal fornitore HTTP. Non sono state unificate: identiche davvero sono 15
+  righe, il resto codifica politiche opposte — uno ritenta e lancia errori distinti, l'altro non ritenta e
+  risponde `null`. La funzione comune avrebbe restituito un'unione a quattro rami che entrambi
+  ricollassano subito.
+- **Il terzo difetto che solo l'accensione mostra, e sempre sullo stesso confine.** Il contenitore
+  installava le dipendenze **una volta sola**: il pacchetto nuovo non arrivava mai nel volume, e il backend
+  moriva con `ERR_MODULE_NOT_FOUND`, un errore che accusa il codice mentre il colpevole è la cache delle
+  dipendenze. Ora l'installazione riparte quando cambia l'impronta di `package-lock.json` — e un secondo
+  avvio senza modifiche resta a 5,8 s, perché una correzione che reinstalla sempre è un'altra specie di
+  difetto. Nessuno dei 968 test poteva vederlo: vivono tutti dentro il repository, e questo sta fra il
+  repository e il contenitore.
+
 ## Storico
 
 Un commit per tappa, dal primo all'ultimo.
@@ -305,3 +348,4 @@ Un commit per tappa, dal primo all'ultimo.
 | da ospite le voci private spariscono dalla navigazione         | Slot 4 «Accedi», guardie che reindirizzano e tornano, glifo `login`, `Menu` senza `label` muta    |
 | account nel menù dell'avatar, fotocamera che parte da sola | Barra a quattro voci, mirino con velo e angoli, scansione automatica, token `onCamera` |
 | il finto smette di rispondere alle persone | Fornitore `none` predefinito, `rationaleSource: engine`, attesa e «non trovato» che non promettono il web, slot dispari |
+| la catena a sei gradini per un codice a barre | Redis, Open Pet Food Facts, UPCitemdb, ricerca + una chiamata al modello, memoria dei non trovati |

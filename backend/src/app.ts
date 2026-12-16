@@ -39,6 +39,8 @@ import { productRoutes } from "./routes/products.js";
 import { rankingRoutes } from "./routes/rankings.js";
 import { reviewEditRoutes } from "./routes/reviewEdits.js";
 import type { AiProvider } from "./services/ai/index.js";
+import type { CacheStore } from "./services/cache/index.js";
+import type { ProductDiscovery } from "./services/discovery/index.js";
 import { createOAuthProviders } from "./services/oauth/index.js";
 import {
   consolePasswordResetDelivery,
@@ -78,6 +80,23 @@ export interface BuildAppOptions {
    * on a clock and production still answers `pending` at once.
    */
   readonly taskRunner?: TaskRunner;
+  /**
+   * The cache of step 1. Absent means the one that remembers nothing, which is what
+   * every test gets and what a deployment with no `NUTREVO_REDIS_URL` gets.
+   */
+  readonly cache?: CacheStore;
+  /**
+   * The discovery chain. Handed over by a test that wants steps 3 to 6 of its own,
+   * such as the one proving that a catalogued product never reaches Open Pet Food
+   * Facts.
+   */
+  readonly productDiscovery?: ProductDiscovery;
+  /**
+   * The one `fetch` every outside step of the chain goes through. Under
+   * `NODE_ENV=test` it defaults to a `fetch` that refuses, so no test can reach the
+   * network by forgetting to inject one.
+   */
+  readonly fetchImpl?: typeof fetch;
   /**
    * Where a password reset link goes. Nowhere by default — there is no mailer in
    * this project yet — and a recorder in the tests, which is how the token they
@@ -190,6 +209,13 @@ export async function buildApp(
     ...(overrides.taskRunner === undefined
       ? {}
       : { taskRunner: overrides.taskRunner }),
+    ...(overrides.cache === undefined ? {} : { cache: overrides.cache }),
+    ...(overrides.productDiscovery === undefined
+      ? {}
+      : { productDiscovery: overrides.productDiscovery }),
+    ...(overrides.fetchImpl === undefined
+      ? {}
+      : { fetchImpl: overrides.fetchImpl }),
   });
 
   await app.register(healthRoutes);

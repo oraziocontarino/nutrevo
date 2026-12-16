@@ -35,8 +35,8 @@ Usage: tools/stack <command>
                  are passed through the environment of the exec. They are never read from a file
                  of this or any other project, never written anywhere, never printed, never put
                  on a command line. Without a terminal the command fails and says so
-  status         state and health of the containers, the backend probe, and /api/health through
-                 nginx
+  status         state and health of the containers, the backend and Redis probes, and
+                 /api/health through nginx
   logs [backend|nginx] [--tail N] [-f]
                  the services' logs; default the last 100 lines of each
   down           stops and removes the containers of nutrevo-dev; the data stays
@@ -80,9 +80,11 @@ WEB_BUILD = os.path.join(ROOT, "frontend", "apps", "web", "dist", "index.html")
 LOG = os.path.join(ROOT, "build", "logs", "stack.log")
 
 PROJECT = "nutrevo-dev"
-SERVICES = {"backend": "nutrevo-backend", "nginx": "nutrevo-nginx"}
-# nginx is the only service of a plain `up`: the backend is behind a compose profile.
-CORE = ("nginx",)
+SERVICES = {"backend": "nutrevo-backend", "nginx": "nutrevo-nginx", "redis": "nutrevo-redis"}
+# nginx and redis are the services of a plain `up`: the backend is behind a compose profile.
+# Redis is ours — there is no shared Redis on this machine — and the backend works without it:
+# no URL, container down, connection dropped, all of them are a cache miss and nothing more.
+CORE = ("nginx", "redis")
 BACKEND_PROFILE = ("--profile", "backend")
 
 # The MongoDB shared by the projects of this machine: not ours. We only exec mongosh inside it.
@@ -102,6 +104,9 @@ MONGO_ADMIN_URI = "mongodb://127.0.0.1:27017/admin?directConnection=true"
 APP_DB = "db_nutrevo"
 USER_NAME = re.compile(r"^nutrevo_[a-z0-9_]+$")
 COLLECTION_PREFIX = "nv_"
+# The same reasoning for the cache: ours today, and nothing of ours collides with
+# anybody else's the day this Redis is shared.
+CACHE_PREFIX = "nv:"
 
 # Generated fresh instead of copied from the template, and never printed.
 PASSWORD_KEYS = ("NV_APP_PASSWORD", "NV_SESSION_SECRET")
@@ -465,6 +470,15 @@ def probe(url):
         return None
 
 
+def redis_ping():
+    """Whether nutrevo-redis answers, from inside its own container.
+
+    `redis-cli ping` rather than a socket connect: a port that accepts a connection says only
+    that something is listening there, and what is wanted is that Redis itself is up."""
+    result = run(["docker", "exec", SERVICES["redis"], "redis-cli", "ping"])
+    return (result.stdout or "").strip() or None
+
+
 def mongosh(command, script, extra_env, uri=MONGO_ADMIN_URI, hint=""):
     """Runs a script with mongosh inside casita-mongodb and returns the JSON object it printed last.
 
@@ -555,6 +569,7 @@ def reset_collections(command, drop):
 def describe(values, current):
     web_port = port_of(values, "NV_WEB_PORT", 8445)
     backend_port = port_of(values, "NV_BACKEND_PORT", 3002)
+    redis_port = port_of(values, "NV_REDIS_PORT", 6379)
     services = {}
     for service, state in current.items():
         services[service] = {
@@ -566,6 +581,13 @@ def describe(values, current):
     services["nginx"].update({"port": web_port, "bind": "0.0.0.0",
                               "apiUpstream": values.get("NV_API_UPSTREAM", "backend:3002")})
     services["backend"].update({"port": backend_port, "bind": "127.0.0.1"})
+    services["redis"].update({"port": redis_port, "bind": "127.0.0.1",
+                              "keyPrefix": CACHE_PREFIX,
+                              # Said out loud because it is the whole deal with this service: a
+                              # stack with Redis down is a healthy stack, only slower.
+                              "optional": "senza cache la catena funziona lo stesso"})
+    if services["redis"]["status"] == "running":
+        services["redis"]["probe"] = {"PING": redis_ping()}
     if services["nginx"]["status"] == "running":
         # https: the gateway speaks TLS now, and the certificate is self-signed, so the probe does
         # not verify it. A plain http request here would come back as the 497 redirect.
@@ -625,7 +647,8 @@ def cmd_up(args):
     current = states()
     refuse_foreign("up", current)
     values = read_env(ENV_FILE)
-    ports = [("nginx", "NV_WEB_PORT", 8445)] + ([("backend", "NV_BACKEND_PORT", 3002)] if backend else [])
+    ports = ([("nginx", "NV_WEB_PORT", 8445), ("redis", "NV_REDIS_PORT", 6379)]
+             + ([("backend", "NV_BACKEND_PORT", 3002)] if backend else []))
     for service, key, default in ports:
         port = port_of(values, key, default)
         state = current[service]

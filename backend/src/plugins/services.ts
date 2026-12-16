@@ -16,7 +16,17 @@ import type { FastifyInstance } from "fastify";
 import type { AppConfig } from "../config.js";
 import type { Repositories } from "../repositories/index.js";
 import { createAiProvider, type AiProvider } from "../services/ai/index.js";
+import {
+  createCacheStore,
+  createNullCacheStore,
+  protectCache,
+  type CacheStore,
+} from "../services/cache/index.js";
 import { createDiscoveryService } from "../services/discoveryService.js";
+import {
+  createDiscoveryChain,
+  type ProductDiscovery,
+} from "../services/discovery/index.js";
 import { createLookupService } from "../services/lookupService.js";
 import { createMeService } from "../services/meService.js";
 import { createReviewEditService } from "../services/reviewEditService.js";
@@ -32,6 +42,30 @@ export interface ServicesOptions {
   readonly repositories: Repositories;
   readonly ai?: AiProvider;
   readonly taskRunner?: TaskRunner;
+  /** The cache of step 1. Absent means the one that remembers nothing. */
+  readonly cache?: CacheStore;
+  /** The whole chain, handed over by a test that wants one of its own. */
+  readonly productDiscovery?: ProductDiscovery;
+  /**
+   * The one `fetch` every outside step of the chain goes through.
+   *
+   * Under `NODE_ENV=test` and with nothing handed over, it is a `fetch` that refuses
+   * — so no test of this project can reach the network by forgetting to inject one.
+   */
+  readonly fetchImpl?: typeof fetch;
+}
+
+/**
+ * The `fetch` the tests get: one that refuses before a packet is sent.
+ *
+ * A step of the chain that meets it treats the refusal as «nothing found», which is
+ * exactly what a test wants, and no test can accidentally depend on Open Pet Food
+ * Facts being up.
+ */
+export function refusingFetch(): typeof fetch {
+  return async () => {
+    throw new Error("no network in tests: inject a fetch of your own");
+  };
 }
 
 /** Decorates the instance with every service the routes call. */
@@ -58,18 +92,61 @@ export function registerServices(
       ? inlineTaskRunner(reportFailure)
       : deferredTaskRunner(reportFailure));
 
+  // A cache is never a reason to refuse a boot: no URL means the one that remembers
+  // nothing, and every read is a miss.
+  // Wrapped even when a test hands one over: the promise that a cache cannot fail a
+  // request belongs to the port, not to each implementation of it.
+  const cache = protectCache(
+    options.cache ??
+      (config.nodeEnv === "test"
+        ? createNullCacheStore()
+        : createCacheStore(config, {
+            onStateChange: (message) => {
+              app.log.warn({ cache: "redis" }, message);
+            },
+          })),
+  );
+
+  const fetchImpl =
+    options.fetchImpl ??
+    (config.nodeEnv === "test" ? refusingFetch() : undefined);
+
+  const productDiscovery =
+    options.productDiscovery ??
+    createDiscoveryChain({
+      config,
+      cache,
+      misses: repositories.lookupMisses,
+      ...(fetchImpl === undefined ? {} : { fetchImpl }),
+      log: (message, detail) => {
+        app.log.debug(detail ?? {}, message);
+      },
+    });
+
   app.decorate("ai", ai);
   app.decorate("taskRunner", taskRunner);
+  app.decorate("cache", cache);
+  app.decorate("productDiscovery", productDiscovery);
   app.decorate(
     "lookups",
     createLookupService({
       repositories,
       ai,
+      discovery: productDiscovery,
       taskRunner,
       lookups: config.lookups,
     }),
   );
-  app.decorate("reviewEdits", createReviewEditService(repositories));
+  app.decorate(
+    "reviewEdits",
+    createReviewEditService(repositories, {
+      // The invalidation point. An approved proposal writes a new version of an
+      // evaluation; nothing cached about that product may be served again.
+      onProductChanged: async (barcode) => {
+        await productDiscovery.forget(barcode);
+      },
+    }),
+  );
   app.decorate("discovery", createDiscoveryService(repositories));
   app.decorate("me", createMeService(repositories));
 }

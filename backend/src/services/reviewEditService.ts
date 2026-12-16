@@ -56,9 +56,26 @@ export interface ReviewEditService {
   ): Promise<ReviewEdit>;
 }
 
+/** What the service is built on. */
+export interface ReviewEditServiceOptions {
+  /**
+   * Told that everything cached about a product is now out of date.
+   *
+   * This is the one risk of putting a cache in front of our own database, and it is
+   * worth stating plainly: approving a proposal creates a **new version** of an
+   * evaluation, and an entry left in the cache would go on serving the old grade —
+   * with the result that the administration panel looks broken. So the keys are
+   * dropped here, at the moment the new version is written, and not on a timer.
+   *
+   * Absent by default: without a cache there is nothing to invalidate.
+   */
+  readonly onProductChanged?: (barcode: string) => Promise<void>;
+}
+
 /** Builds the service. */
 export function createReviewEditService(
   repositories: Repositories,
+  options: ReviewEditServiceOptions = {},
 ): ReviewEditService {
   /** The proposal, or the 404 that says there is none. */
   async function pendingOrFail(reviewEditId: string): Promise<ReviewEdit> {
@@ -172,6 +189,15 @@ export function createReviewEditService(
       if (decided === null) {
         // Somebody else decided it between the read and the write.
         throw new AppError("review_edit_not_pending");
+      }
+
+      // The exact point the cache is invalidated: a new version of the evaluation
+      // exists, so nothing remembered about this product may be served again. After
+      // the write, so a failure to invalidate cannot stop an approval — and before
+      // the answer, so the administrator never reads a stale sheet of their own
+      // decision.
+      if (product.barcode !== undefined) {
+        await options.onProductChanged?.(product.barcode);
       }
 
       return decided;

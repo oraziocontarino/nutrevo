@@ -34,6 +34,29 @@ import { z } from "zod";
 export const AI_PROVIDERS = ["none", "fake", "http"] as const;
 
 /**
+ * How the web is searched at step 5 of the discovery chain.
+ *
+ * `none` is the default, and it means **the step does not happen** — silently. A
+ * search nobody configured is not an error to show somebody who scanned a box: the
+ * chain goes to step 6 and the lookup ends `not_found`, which is the truth.
+ * `duckduckgo` needs no key and is scraped from their no-JavaScript page, so it may
+ * change shape or rate limit; `exa` needs a key, is the search Cerebras documents an
+ * integration with, and returns the text of the pages in the same call.
+ */
+export const SEARCH_PROVIDERS = ["none", "duckduckgo", "exa"] as const;
+
+/**
+ * How a barcode becomes a brand and a name at step 4.
+ *
+ * `none` is the default and the step is skipped: step 5 then searches the bare number,
+ * which is a worse search and still a search. `upcitemdb` is the free tier of
+ * UPCitemdb — no key, about a hundred calls a day per address. The directories that
+ * cover more are excluded for their licence and not for their price; the reason is in
+ * `services/discovery/barcodeDirectory.ts`.
+ */
+export const BARCODE_DIRECTORIES = ["none", "upcitemdb"] as const;
+
+/**
  * How the identity providers are reached.
  *
  * `fake` is the default, and it is the same bargain the AI makes: without keys the
@@ -179,6 +202,16 @@ const EnvSchema = z.object({
   NUTREVO_AI_MODEL: optionalText(),
   NUTREVO_AI_API_KEY: optionalText(),
 
+  NUTREVO_SEARCH_PROVIDER: optionalText().pipe(
+    z.enum(SEARCH_PROVIDERS).optional(),
+  ),
+  NUTREVO_SEARCH_API_KEY: optionalText(),
+  NUTREVO_BARCODE_DIRECTORY: optionalText().pipe(
+    z.enum(BARCODE_DIRECTORIES).optional(),
+  ),
+
+  NUTREVO_REDIS_URL: optionalText(),
+
   NUTREVO_PASSWORD_RESET_DELIVERY: optionalText().pipe(
     z.enum(PASSWORD_RESET_DELIVERIES).optional(),
   ),
@@ -232,6 +265,13 @@ export interface AiConfig {
   readonly baseUrl: string | undefined;
   readonly model: string | undefined;
   /** Never logged, never echoed, never part of a problem detail. */
+  readonly apiKey: string | undefined;
+}
+
+/** How the web search of step 5 is configured. */
+export interface SearchConfig {
+  readonly provider: (typeof SEARCH_PROVIDERS)[number];
+  /** Only `exa` needs one. Never logged, never echoed, never part of a problem. */
   readonly apiKey: string | undefined;
 }
 
@@ -312,6 +352,18 @@ export interface AppConfig {
   /** Present for the cookie signing the infrastructure provisions; unused by opaque tokens. */
   readonly sessionSecret: string | undefined;
   readonly ai: AiConfig;
+  /** How the web is searched at step 5 of the discovery chain. */
+  readonly search: SearchConfig;
+  /** How a barcode becomes a name at step 4. */
+  readonly barcodeDirectory: (typeof BARCODE_DIRECTORIES)[number];
+  /**
+   * Where the cache of step 1 lives, when there is one.
+   *
+   * **Undefined is a normal state.** No URL means no cache, every read is a miss, and
+   * everything works — a cache that can refuse a boot or fail a request is not a
+   * cache. It may hold a password, so it is never logged as it is.
+   */
+  readonly redisUrl: string | undefined;
   /**
    * The origins CORS accepts. Empty means the environment said nothing, and the
    * service reflects the caller only outside production — see `buildApp`.
@@ -474,7 +526,25 @@ export function parseConfig(source: NodeJS.ProcessEnv): AppConfig {
     );
   }
 
+  const search: SearchConfig = {
+    provider: env.NUTREVO_SEARCH_PROVIDER ?? "none",
+    apiKey: env.NUTREVO_SEARCH_API_KEY,
+  };
+
+  // Refused rather than quietly downgraded: somebody who wrote `exa` meant to switch
+  // step 5 on, and starting with it silently off is how a deployment ends up thinking
+  // it searches the web when it does not. `duckduckgo` needs nothing.
+  if (search.provider === "exa" && search.apiKey === undefined) {
+    throw new ConfigError(
+      "NUTREVO_SEARCH_PROVIDER=exa needs NUTREVO_SEARCH_API_KEY. Without a key use " +
+        "`duckduckgo`, which needs none, or leave it on `none`.",
+    );
+  }
+
   return {
+    search,
+    barcodeDirectory: env.NUTREVO_BARCODE_DIRECTORY ?? "none",
+    redisUrl: env.NUTREVO_REDIS_URL,
     nodeEnv,
     host: env.NUTREVO_HOST ?? DEFAULT_HOST,
     port: env.NUTREVO_PORT ?? env.NV_BACKEND_PORT ?? DEFAULT_PORT,
@@ -521,6 +591,13 @@ export function redactConfig(config: AppConfig): Record<string, unknown> {
       model: config.ai.model ?? "unset",
       apiKey: hidden(config.ai.apiKey),
     },
+    search: {
+      provider: config.search.provider,
+      apiKey: hidden(config.search.apiKey),
+    },
+    barcodeDirectory: config.barcodeDirectory,
+    // Only whether there is one. The URL may carry a password.
+    redis: hidden(config.redisUrl),
     corsOrigins:
       config.corsOrigins.length === 0 ? "unset" : [...config.corsOrigins],
     lookups: config.lookups,

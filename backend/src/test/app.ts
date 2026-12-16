@@ -38,7 +38,12 @@ export function testConfig(overrides: NodeJS.ProcessEnv = {}): AppConfig {
 /** What a test may replace in the service it builds. */
 export type TestAppOptions = Pick<
   BuildAppOptions,
-  "ai" | "taskRunner" | "passwordResetDelivery"
+  | "ai"
+  | "taskRunner"
+  | "passwordResetDelivery"
+  | "cache"
+  | "productDiscovery"
+  | "fetchImpl"
 > & {
   /** A configuration of its own, for the tests of the cost guard. */
   readonly config?: AppConfig;
@@ -68,6 +73,13 @@ export async function startTestApp(
     ...(overrides.passwordResetDelivery === undefined
       ? {}
       : { passwordResetDelivery: overrides.passwordResetDelivery }),
+    ...(overrides.cache === undefined ? {} : { cache: overrides.cache }),
+    ...(overrides.productDiscovery === undefined
+      ? {}
+      : { productDiscovery: overrides.productDiscovery }),
+    ...(overrides.fetchImpl === undefined
+      ? {}
+      : { fetchImpl: overrides.fetchImpl }),
   });
 
   return {

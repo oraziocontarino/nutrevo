@@ -6,6 +6,16 @@
  * a single call to the AI, because every AI call is paid for. Only what the catalogue
  * does not know reaches the provider.
  *
+ * The order below is the chain of `services/discovery/`, and it stops at the first
+ * step that answers. Five of its six steps cost nothing:
+ *
+ *   1. the cache, by barcode                      → zero tokens
+ *   2. `nv_products`, by barcode then by text     → zero tokens
+ *   3. Open Pet Food Facts → the ingredients      → zero tokens
+ *   4. UPCitemdb → the brand and the name         → zero tokens
+ *   5. a web search + ONE call to the model       → ~3k tokens
+ *   6. nothing → `not_found`, and we remember it  → zero tokens
+ *
  * What happens after that is the four outcomes of `LookupResult`:
  *
  *   catalogue hit            → `resolved`, no AI at all
@@ -42,6 +52,7 @@ import type {
 } from "../repositories/index.js";
 import { fromScoreResult, scoreProduct } from "../domain/evaluationBuilder.js";
 import type { AiExtraction, AiProvider } from "./ai/index.js";
+import type { ProductDiscovery } from "./discovery/index.js";
 import type { TaskRunner } from "./taskRunner.js";
 
 /**
@@ -60,6 +71,13 @@ interface Resolved {
 export interface LookupServiceOptions {
   readonly repositories: Repositories;
   readonly ai: AiProvider;
+  /**
+   * Steps 1 and 3 to 6 of the chain: the cache, Open Pet Food Facts, the barcode
+   * directory, the web search with its single call to the model, and the memory of
+   * what nobody could find. Step 2 — the catalogue — stays here, because the order
+   * is this service's promise and not something delegated.
+   */
+  readonly discovery: ProductDiscovery;
   readonly taskRunner: TaskRunner;
   readonly lookups: LookupConfig;
 }
@@ -139,7 +157,7 @@ function toNewProduct(extraction: AiExtraction): NewProduct {
 export function createLookupService(
   options: LookupServiceOptions,
 ): LookupService {
-  const { repositories, ai, taskRunner } = options;
+  const { repositories, ai, discovery, taskRunner } = options;
 
   /** When a lookup opened now would be dropped. */
   function expiryFrom(now: Date): Date {
@@ -167,8 +185,24 @@ export function createLookupService(
     request: CreateLookupRequest,
   ): Promise<Product | null> {
     if (request.barcode !== undefined) {
+      // Step 1. The cache holds a `productId`, never an evaluation: the grade in
+      // force is read from Mongo every time, because it is the one thing here that
+      // gets a new version when an administrator approves a proposal.
+      const cachedId = await discovery.cachedProductId(request.barcode);
+      if (cachedId !== null) {
+        const cached = await repositories.products.byId(cachedId);
+        if (cached !== null) {
+          return cached;
+        }
+        // The cache pointed at a product that is no longer there. Drop the entry and
+        // carry on: a stale cache is a miss, never a failure.
+        await discovery.forget(request.barcode);
+      }
+
+      // Step 2.
       const byBarcode = await repositories.products.byBarcode(request.barcode);
       if (byBarcode !== null) {
+        await discovery.rememberProduct(request.barcode, byBarcode.id);
         return byBarcode;
       }
     }
@@ -222,16 +256,24 @@ export function createLookupService(
     return { product, evaluation };
   }
 
+  /** Registers a product the chain built, judges it, and remembers the barcode. */
+  async function register(product: NewProduct): Promise<Resolved> {
+    const stored = await repositories.products.upsertByIdentity(product);
+
+    if (stored.barcode !== undefined) {
+      // Step 1 for next time, and the hole — if there was one — is filled.
+      await discovery.rememberProduct(stored.barcode, stored.id);
+    }
+
+    return evaluate(stored);
+  }
+
   /** Extracts one candidate, registers it and judges it. */
   async function registerCandidate(
     candidate: ProductCandidate,
   ): Promise<Resolved> {
     const extraction = await ai.extractRecipe(candidate);
-    const product = await repositories.products.upsertByIdentity(
-      toNewProduct(extraction),
-    );
-
-    return evaluate(product);
+    return register(toNewProduct(extraction));
   }
 
   /** The `LookupResult` a stored row corresponds to. */
@@ -323,9 +365,39 @@ export function createLookupService(
         return;
       }
 
+      // Step 6, read first. A barcode we already came up empty on is answered
+      // straight away: without this, turning the same unknown box over twice costs
+      // two complete searches, the call to the model included.
+      if (
+        request.barcode !== undefined &&
+        (await discovery.isKnownMiss(request.barcode))
+      ) {
+        await repositories.lookups.settle(lookupId, { status: "not_found" });
+        return;
+      }
+
+      // Steps 3 to 5: Open Pet Food Facts, then the directory, then the search and
+      // the one call to the model. Each stops the chain the moment it answers, and
+      // the first two cost nothing at all.
+      const found = await discovery.find(request);
+      if (found !== null) {
+        const resolved = await register(found);
+        await repositories.lookups.settle(lookupId, {
+          status: "resolved",
+          productId: resolved.product.id,
+          evaluationId: resolved.evaluation.id,
+        });
+        return;
+      }
+
       const candidates = await ai.searchProduct(request);
 
       if (candidates.length === 0) {
+        // Step 6, written. Nothing anywhere: remember it, so the next scan of the
+        // same box is free.
+        if (request.barcode !== undefined) {
+          await discovery.rememberMiss(request.barcode);
+        }
         await repositories.lookups.settle(lookupId, { status: "not_found" });
         return;
       }

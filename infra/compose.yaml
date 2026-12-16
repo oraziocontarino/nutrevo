@@ -8,9 +8,13 @@
 # Use it through tools/stack (up, down, status, logs, mongo-init, reset --yes): it generates
 # infra/.env (random secrets, mode 600, ignored by git) and prepares the Mongo user.
 #
-# Ports: nginx on 8445 in TLS (the only one on 0.0.0.0), the backend only on 127.0.0.1:3002. 8443 and
-# 8444 belong to other projects, 27017 to the shared Mongo: never published from here. No
-# container gets the Docker socket.
+# Ports: nginx on 8445 in TLS (the only one on 0.0.0.0), the backend only on 127.0.0.1:3002, Redis
+# only on 127.0.0.1:6379. 8443 and 8444 belong to other projects, 27017 to the shared Mongo: never
+# published from here. No container gets the Docker socket.
+#
+# Redis, unlike Mongo, is OURS: there is no shared Redis on this machine, so this stack runs its
+# own. Its keys still carry the nv: prefix, the same reasoning as the nv_ of the collections — the
+# day somebody points another project at it, nothing of ours collides with anything of theirs.
 name: nutrevo-dev
 
 networks:
@@ -33,12 +37,21 @@ services:
     restart: "no"
     working_dir: /work
     # node_modules of the Mac is built for darwin: it must never be used by this Linux container,
-    # hence the named volumes over it. The install runs once, when the volume is still empty.
+    # hence the named volumes over it. The install runs when the volume is empty OR when
+    # package-lock.json changed since the last install (its sha256 is kept inside the volume).
+    # Without the hash check, a package added on the Mac is missing from the volume and the backend
+    # dies with ERR_MODULE_NOT_FOUND: an error that accuses the code instead of the stale cache of
+    # dependencies. If npm ci fails the container stops (set -e): it never starts without them.
     command:
       - sh
       - -c
       - |
-        [ -f node_modules/.package-lock.json ] || npm ci --no-audit --no-fund
+        set -e
+        lock_hash=$$(sha256sum package-lock.json | cut -d' ' -f1)
+        if [ ! -f node_modules/.package-lock.json ] || [ "$$(cat node_modules/.nutrevo-lock-hash 2>/dev/null)" != "$$lock_hash" ]; then
+          npm ci --no-audit --no-fund
+          echo "$$lock_hash" > node_modules/.nutrevo-lock-hash
+        fi
         exec npm run dev -w @nutrevo/backend
     environment:
       NODE_ENV: development
@@ -55,11 +68,21 @@ services:
       # never from a command line.
       NUTREVO_MONGO_URI: mongodb://${NV_APP_USER:?set in infra/.env}:${NV_APP_PASSWORD:?set in infra/.env}@host.docker.internal:27017/${NV_APP_DB:-db_nutrevo}?directConnection=true&authSource=${NV_APP_DB:-db_nutrevo}
       NUTREVO_SESSION_SECRET: ${NV_SESSION_SECRET:?set in infra/.env}
-      # Without a key the project still works: the fake provider answers from a local catalogue.
-      NUTREVO_AI_PROVIDER: ${NUTREVO_AI_PROVIDER:-fake}
+      # Without a key the project still works: the default provider is none, which searches and finds
+      # nothing instead of inventing. The fake provider is for tests and development only and must
+      # never answer a real person (it proposes made-up products): select it explicitly in infra/.env.
+      NUTREVO_AI_PROVIDER: ${NUTREVO_AI_PROVIDER:-none}
       NUTREVO_AI_BASE_URL: ${NUTREVO_AI_BASE_URL:-}
       NUTREVO_AI_MODEL: ${NUTREVO_AI_MODEL:-}
       NUTREVO_AI_API_KEY: ${NUTREVO_AI_API_KEY:-}
+      # Step 1 of the discovery chain. Empty is a normal state: no cache, every read a miss.
+      NUTREVO_REDIS_URL: ${NUTREVO_REDIS_URL:-redis://redis:6379}
+      # Steps 4 and 5 of the chain. Both default to off, like the AI: they are switched on once
+      # the chain has been proved. Steps 1, 2, 3 and 6 work regardless, and step 3 (Open Pet Food
+      # Facts) already gives real, attributed products without spending a token.
+      NUTREVO_SEARCH_PROVIDER: ${NUTREVO_SEARCH_PROVIDER:-none}
+      NUTREVO_SEARCH_API_KEY: ${NUTREVO_SEARCH_API_KEY:-}
+      NUTREVO_BARCODE_DIRECTORY: ${NUTREVO_BARCODE_DIRECTORY:-none}
       # Password reset: delivery 'none' sends nothing; the URL is the link base put in the reset message.
       NUTREVO_PASSWORD_RESET_DELIVERY: ${NUTREVO_PASSWORD_RESET_DELIVERY:-none}
       NUTREVO_PASSWORD_RESET_URL: ${NUTREVO_PASSWORD_RESET_URL:-}
@@ -101,6 +124,53 @@ services:
       # The first start installs the dependencies into the volume.
       start_period: 300s
       start_interval: 2s
+
+  # The cache in front of the discovery chain (step 1). It holds products, never people: no
+  # favourite, no history, no session, nothing keyed by a user.
+  #
+  # Everything works without it. No NUTREVO_REDIS_URL, container down, connection dropped at
+  # lunchtime: every one of those is a cache miss, the chain goes to step 2, and nobody sees
+  # anything. A cache that can fail a request is not a cache, so this service is deliberately not
+  # a dependency of the backend and nothing waits for it.
+  redis:
+    # Pinned, like every other image here: `latest` makes a stack that worked yesterday a
+    # different stack today.
+    image: redis:8.2.2-alpine
+    container_name: nutrevo-redis
+    restart: unless-stopped
+    # Loopback only. It is not exposed outside the Mac and it holds nothing worth stealing, but a
+    # cache reachable from the LAN is a cache anybody can poison.
+    ports:
+      - "127.0.0.1:${NV_REDIS_PORT:-6379}:6379"
+    # No password: it listens on the Mac's loopback only and holds public product data. Add one
+    # here and in NUTREVO_REDIS_URL the day it leaves this machine.
+    #
+    # No persistence either, and that is deliberate: everything in here is rebuildable, and the
+    # memory that must NOT evaporate with a restart — the barcodes nobody could find — lives in
+    # nv_lookup_misses in Mongo. Redis is the fast lane, Mongo is the memory.
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 128mb
+      # The entries are a cache and nothing else, so the oldest unused ones go first when it
+      # fills. No key in here is worth an out-of-memory error.
+      - --maxmemory-policy
+      - allkeys-lru
+    networks:
+      default: {}
+    read_only: true
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
 
   # The local gateway: serves the web build and fronts /api/. It must start and stay healthy even
   # when the backend is absent, so it does not depend on it and resolves it per request.
