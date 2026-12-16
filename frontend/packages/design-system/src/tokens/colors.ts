@@ -74,6 +74,11 @@ export type ThemeColors = {
    */
   readonly scrim: string;
 
+  /** Strokes and text over the camera picture: it sits on a photograph, not on a surface, so it stays white in both themes. */
+  readonly onCamera: string;
+  /** The veil around the scanner window: it sits on a photograph, not on a surface, so it does not follow the theme. */
+  readonly cameraVeil: string;
+
   /** The semantic scale of an evaluation: dot, bar band, criterion row. */
   readonly level: Readonly<Record<Level, string>>;
   /** The five grade colours: the visual heart of the application. */
@@ -104,6 +109,9 @@ export const lightColors: ThemeColors = {
   focusRingOffset: "#fbfcfb",
 
   scrim: "#0a141080",
+
+  onCamera: "#ffffff",
+  cameraVeil: "#0a141080",
 
   level: {
     good: "#1f7a4c",
@@ -147,6 +155,9 @@ export const darkColors: ThemeColors = {
   focusRingOffset: "#121816",
 
   scrim: "#000000a6",
+
+  onCamera: "#ffffff",
+  cameraVeil: "#0a141080",
 
   level: {
     good: "#5fd29a",

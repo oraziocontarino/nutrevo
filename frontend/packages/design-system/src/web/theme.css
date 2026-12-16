@@ -84,6 +84,8 @@
   --nv-color-focus-ring: #1a6fd4;
   --nv-color-focus-ring-offset: #fbfcfb;
   --nv-color-scrim: #0a141080;
+  --nv-color-on-camera: #ffffff;
+  --nv-color-camera-veil: #0a141080;
   --nv-color-level-good: #1f7a4c;
   --nv-color-level-moderate: #8a5a00;
   --nv-color-level-bad: #b3261e;
@@ -123,6 +125,8 @@
   --nv-color-focus-ring: #7fb8ff;
   --nv-color-focus-ring-offset: #121816;
   --nv-color-scrim: #000000a6;
+  --nv-color-on-camera: #ffffff;
+  --nv-color-camera-veil: #0a141080;
   --nv-color-level-good: #5fd29a;
   --nv-color-level-moderate: #e5b35c;
   --nv-color-level-bad: #ff8e82;

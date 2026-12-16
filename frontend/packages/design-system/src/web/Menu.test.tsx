@@ -18,6 +18,7 @@
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { Avatar } from "./Avatar";
 import { Button } from "./Button";
 import { Menu } from "./Menu";
 
@@ -84,5 +85,44 @@ describe("an open Menu", () => {
     fireEvent.click(screen.getByRole("button", { name: TRIGGER_NAME }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Esci" }));
     expect(pressed).toEqual(["logout"]);
+  });
+});
+
+/**
+ * The trigger the web shell puts in the top bar of a phone: the circle alone,
+ * because that is all the bar has room for. It is the one shape where the rule
+ * above cannot be read off the source — `aria-labelledby` points at a button
+ * whose text content is empty, and the name has to come from that button's own
+ * `aria-label`, through `Avatar` being `aria-hidden` without a `label`. Two
+ * plausible mistakes (no name at all, or the initials as the name) both look
+ * fine on screen, so the computed name is read back here instead of deduced.
+ */
+describe("a Menu opened by an avatar with no visible name", () => {
+  const openAvatarMenu = (): void => {
+    render(
+      <Menu
+        trigger={
+          <Button variant="ghost" size="sm" aria-label={TRIGGER_NAME}>
+            <Avatar initials="OC" size="sm" />
+          </Button>
+        }
+        items={[{ key: "profile", label: "Profilo", icon: "user" }]}
+        onAction={() => undefined}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: TRIGGER_NAME }));
+  };
+
+  it("is named after the reader", () => {
+    openAvatarMenu();
+    expect(screen.getByRole("menu", { name: TRIGGER_NAME })).toBeInstanceOf(
+      HTMLElement,
+    );
+  });
+
+  it("does not let the initials stand in for the name", () => {
+    openAvatarMenu();
+    expect(screen.queryByRole("menu", { name: "OC" })).toBeNull();
+    expect(screen.queryByRole("img", { name: "OC" })).toBeNull();
   });
 });

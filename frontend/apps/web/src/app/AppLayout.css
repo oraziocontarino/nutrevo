@@ -107,6 +107,16 @@
   padding-block-start: var(--nv-space-md);
 }
 
+/* The account trigger: the avatar beside the name. In the narrow rail the
+   column is 6.5rem, and a long name would push the circle out of it — so the
+   button is held to the width of the foot and clips what does not fit. What is
+   clipped is only drawn: the accessible name carries the whole of it. */
+.nvw-AppLayout-foot > .nv-Button {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-align: start;
+}
+
 /* Which build is on screen: small, quiet, and never in the way. The instant of
    the build is in the `title`, where it is read only when it is wanted. */
 .nvw-AppLayout-build {

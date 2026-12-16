@@ -1,6 +1,11 @@
 /**
  * Scansiona — the design system's `BarcodeScanner` wired to `useBarcodeScan`.
  *
+ * **The camera starts by itself**, exactly as on the web: pressing «Scansiona» in
+ * the navigation was already the consent, and nothing is drawn inside the frame.
+ * The behaviour is the same on both platforms, so the words are the same too and
+ * live in `@nutrevo/i18n`.
+ *
  * The camera is the one genuine platform difference of the project, and it is
  * already behind the component: `expo-camera` here, `BarcodeDetector` on the web.
  * `useBarcodeScan` is the same hook on both sides and knows nothing about either.
@@ -10,12 +15,13 @@
  * upload fallback on a phone: a phone that cannot open its camera is told to
  * search by name instead of being offered a file picker it has no use for.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   BarcodeScanner,
   Button,
   Card,
+  Spinner,
 } from "@nutrevo/design-system/mobile";
 import { useBarcodeScan } from "@nutrevo/business-logic";
 import type { ScanErrorReason } from "@nutrevo/business-logic";
@@ -49,10 +55,15 @@ export function ScanScreen() {
     setIsActive(true);
   }, [start]);
 
+  // On arrival, and only on arrival: `openCamera` is stable, so this runs once.
+  useEffect(() => {
+    openCamera();
+  }, [openCamera]);
+
   const handleError = useCallback(
     (error: Error) => {
+      setIsActive(false);
       if (DENIED.test(error.message)) {
-        setIsActive(false);
         onPermissionDenied();
         return;
       }
@@ -72,7 +83,18 @@ export function ScanScreen() {
   const startOver = useCallback(() => {
     setIsActive(false);
     reset();
-  }, [reset]);
+    openCamera();
+  }, [openCamera, reset]);
+
+  /** Read, and the search has not spoken yet: see the web twin's note. */
+  const isSearchingFromCode =
+    state.status === "detected" &&
+    (lookup.status === "idle" || lookup.status === "submitting");
+
+  const isCameraBlocked =
+    state.status === "error" || state.status === "permissionDenied";
+
+  const canStartOver = isCameraBlocked || lookup.status === "candidates";
 
   return (
     <Screen>
@@ -95,40 +117,35 @@ export function ScanScreen() {
       ) : null}
 
       <Section>
-        {state.status === "detected" ? (
+        {isSearchingFromCode ? (
           <Card padding="lg">
+            <Spinner label={it.scan.detectedSpinnerLabel} size="lg" />
             <Paragraph>{it.scan.detectedTitle}</Paragraph>
             <Paragraph tone="muted">{it.scan.detectedDescription}</Paragraph>
           </Card>
-        ) : (
-          <Card padding="lg">
-            <BarcodeScanner
-              isActive={isActive}
-              onDetected={handleDetected}
-              onError={handleError}
-              videoLabel={it.scan.videoLabel}
-              uploadLabel={it.scan.uploadLabel}
-            />
-            <Button
-              variant="primary"
-              isDisabled={isActive}
-              onPress={openCamera}
-            >
-              {it.scan.start}
-            </Button>
-          </Card>
-        )}
+        ) : null}
+
+        {/* The frame: no Card around it, and nothing on top of it. */}
+        {state.status === "scanning" ? (
+          <BarcodeScanner
+            isActive={isActive}
+            onDetected={handleDetected}
+            onError={handleError}
+            videoLabel={it.scan.videoLabel}
+            hintLabel={it.scan.hint}
+          />
+        ) : null}
       </Section>
 
       <Section>
         <LookupPanel state={lookup} onReset={startOver} />
       </Section>
 
-      {state.status === "idle" ? null : (
+      {canStartOver ? (
         <Button variant="secondary" onPress={startOver}>
           {it.scan.reset}
         </Button>
-      )}
+      ) : null}
     </Screen>
   );
 }

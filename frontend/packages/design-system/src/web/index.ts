@@ -10,7 +10,12 @@
 export const DESIGN_SYSTEM_WEB_VERSION = "0.0.0";
 
 export { AdditiveCard, type AdditiveCardProps } from "./AdditiveCard";
-export { BarcodeScanner, type BarcodeScannerProps } from "./BarcodeScanner";
+export {
+  BarcodeScanner,
+  BarcodePicturePicker,
+  type BarcodeScannerProps,
+  type BarcodePicturePickerProps,
+} from "./BarcodeScanner";
 export {
   Button,
   type ButtonProps,

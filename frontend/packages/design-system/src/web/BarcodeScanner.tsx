@@ -1,23 +1,35 @@
 /**
  * BarcodeScanner — the one component whose platform difference reaches the
  * implementation. Same name and same props as the mobile twin
- * (`onDetected(barcode)`), different machinery: `expo-camera` there,
- * `BarcodeDetector` here, with an image upload as the fallback.
+ * (`onDetected(barcode)`, `isActive`, `videoLabel`, `hintLabel`), different
+ * machinery: `expo-camera` there, `BarcodeDetector` here.
  *
- * Safari and Firefox have no `BarcodeDetector`. When it is missing, or when the
- * camera is refused, the component falls back to picking a picture — on a phone
- * the file input opens the camera, which is the same gesture for the user.
+ * **Inside the viewfinder there is no command.** The frame shows the picture, a
+ * veil with a free window in the middle, four white corners that draw the shape of
+ * the code and one short line underneath. Nothing to press: pressing «Scansiona»
+ * in the navigation was already the consent, and a button over a live camera is
+ * read as part of the picture, not as a control.
+ *
+ * The picture fallback is still here, as `BarcodePicturePicker`, but it is a
+ * component of its own: the application offers it **outside** the frame, and only
+ * to a reader whose camera cannot be used. It exists on the web alone — a phone
+ * that cannot open its camera has no file picker worth offering — and that is the
+ * same platform difference this file already carries.
+ *
+ * Safari and Firefox have no `BarcodeDetector`; the application puts a ponyfill
+ * where this component looks for one before turning `isActive` on.
  *
  * The camera is asked for only when `isActive` turns true, and the stream is
  * released on unmount and whenever `isActive` turns false. A camera left on is
- * a defect that is only noticed on the user's own phone.
+ * a defect that is only noticed on the user's own phone. It stays true now that
+ * the camera starts by itself: the screen turns `isActive` off the moment a code
+ * is read.
  *
  * **Outside a secure context there is no camera at all.** On plain http, from an
  * address that is not localhost, the browser does not expose
  * `navigator.mediaDevices`: the call would throw a bare `TypeError` and the reader
  * would be told «something went wrong». The component checks first and raises an
- * error it can be recognised by, so the application can say what to do. The picture
- * fallback keeps working there, and it is the only thing that does.
+ * error it can be recognised by, so the application can say what to do.
  *
  * No new dependency: browser APIs only.
  */
@@ -48,6 +60,18 @@ const detectorConstructor = (): BarcodeDetectorConstructor | null => {
 
 const FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"] as const;
 const POLL_INTERVAL_MS = 250;
+
+/**
+ * The picture the camera is asked for. A stream at the preview's own size is the
+ * first cause of a code that «will not focus»: the digits land on too few pixels
+ * for any decoder. 1920×1080 is an *ideal*, so a camera that cannot do it gives
+ * what it has instead of refusing.
+ */
+const VIDEO_CONSTRAINTS: MediaTrackConstraints = {
+  facingMode: "environment",
+  width: { ideal: 1920 },
+  height: { ideal: 1080 },
+};
 
 /**
  * `Error.name` of the two failures the application must word differently. They are
@@ -86,17 +110,97 @@ export function cameraUnavailableError(): Error | null {
   return error;
 }
 
+/**
+ * A track that takes constraints. `focusMode` is a real constraint of the Image
+ * Capture specification that the DOM lib does not describe, so it travels through
+ * a guard rather than a cast — and the whole attempt is optional by design.
+ */
+type ConstrainableTrack = {
+  applyConstraints: (constraints: object) => Promise<void>;
+};
+
+const isConstrainableTrack = (
+  candidate: unknown,
+): candidate is ConstrainableTrack =>
+  typeof candidate === "object" &&
+  candidate !== null &&
+  typeof Reflect.get(candidate, "applyConstraints") === "function";
+
+/**
+ * Ask for continuous autofocus, and never mind if the answer is no.
+ *
+ * Most browsers do not know `focusMode`; some throw on an unknown advanced
+ * constraint, others reject the promise, others accept it and ignore it. None of
+ * those is a failure the reader should ever hear about, so both the throw and the
+ * rejection are swallowed here: this is a wish, not a requirement.
+ */
+function wishForContinuousFocus(stream: MediaStream): void {
+  for (const track of stream.getVideoTracks()) {
+    if (isConstrainableTrack(track)) askForFocus(track);
+  }
+}
+
+/**
+ * The parameter is typed as the guard's own shape and not as `MediaStreamTrack`
+ * on purpose: that is what lets `focusMode` through without an `as`, since the
+ * DOM lib's `MediaTrackConstraintSet` does not describe it.
+ */
+function askForFocus(track: ConstrainableTrack): void {
+  try {
+    void track
+      .applyConstraints({ advanced: [{ focusMode: "continuous" }] })
+      .catch(() => {
+        // A browser that does not know the constraint: the preview is fine.
+      });
+  } catch {
+    // Same thing, raised synchronously instead of rejected.
+  }
+}
+
+/** Decode one picked picture. Shared by the fallback, and by nothing else. */
+function decodePicture(
+  files: FileList | null,
+  onDetected: (barcode: string) => void,
+  onError: (error: Error) => void,
+): void {
+  const file = files?.item(0);
+  if (file === undefined || file === null) return;
+  const Detector = detectorConstructor();
+  if (Detector === null) {
+    onError(new Error("BarcodeDetector is not available in this browser"));
+    return;
+  }
+  const detector = new Detector({ formats: FORMATS });
+  void createImageBitmap(file)
+    .then(async (bitmap) => {
+      try {
+        const codes = await detector.detect(bitmap);
+        const first = codes[0];
+        if (first === undefined) {
+          onError(new Error("No barcode found in the picture"));
+          return;
+        }
+        onDetected(first.rawValue);
+      } finally {
+        bitmap.close();
+      }
+    })
+    .catch((reason: unknown) => {
+      onError(reason instanceof Error ? reason : new Error(String(reason)));
+    });
+}
+
 export type BarcodeScannerProps = {
   /** Called once, with the first barcode read. The scanner then stops. */
   readonly onDetected: (barcode: string) => void;
-  /** Camera refused, decoding impossible, picture unreadable. */
+  /** Camera refused, decoding impossible, preview refused. */
   readonly onError: (error: Error) => void;
   /** The camera is asked for only while this is true. */
   readonly isActive: boolean;
-  /** Accessible name of the live preview, e.g. "Inquadra il codice a barre". */
+  /** Accessible name of the live preview, e.g. "Inquadratura della fotocamera". */
   readonly videoLabel: string;
-  /** Label of the fallback, e.g. "Carica una foto del codice a barre". */
-  readonly uploadLabel: string;
+  /** The one line under the window, e.g. "Inquadra il codice a barre sulla confezione". */
+  readonly hintLabel: string;
 };
 
 export function BarcodeScanner({
@@ -104,7 +208,7 @@ export function BarcodeScanner({
   onError,
   isActive,
   videoLabel,
-  uploadLabel,
+  hintLabel,
 }: BarcodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -159,13 +263,14 @@ export function BarcodeScanner({
 
     const start = async (): Promise<void> => {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
+        video: VIDEO_CONSTRAINTS,
       });
       if (cancelled) {
         for (const track of stream.getTracks()) track.stop();
         return;
       }
       streamRef.current = stream;
+      wishForContinuousFocus(stream);
       const video = videoRef.current;
       setIsCameraLive(true);
       if (video !== null) {
@@ -205,37 +310,6 @@ export function BarcodeScanner({
     };
   }, [isActive, onDetected, onError, stopCamera]);
 
-  const readPicture = useCallback(
-    (files: FileList | null) => {
-      const file = files?.item(0);
-      if (file === undefined || file === null) return;
-      const Detector = detectorConstructor();
-      if (Detector === null) {
-        onError(new Error("BarcodeDetector is not available in this browser"));
-        return;
-      }
-      const detector = new Detector({ formats: FORMATS });
-      void createImageBitmap(file)
-        .then(async (bitmap) => {
-          try {
-            const codes = await detector.detect(bitmap);
-            const first = codes[0];
-            if (first === undefined) {
-              onError(new Error("No barcode found in the picture"));
-              return;
-            }
-            onDetected(first.rawValue);
-          } finally {
-            bitmap.close();
-          }
-        })
-        .catch((reason: unknown) => {
-          onError(reason instanceof Error ? reason : new Error(String(reason)));
-        });
-    },
-    [onDetected, onError],
-  );
-
   return (
     <div className="nv-BarcodeScanner">
       <video
@@ -247,11 +321,53 @@ export function BarcodeScanner({
         autoPlay
         muted
       />
-      <FileTrigger acceptedFileTypes={["image/*"]} onSelect={readPicture}>
-        <Button variant="secondary" size="sm">
-          {uploadLabel}
-        </Button>
-      </FileTrigger>
+      {/* The viewfinder is decoration over the picture: the window says where to
+          put the code, the hint underneath says it in words and stays readable. */}
+      <div className="nv-BarcodeScanner-viewfinder" aria-hidden="true">
+        <div className="nv-BarcodeScanner-window">
+          <span className="nv-BarcodeScanner-corner" data-corner="top-start" />
+          <span className="nv-BarcodeScanner-corner" data-corner="top-end" />
+          <span
+            className="nv-BarcodeScanner-corner"
+            data-corner="bottom-start"
+          />
+          <span className="nv-BarcodeScanner-corner" data-corner="bottom-end" />
+        </div>
+      </div>
+      <p className="nv-BarcodeScanner-hint">{hintLabel}</p>
     </div>
+  );
+}
+
+export type BarcodePicturePickerProps = {
+  /** Called with the barcode read off the picture. */
+  readonly onDetected: (barcode: string) => void;
+  /** Nothing readable in the picture, or no decoder at all. */
+  readonly onError: (error: Error) => void;
+  /** Label of the control, e.g. "Carica una foto del codice a barre". */
+  readonly label: string;
+};
+
+/**
+ * The way in for a reader whose camera cannot be used — **web only**, and never
+ * drawn next to a working camera: on a phone the file input opens the camera, which
+ * is the same gesture, and inside the native app there is nothing to pick.
+ */
+export function BarcodePicturePicker({
+  onDetected,
+  onError,
+  label,
+}: BarcodePicturePickerProps) {
+  const pick = useCallback(
+    (files: FileList | null) => {
+      decodePicture(files, onDetected, onError);
+    },
+    [onDetected, onError],
+  );
+
+  return (
+    <FileTrigger acceptedFileTypes={["image/*"]} onSelect={pick}>
+      <Button variant="secondary">{label}</Button>
+    </FileTrigger>
   );
 }

@@ -11,15 +11,15 @@ Aggiornato il 2026-12-16. Numeri verificati con `npm run verify` sui progetti in
 | Backend        | Fastify + MongoDB: catalogo con filtri nella query, lookup, fornitore AI, proposte e approvazione, **sette rotte di accesso** (registrazione, password, OAuth), limiti sui tentativi. 265 test |
 | api-client     | RTK Query generato dal codegen, `enhanceEndpoints`, rinnovo di sessione, middleware degli errori con whitelist. 65 test                                                   |
 | business-logic | Hook condivisi web/mobile, nessun JSX: filtri serializzabili, form di accesso, specie suggerita. 102 test                                                                 |
-| design-system  | Token più `web/` (react-aria-components) e `mobile/`, nomi in parità. `AppBar`, `Drawer`, `Sheet`, `TabBar`, `Menu`, `Icon`, `FilterChip`, `ChipGroup`. 164 test          |
+| design-system  | Token più `web/` (react-aria-components) e `mobile/`, nomi in parità. `AppBar`, `Drawer`, `Sheet`, `TabBar`, `Menu`, `Icon`, `FilterChip`, `ChipGroup`, `BarcodeScanner` col mirino. 166 test          |
 | i18n           | Dizionario italiano unico per web e mobile, chiavi dai contratti. 26 test                                                                                                |
-| Web            | Guscio responsive su tre soglie, cinque destinazioni **che dipendono dalla sessione**, area privata completa. Nessun test di unità proprio: lo coprono **50 percorsi end-to-end** Playwright con API finte |
+| Web            | Guscio responsive su tre soglie, **quattro destinazioni** più l'account nel menù dell'avatar, area privata completa. Nessun test di unità proprio: lo coprono **55 percorsi end-to-end** Playwright con API finte |
 | Mobile         | Expo, stessi hook e stessa architettura dell'informazione. Nessun test di unità proprio                                                                                  |
 | Infra          | `infra/compose.yaml` (nginx **8445 in TLS**, backend 127.0.0.1:3002), `tools/stack`, Mongo condiviso `db_nutrevo`                                                        |
 | Documentazione | `README.md`, `CLAUDE.md`, `docs/tech/API.md`, undici skill in `.claude/skills/`                                                                                          |
 
-**Totale:** 892 test di unità verdi su sei progetti (contracts 270, backend 265, design-system 164,
-business-logic 102, api-client 65, i18n 26), 50 percorsi end-to-end, `npm run verify` verde per intero.
+**Totale:** 894 test di unità verdi su sei progetti (contracts 270, backend 265, design-system 166,
+business-logic 102, api-client 65, i18n 26), 55 percorsi end-to-end, `npm run verify` verde per intero.
 Il deploy è stato riacceso e risonato: guscio, catalogo, classifiche, filtri, registrazione, limiti sui
 tentativi, revoca delle sessioni e giro OAuth completo rispondono come devono.
 
@@ -208,6 +208,44 @@ Coda della stessa ondata: un glifo `login` speculare a `logout`, perché da ospi
 condividevano l'icona `user` e in una barra l'icona è ciò che si riconosce prima della parola; e sette
 frasi uscite dal dizionario, che nessuna schermata diceva più.
 
+## L'account sale sull'avatar, e la fotocamera smette di chiedere il permesso due volte
+
+Due osservazioni dell'utente sul deploy acceso, entrambe di disegno e nessuna di codice rotto.
+
+- **L'account non è una destinazione.** Stava come quinta voce della barra, accanto alle quattro cose
+  che si fanno. Ma «Profilo» non è una cosa che si fa: è chi sei, e su ogni sito si raggiunge
+  dall'icona in alto a destra che apre un menù. Spostato lì — `AppBar` sul telefono, piede del rail
+  sopra, `Drawer` come seconda via — e con lui «Amministrazione», che stava fra le voci secondarie del
+  rail, dove non la cercava nessuno. La barra scende a quattro.
+  Costo accettato e scritto: «Scansiona» era terza di cinque, cioè in mezzo, dov'è il pollice; ora è
+  terza di quattro, appena a destra del centro. La vecchia regola del «conto dispari» valeva finché
+  l'account occupava uno slot, e non vale più: è stata riscritta invece di essere lasciata a mentire.
+  **Sul telefono il tab «Profilo» resta**, perché su un'app nativa il tab account è la convenzione e
+  non c'è una barra in alto dove mettere un avatar. È l'unica divergenza voluta fra le due superfici.
+
+- **Premere «Scansiona» è già il consenso.** Sulla pagina c'era un bottone «Accendi la fotocamera»:
+  un secondo sì per una cosa a cui si era appena detto sì. Ora la fotocamera parte da sola, dentro
+  l'inquadratura non c'è nessun comando, e sopra l'immagine si disegna solo il mirino — velo, finestra
+  libera, quattro angoli. Letto il codice, l'inquadratura si chiude e la ricerca parte da sé con una
+  riga che lo dice. Il caricamento di una foto resta, ma **solo dove la fotocamera non si può usare**:
+  chi ce l'ha e funziona non lo vede mai.
+  La messa a fuoco non era un difetto del componente: il flusso si chiedeva senza risoluzione, quindi
+  il browser ne dava una bassa, e un codice a barre a bassa risoluzione *sembra* sfocato. Ora si chiede
+  `1920×1080` come ideale e si prova `focusMode: "continuous"`, con il rifiuto ingoiato — molti browser
+  non la conoscono e non deve diventare un errore visibile.
+
+Due cose imparate, che valgono oltre questa ondata:
+
+- **Il test che non si poteva scrivere si poteva scrivere.** Il percorso della scansione era provato
+  dalla via della foto, «perché un browser headless non ha fotocamera». Ne ha una: bastano
+  `--use-fake-device-for-media-stream` e `--use-fake-ui-for-media-stream`. Il percorso vero — si apre la
+  pagina, la fotocamera parte, il codice si legge, arriva la scheda, **senza aver premuto niente** — ora
+  è verde, e prima nessun test lo guardava.
+- **Un colore sopra una fotografia non segue il tema.** Il bianco del mirino non è `textInverted`, che
+  si ribalta col tema scuro mentre una fotografia no. Due letterali `#ffffff` in due implementazioni
+  sono l'inizio di una deriva: sono diventati i token `onCamera` e `cameraVeil`, uguali nei due temi, e
+  quell'uguaglianza *è* la dichiarazione di che cosa sono.
+
 ## Storico
 
 Un commit per tappa, dal primo all'ultimo.
@@ -224,3 +262,4 @@ Un commit per tappa, dal primo all'ultimo.
 | navigazione responsive, filtri, fotocamera e area privata      | Guscio a tre forme, `targets` e filtri nell'URL, TLS sul gateway, registrazione/password/OAuth   |
 | tre difetti che solo il deploy acceso poteva mostrare          | Confine documento/contratto, origine pubblica dell'OAuth, redirect confinato, variabili inoltrate |
 | da ospite le voci private spariscono dalla navigazione         | Slot 4 «Accedi», guardie che reindirizzano e tornano, glifo `login`, `Menu` senza `label` muta    |
+| account nel menù dell'avatar, fotocamera che parte da sola | Barra a quattro voci, mirino con velo e angoli, scansione automatica, token `onCamera` |

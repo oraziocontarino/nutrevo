@@ -66,7 +66,7 @@ export const it = {
   scan: {
     ...shared.scan,
     description:
-      "Inquadra il codice a barre sulla confezione. Se la fotocamera non è disponibile, puoi caricarne una foto.",
+      "Inquadra il codice a barre sulla confezione: la ricerca parte da sola.",
     permissionDeniedDescription:
       "Hai negato l'accesso alla fotocamera. Autorizzala nelle impostazioni del browser, oppure carica una foto del codice a barre.",
   },

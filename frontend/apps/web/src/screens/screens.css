@@ -81,3 +81,18 @@
   padding: var(--nv-space-none);
   list-style: none;
 }
+
+/* Scansiona — the viewfinder owns the content area: no Card, no padding of its
+   own, nothing drawn over it. The height is capped so the page still scrolls to
+   the alerts and to the search panel underneath. */
+.nvw-Scan-frame {
+  display: flex;
+  block-size: min(70vh, 32rem);
+}
+
+/* «Codice rilevato»: the spinner and the sentence, side by side. */
+.nvw-Scan-detected {
+  display: flex;
+  gap: var(--nv-space-lg);
+  align-items: center;
+}

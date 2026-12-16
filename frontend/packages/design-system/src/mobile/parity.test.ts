@@ -23,6 +23,16 @@ type Exception = { readonly name: string; readonly reason: string };
 
 const WEB_ONLY: readonly Exception[] = [
   {
+    name: "BarcodePicturePicker",
+    reason:
+      "the way in for a reader whose camera cannot be used; inside the native app there is no file to pick, and a phone that cannot open its camera is told to search by name",
+  },
+  {
+    name: "BarcodePicturePickerProps",
+    reason:
+      "the props of BarcodePicturePicker, which exists on the web only by decision",
+  },
+  {
     name: "DESIGN_SYSTEM_WEB_VERSION",
     reason: "the version marker of each entry point carries its platform",
   },

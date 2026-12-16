@@ -6,8 +6,8 @@
  * file fixes, and it was structural, not cosmetic.
  *
  *   < 48rem (phone)   `AppBar` at the top with the drawer button and the
- *                     avatar, `TabBar` at the bottom with the five
- *                     destinations, everything else in the `Drawer`.
+ *                     account menu behind the avatar, `TabBar` at the bottom
+ *                     with the four destinations, the rest in the `Drawer`.
  *   48–64rem (tablet) a narrow rail: icon over label, the secondary entries
  *                     under a divider, the account menu at the foot.
  *   ≥ 64rem (desktop) the same rail, full width, labels beside the icons.
@@ -21,10 +21,24 @@
  * bar are `display: none` to each other, and the drawer's own navigation only
  * exists while the drawer is open. `aria-current="page"` comes from `NavLink`.
  *
- * Scansiona is the middle destination and is drawn larger and raised: the
- * barcode is a first class way in, not the third item of a list. That it *can*
- * be the middle one is why the row is always five entries long, signed in or
- * not: a list that changed length would move it under a different thumb.
+ * The account is not a destination here, and that is the one place this shell
+ * parts company with the phone application. On the web it lives where every
+ * site puts it: behind the avatar, in a `Menu`, at all three widths — plus the
+ * `Drawer`, which stays the second way in on a phone. On a native application
+ * an account tab is the convention, so `apps/mobile` keeps its fifth tab.
+ *
+ * Scansiona is still drawn larger and raised — the barcode is a first class way
+ * in, not an item of a list — but it is now the third of four rather than the
+ * middle of five, and the old argument for the middle slot («the odd count is
+ * what puts it under the thumb») no longer holds. We accept the new position
+ * for two reasons. A right thumb comes to rest just right of centre, which is
+ * precisely where the third of four sits, so the slot it actually reaches is
+ * the one Scansiona still holds. And what the bar gave up to get there was
+ * «Profilo», which nobody looks for in a bottom bar: on the web the account is
+ * the avatar at the top right, and a reader who wants it goes there first.
+ * The row stays the same length in both states of the session — «I miei
+ * prodotti» becomes «Accedi» — so Scansiona never moves under a different
+ * thumb between one page and the next.
  */
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -59,17 +73,17 @@ type Destination = {
 };
 
 /**
- * The five primary destinations, in the order they are read.
+ * The four primary destinations, in the order they are read.
  *
- * Only the fourth slot depends on the session: «I miei prodotti» for whoever is
+ * Only the last slot depends on the session: «I miei prodotti» for whoever is
  * signed in, «Accedi» for whoever is not. A guest is never shown a destination
  * that would answer «accedi prima» — the entry is not drawn at all, and the way
- * in stands in its place. The other four, «Scansiona» third of five above all,
- * never move.
+ * in stands in its place. The other three, «Scansiona» third above all, never
+ * move.
  *
- * «Accedi» is drawn with `login`, not with `user`: it sits immediately before
- * «Profilo», and two neighbours with the same glyph are one entry to the corner
- * of the eye — which is how a bar of five icons is actually read.
+ * «Accedi» is drawn with `login` and not with `user` because `user` is the
+ * avatar's glyph up in the bar: the same drawing twice on one screen, once for
+ * a destination and once for the account, reads as one thing seen twice.
  */
 const destinationsFor = (isAuthenticated: boolean): readonly Destination[] => [
   { key: "search", to: paths.search, label: it.nav.search, icon: "search" },
@@ -83,8 +97,19 @@ const destinationsFor = (isAuthenticated: boolean): readonly Destination[] => [
   isAuthenticated
     ? { key: "mine", to: paths.mine, label: it.nav.mine, icon: "history" }
     : { key: "login", to: paths.login, label: it.nav.login, icon: "login" },
-  { key: "profile", to: paths.profile, label: it.nav.profile, icon: "user" },
 ];
+
+/**
+ * Where each account entry leads. `logout` is deliberately absent: it is an
+ * action, not a place, and the lookup returning `undefined` is what tells the
+ * handler so.
+ */
+const ACCOUNT_PATHS: Readonly<Record<string, string>> = {
+  profile: paths.profile,
+  admin: paths.admin,
+  login: paths.login,
+  register: paths.register,
+};
 
 /** The destination a path belongs to, or `undefined` on a page that is nobody's. */
 const destinationOf = (
@@ -139,16 +164,29 @@ export function AppLayout() {
    * fallback on purpose: it is the one that is right for anybody who has never
    * signed in, the correction it can cause is additive — a destination appears,
    * nothing the reader was about to press is taken away — and above all the row
-   * stays five entries long, so «Scansiona» never jumps sideways a frame after
+   * stays four entries long, so «Scansiona» never jumps sideways a frame after
    * the page has been drawn. Leaving the slot empty until the answer comes would
    * do exactly that.
    */
   const destinations = destinationsFor(isAuthenticated);
   const selectedKey = destinationOf(location.pathname, destinations);
 
+  /**
+   * The account, in one list used by the menu at every width and by the drawer
+   * on a phone. A guest sees the two ways in and nothing else: «Profilo» and
+   * «Amministrazione» are not drawn disabled, they are not drawn.
+   *
+   * «Amministrazione» used to sit among the secondary entries of the rail,
+   * beside «Metodo di valutazione». It belongs here: whoever uses it looks for
+   * it under their own name, not in a list of pages about the product.
+   */
+  const adminItems: readonly MenuItemSpec[] = isAdmin
+    ? [{ key: "admin", label: it.nav.admin, icon: "settings" }]
+    : [];
   const accountItems: readonly MenuItemSpec[] = isAuthenticated
     ? [
         { key: "profile", label: it.nav.profile, icon: "user" },
+        ...adminItems,
         {
           key: "logout",
           label: it.nav.logout,
@@ -159,38 +197,67 @@ export function AppLayout() {
     : [
         { key: "login", label: it.nav.login, icon: "login" },
         // Both ways in, side by side: with no private entry left to press, the
-        // foot of the rail is the only place a guest is offered an account.
+        // avatar menu is the only place a guest is offered an account.
         { key: "register", label: it.nav.register },
       ];
-
-  const accountDestinations: Readonly<Record<string, string>> = {
-    login: paths.login,
-    register: paths.register,
-  };
 
   const onAccountAction = (key: string): void => {
     if (key === "logout") {
       void logout();
       return;
     }
-    void navigate(accountDestinations[key] ?? paths.profile);
+    const to = ACCOUNT_PATHS[key];
+    if (to !== undefined) {
+      void navigate(to);
+    }
   };
 
-  const secondaryEntries = (
-    <>
-      <li>
-        <NavLink className="nvw-AppLayout-link" to={paths.method}>
-          {it.nav.method}
-        </NavLink>
-      </li>
-      {isAdmin ? (
-        <li>
-          <NavLink className="nvw-AppLayout-link" to={paths.admin}>
-            {it.nav.admin}
-          </NavLink>
-        </li>
-      ) : null}
-    </>
+  /**
+   * The two controls that open the account menu — one in the bar of a phone,
+   * one in the foot of the rail — and the rule they both obey.
+   *
+   * `Menu` has no name of its own: react-aria names the panel after the control
+   * that opened it, so a trigger called «Account» would make the menu say
+   * «Account» to a screen reader. Both triggers therefore carry the name of
+   * whoever is reading, or «Accedi» for a guest. In the bar the circle is all
+   * there is room for, so the name is an `aria-label` and the `Avatar` is left
+   * without a `label` of its own, which marks it `aria-hidden` — the name is
+   * said once, by the button. In the rail there is room for both, so the name
+   * is written out beside the circle and the button needs no `aria-label`.
+   * `Menu.test.tsx` reads the computed names rather than trusting this comment.
+   */
+  const barTrigger =
+    isAuthenticated && user !== null ? (
+      <Button
+        variant="ghost"
+        size="sm"
+        isPending={isPending}
+        aria-label={user.displayName}
+      >
+        <Avatar initials={initialsOf(user.displayName)} size="sm" />
+      </Button>
+    ) : (
+      <IconButton label={it.nav.login} icon="user" size="sm" />
+    );
+
+  const railTrigger =
+    isAuthenticated && user !== null ? (
+      <Button variant="ghost" size="sm" isPending={isPending}>
+        <Avatar initials={initialsOf(user.displayName)} size="sm" />
+        {user.displayName}
+      </Button>
+    ) : (
+      <Button variant="ghost" size="sm">
+        {it.nav.login}
+      </Button>
+    );
+
+  const methodEntry = (
+    <li>
+      <NavLink className="nvw-AppLayout-link" to={paths.method}>
+        {it.nav.method}
+      </NavLink>
+    </li>
   );
 
   return (
@@ -214,13 +281,12 @@ export function AppLayout() {
             }
             title={<span className="nvw-AppLayout-brand">{it.app.name}</span>}
             end={
-              isAuthenticated && user !== null ? (
-                <Avatar
-                  initials={initialsOf(user.displayName)}
-                  label={user.displayName}
-                  size="sm"
-                />
-              ) : null
+              <Menu
+                placement="bottom end"
+                items={accountItems}
+                onAction={onAccountAction}
+                trigger={barTrigger}
+              />
             }
           />
         </div>
@@ -254,26 +320,15 @@ export function AppLayout() {
           <Divider />
 
           <ul className="nvw-AppLayout-list nvw-AppLayout-list--secondary">
-            {secondaryEntries}
+            {methodEntry}
           </ul>
 
           <div className="nvw-AppLayout-foot">
-            {/*
-              The menu has no name of its own: react-aria names it after the
-              button below, which is why that button says the reader's name —
-              or «Accedi» — rather than something generic.
-            */}
             <Menu
               placement="top start"
               items={accountItems}
               onAction={onAccountAction}
-              trigger={
-                <Button variant="ghost" size="sm" isPending={isPending}>
-                  {isAuthenticated && user !== null
-                    ? user.displayName
-                    : it.nav.login}
-                </Button>
-              }
+              trigger={railTrigger}
             />
             <BuildStamp />
           </div>
@@ -287,7 +342,7 @@ export function AppLayout() {
           <Outlet />
         </main>
 
-        {/* Phone only: the five destinations, thumb height, over the content. */}
+        {/* Phone only: the four destinations, thumb height, over the content. */}
         <div className="nvw-AppLayout-tabs">
           <TabBar
             label={it.app.navigation}
@@ -325,23 +380,25 @@ export function AppLayout() {
             />
           }
         >
+          {/*
+            The drawer is the second way to the account on a phone, and it
+            carries the same entries as the menu: whoever opens the hamburger
+            instead of the avatar must not find a shorter list. «Esci» stays a
+            button below, because it is the one entry that leads nowhere.
+          */}
           <nav aria-label={it.app.moreNavigation}>
             <ul className="nvw-AppLayout-list">
-              {secondaryEntries}
-              {isAuthenticated ? null : (
-                <>
-                  <li>
-                    <NavLink className="nvw-AppLayout-link" to={paths.login}>
-                      {it.nav.login}
+              {methodEntry}
+              {accountItems.map((item) => {
+                const to = ACCOUNT_PATHS[item.key];
+                return to === undefined ? null : (
+                  <li key={item.key}>
+                    <NavLink className="nvw-AppLayout-link" to={to}>
+                      {item.label}
                     </NavLink>
                   </li>
-                  <li>
-                    <NavLink className="nvw-AppLayout-link" to={paths.register}>
-                      {it.nav.register}
-                    </NavLink>
-                  </li>
-                </>
-              )}
+                );
+              })}
             </ul>
           </nav>
 

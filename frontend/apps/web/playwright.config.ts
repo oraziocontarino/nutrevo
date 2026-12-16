@@ -36,8 +36,30 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
 
-  // One browser: the application is the same everywhere, and the suite is faster.
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  /**
+   * One browser: the application is the same everywhere, and the suite is faster.
+   *
+   * The two flags give headless Chromium a camera: a generated video stream
+   * instead of a device, and an automatic «allow» instead of the permission
+   * prompt. Without them the scan page can only be proved through the picture
+   * fallback — with them the path the reader actually walks, the camera that
+   * starts by itself, is provable. They change nothing for a page that never asks
+   * for a camera, which is all the other paths of the suite.
+   */
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        launchOptions: {
+          args: [
+            "--use-fake-device-for-media-stream",
+            "--use-fake-ui-for-media-stream",
+          ],
+        },
+      },
+    },
+  ],
 
   webServer: {
     command: `npm run build && npm run preview -- --port ${String(PORT)} --strictPort`,

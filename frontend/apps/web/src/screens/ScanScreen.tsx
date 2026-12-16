@@ -1,6 +1,15 @@
 /**
  * Scansiona — the design system's `BarcodeScanner` wired to `useBarcodeScan`.
  *
+ * **The camera starts by itself.** Pressing «Scansiona» in the navigation was
+ * already the consent: arriving here and finding an «accendi la fotocamera» button
+ * was one step more than anybody understood. So the screen asks for the decoder
+ * and the camera on mount, and there is nothing to press inside the frame.
+ *
+ * **The picture is offered only when the camera cannot be used** — refused, plain
+ * http, a browser with no decoder, a camera that broke. A reader whose camera
+ * works never sees it, because next to a live preview it is noise.
+ *
  * Three failures deserve a sentence of their own rather than the generic notice:
  * a page that did not arrive over https (there is no camera to refuse, and the only
  * thing left is the picture — the sentence says to change the address), a refused
@@ -13,12 +22,13 @@
  * and `NotAllowedError` do not exist on React Native, so the mapping lives here
  * and `useBarcodeScan` stays platform agnostic.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
+  BarcodePicturePicker,
   BarcodeScanner,
-  Button,
   Card,
+  Button,
   Spinner,
 } from "@nutrevo/design-system/web";
 import { useBarcodeScan } from "@nutrevo/business-logic";
@@ -33,15 +43,13 @@ import "./screens.css";
 const DENIED_NAMES = new Set(["NotAllowedError", "SecurityError"]);
 
 /**
- * The two names `BarcodeScanner` gives its own failures. They are matched here and
- * not imported, because the component exports its pieces through
- * `@nutrevo/design-system/web` and these are not part of its public surface — the
- * screen already recognises `NotAllowedError` the same way.
+ * The name `BarcodeScanner` gives the one failure that is not a refusal and not a
+ * breakage. It is matched here and not imported, because the component exports its
+ * pieces through `@nutrevo/design-system/web` and this is not part of its public
+ * surface — the screen already recognises `NotAllowedError` the same way.
  *
  * `NutrevoInsecureContextError`: the page came over plain http, so there is no
- * camera to open. `NutrevoPlaybackRefusedError`: the stream was granted and the
- * preview would not start, which is a different thing from a refused permission and
- * must never be shown as one.
+ * camera to open.
  */
 const INSECURE_CONTEXT_ERROR = "NutrevoInsecureContextError";
 
@@ -69,7 +77,7 @@ export function ScanScreen() {
     reset,
   } = useBarcodeScan();
   const [isActive, setIsActive] = useState(false);
-  const [isPreparing, setIsPreparing] = useState(false);
+  const [isPreparing, setIsPreparing] = useState(true);
 
   const openCamera = useCallback(() => {
     setIsPreparing(true);
@@ -84,20 +92,22 @@ export function ScanScreen() {
     });
   }, [onFailed, start]);
 
+  // On arrival, and only on arrival: `openCamera` is stable, so this runs once.
+  useEffect(() => {
+    openCamera();
+  }, [openCamera]);
+
   const handleError = useCallback(
     (error: Error) => {
+      // Whatever went wrong, the preview is over: the stream is released and the
+      // picture takes its place. Asking the same camera again in the same breath
+      // only produces the same refusal.
+      setIsActive(false);
       if (DENIED_NAMES.has(error.name)) {
-        setIsActive(false);
         onPermissionDenied();
         return;
       }
-      const reason = reasonOf(error);
-      // Nothing will come of asking again: close the preview so the button is not
-      // left disabled and the upload stays the one thing that can still be done.
-      if (reason === "insecure_context" || reason === "unsupported") {
-        setIsActive(false);
-      }
-      onFailed(reason);
+      onFailed(reasonOf(error));
     },
     [onFailed, onPermissionDenied],
   );
@@ -113,7 +123,29 @@ export function ScanScreen() {
   const startOver = useCallback(() => {
     setIsActive(false);
     reset();
-  }, [reset]);
+    openCamera();
+  }, [openCamera, reset]);
+
+  /**
+   * The code has been read and the search has not yet said anything: this is the
+   * frame the reader must not be left guessing in, so it replaces the viewfinder
+   * with a spinner and a sentence. As soon as the search has something to say,
+   * `LookupPanel` takes over — two spinners at once would be two waits.
+   */
+  const isSearchingFromCode =
+    state.status === "detected" &&
+    (lookup.status === "idle" || lookup.status === "submitting");
+
+  const isCameraBlocked =
+    state.status === "error" || state.status === "permissionDenied";
+
+  /**
+   * «Scansiona un altro prodotto», in one place and after the outcome. Never next
+   * to a live camera, and never where `LookupPanel` already offers its own way
+   * out (`notFound` and `failed` carry a «riprova» that calls this very function).
+   */
+  const canStartOver =
+    (isCameraBlocked || lookup.status === "candidates") && !isPreparing;
 
   return (
     <>
@@ -136,48 +168,61 @@ export function ScanScreen() {
       ) : null}
 
       <div className="nvw-Screen-section">
-        {state.status === "detected" ? (
+        {isSearchingFromCode ? (
           <Card padding="lg">
-            <h2 className="nvw-Screen-sectionTitle">{it.scan.detectedTitle}</h2>
-            <p className="nvw-Screen-text">{it.scan.detectedDescription}</p>
+            <div className="nvw-Scan-detected">
+              <Spinner label={it.scan.detectedSpinnerLabel} size="lg" />
+              <div>
+                <h2 className="nvw-Screen-sectionTitle">
+                  {it.scan.detectedTitle}
+                </h2>
+                <p className="nvw-Screen-text">{it.scan.detectedDescription}</p>
+              </div>
+            </div>
           </Card>
-        ) : (
-          <Card padding="lg">
+        ) : null}
+
+        {/* The frame: no Card around it, and nothing on top of it. */}
+        {state.status === "scanning" ? (
+          <div className="nvw-Scan-frame">
             <BarcodeScanner
               isActive={isActive}
               onDetected={handleDetected}
               onError={handleError}
               videoLabel={it.scan.videoLabel}
-              uploadLabel={it.scan.uploadLabel}
+              hintLabel={it.scan.hint}
             />
-            <div className="nvw-Screen-actions nvw-Screen-section">
-              {isPreparing ? (
-                <Spinner label={it.app.loading} size="sm" />
-              ) : (
-                <Button
-                  variant="primary"
-                  isDisabled={isActive}
-                  onPress={openCamera}
-                >
-                  {it.scan.start}
-                </Button>
-              )}
-            </div>
+          </div>
+        ) : null}
+
+        {isPreparing ? (
+          <Card padding="lg">
+            <Spinner label={it.scan.preparing} size="lg" />
           </Card>
-        )}
+        ) : null}
+
+        {isCameraBlocked ? (
+          <div className="nvw-Screen-actions">
+            <BarcodePicturePicker
+              onDetected={handleDetected}
+              onError={handleError}
+              label={it.scan.uploadLabel}
+            />
+          </div>
+        ) : null}
       </div>
 
       <div className="nvw-Screen-section">
         <LookupPanel state={lookup} onReset={startOver} />
       </div>
 
-      {state.status === "idle" ? null : (
+      {canStartOver ? (
         <div className="nvw-Screen-section nvw-Screen-actions">
           <Button variant="secondary" onPress={startOver}>
             {it.scan.reset}
           </Button>
         </div>
-      )}
+      ) : null}
     </>
   );
 }

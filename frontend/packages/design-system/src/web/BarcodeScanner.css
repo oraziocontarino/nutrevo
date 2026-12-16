@@ -1,21 +1,29 @@
-/* BarcodeScanner — live preview plus the picture fallback. */
+/* BarcodeScanner — the picture, a veil with a free window, four corners, one line.
+   Nothing to press: the controls live outside, in the screen. */
 
 .nv-BarcodeScanner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--nv-space-md);
+  /* The window: a code is wider than it is tall, and the reader has to be able to
+     come close enough for the digits to be in focus. */
+  --nv-BarcodeScanner-window-inline: min(78%, 22rem);
+  --nv-BarcodeScanner-corner: var(--nv-space-xxl);
+
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  /* The frame fills the content area; below this it stops being a viewfinder. */
+  min-block-size: 20rem;
+  overflow: hidden;
+  border-radius: var(--nv-radius-lg);
+  background-color: var(--nv-color-surface-inverted);
   font-family: var(--nv-type-family-sans);
 }
 
 .nv-BarcodeScanner-video {
-  width: 100%;
-  /* Geometry of the viewfinder: wider than this the 4:3 frame stops reading. */
-  max-width: 480px;
-  aspect-ratio: 4 / 3;
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
   object-fit: cover;
-  border-radius: var(--nv-radius-lg);
-  background-color: var(--nv-color-surface-inverted);
 }
 
 /* Without a live stream the element is an empty black box, so it is faded out —
@@ -24,4 +32,74 @@
    element must keep its place in the flow, or the preview stays frozen. */
 .nv-BarcodeScanner-video[data-live="false"] {
   opacity: 0;
+}
+
+.nv-BarcodeScanner-viewfinder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.nv-BarcodeScanner-window {
+  position: relative;
+  inline-size: var(--nv-BarcodeScanner-window-inline);
+  aspect-ratio: 3 / 2;
+  border-radius: var(--nv-radius-md);
+  /* The veil, in one stroke: everything outside the window is darkened by the
+     window's own shadow, so the free area stays genuinely free — no second
+     element sitting over the picture the decoder reads. */
+  box-shadow: 0 0 0 100vmax var(--nv-color-camera-veil);
+}
+
+.nv-BarcodeScanner-corner {
+  position: absolute;
+  inline-size: var(--nv-BarcodeScanner-corner);
+  block-size: var(--nv-BarcodeScanner-corner);
+  border: var(--nv-border-width-thick) solid var(--nv-color-on-camera);
+}
+
+.nv-BarcodeScanner-corner[data-corner="top-start"] {
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  border-inline-end: none;
+  border-block-end: none;
+  border-start-start-radius: var(--nv-radius-md);
+}
+
+.nv-BarcodeScanner-corner[data-corner="top-end"] {
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  border-inline-start: none;
+  border-block-end: none;
+  border-start-end-radius: var(--nv-radius-md);
+}
+
+.nv-BarcodeScanner-corner[data-corner="bottom-start"] {
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  border-inline-end: none;
+  border-block-start: none;
+  border-end-start-radius: var(--nv-radius-md);
+}
+
+.nv-BarcodeScanner-corner[data-corner="bottom-end"] {
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  border-inline-start: none;
+  border-block-start: none;
+  border-end-end-radius: var(--nv-radius-md);
+}
+
+.nv-BarcodeScanner-hint {
+  position: absolute;
+  inset-inline: var(--nv-space-lg);
+  inset-block-end: var(--nv-space-xl);
+  margin: var(--nv-space-none);
+  color: var(--nv-color-on-camera);
+  font-size: var(--nv-type-size-sm);
+  text-align: center;
+  /* The line sits over a photograph, not over a surface: the shadow is what keeps
+     it legible on a pale label. */
+  text-shadow: 0 1px 3px var(--nv-color-camera-veil);
 }

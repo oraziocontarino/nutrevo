@@ -25,14 +25,23 @@ export const scanInsecureContext =
   "scrivendo «https://» davanti, accetta l'avviso sul certificato e riprova. " +
   "Intanto puoi caricare una foto del codice a barre: funziona comunque.";
 
+/**
+ * La fotocamera si accende da sola all'ingresso nella pagina: premere «Scansiona»
+ * nella navigazione è già il consenso, e un bottone «accendi la fotocamera» era un
+ * passo in più che nessuno capiva. Per questo `start` non esiste più, e per questo
+ * `hint` — la riga sotto il mirino — sta qui e non nelle due app: ora il
+ * comportamento è lo stesso di qua e di là.
+ */
 export const scan = {
   title: "Scansiona un codice a barre",
-  start: "Accendi la fotocamera",
   videoLabel: "Inquadratura della fotocamera",
+  hint: "Inquadra il codice a barre sulla confezione",
+  preparing: "Accensione della fotocamera…",
   uploadLabel: "Carica una foto del codice a barre",
   reset: "Scansiona un altro prodotto",
-  detectedTitle: "Codice letto",
-  detectedDescription: "Stiamo cercando il prodotto che porta questo codice.",
+  detectedTitle: "Codice rilevato",
+  detectedDescription: "Cerchiamo il prodotto, un attimo…",
+  detectedSpinnerLabel: "Ricerca del prodotto in corso",
   permissionDeniedTitle: "Fotocamera non autorizzata",
   errorTitle: "Scansione non riuscita",
 } as const;

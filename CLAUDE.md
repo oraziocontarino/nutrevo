@@ -250,18 +250,25 @@ Il vocabolario sta in `contracts/src/schemas/`; qui solo la forma del ragionamen
   punteggio: filtrano e ordinano, non giudicano.
 
 ## Le superfici, in breve
-Cinque destinazioni, le stesse su web e mobile: **Cerca**, **Classifiche**, **Scansiona**, **I miei
-prodotti** (cronologia e preferiti, due schede) e **Profilo** (preferenze, metodo, tema, account). Il
-**pannello di amministrazione** (approvazione delle proposte di modifica) è **solo web**, sotto Profilo.
+Quattro destinazioni sul web, cinque sul telefono. Le prime tre sono le stesse ovunque — **Cerca**,
+**Classifiche**, **Scansiona** — e la quarta dipende dalla sessione: **I miei prodotti** (cronologia e
+preferiti, due schede) per chi è autenticato, **Accedi** per chi non lo è.
 
-Le destinazioni sono cinque **in entrambi gli stati della sessione**, e una sola cambia: da ospite «I miei
-prodotti» non c'è e al suo posto, quarta, sta **Accedi**. Restano cinque perché il numero dispari non è
-estetica — è la ragione per cui «Scansiona» può stare in mezzo, dov'è il pollice.
+**L'account non è una destinazione sul web.** Ci si arriva dall'**icona del profilo, che apre un menù a
+discesa** — nell'`AppBar` sul telefono, nel piede del rail sulle larghezze maggiori — e dal `Drawer`:
+Profilo, **Amministrazione** (approvazione delle proposte di modifica, solo web e solo admin) ed Esci,
+oppure Accedi e Registrati da ospite. È il posto in cui l'account sta su ogni sito, ed è il motivo per
+cui la barra ne ha quattro e non cinque. **Sul telefono il tab «Profilo» resta**, perché su un'app
+nativa il tab account è la convenzione e non c'è una barra in alto dove mettere un avatar: è l'unico
+punto in cui le due superfici divergono di proposito.
 
-**Scansiona sta in mezzo ed è disegnata più in grande**: è una via d'ingresso di primo livello, non una
-voce come le altre. **Alternative non è una destinazione**: vive dentro la scheda prodotto, perché senza
-un prodotto quella pagina è vuota per definizione — la rotta `/alternative/:productId` resta per i
-collegamenti.
+**Scansiona è disegnata più in grande e rialzata**: è una via d'ingresso di primo livello, non una voce
+come le altre. Con quattro voci è la terza, quindi appena a destra del centro — non più esattamente in
+mezzo come quando erano cinque, e lo accettiamo perché il pollice destro sta a destra del centro. Questa
+riga sostituisce la regola del «numero dispari», vera fino al 16 dicembre 2026 e vera solo finché
+l'account occupava uno slot. **Alternative non è una destinazione**: vive dentro la scheda prodotto,
+perché senza un prodotto quella pagina è vuota per definizione — la rotta `/alternative/:productId`
+resta per i collegamenti.
 
 Il guscio ha **tre forme**, dalle soglie del token `breakpoints`: sotto i 48rem barra in basso più
 `Drawer` per il resto, fra 48 e 64rem un rail stretto, sopra la barra laterale piena. Sul telefono il rail
@@ -284,6 +291,14 @@ fotocamera (`expo-camera`), sul web con `BarcodeDetector` e ripiego sul caricame
 componente si chiama `BarcodeScanner` su entrambe le piattaforme, con le stesse proprietà
 (`onDetected(barcode)`), e due implementazioni diverse — è l'unico caso in cui la differenza di piattaforma
 arriva fino al nome del file.
+
+**Sulla pagina di scansione la fotocamera parte da sola e dentro l'inquadratura non c'è nessun comando.**
+Premere «Scansiona» nella navigazione *è* il consenso: un bottone «accendi la fotocamera» sulla pagina che
+si è appena scelta è un passo che nessuno capisce. Sopra l'immagine si disegna solo il mirino — velo,
+finestra libera, quattro angoli — e appena un codice si legge l'inquadratura si chiude e la ricerca parte
+da sé, con una riga che dice che sta partendo. Il caricamento di una foto resta, ma **solo dove la
+fotocamera non si può usare**: negata, assente, o pagina arrivata in `http://`. Chi ce l'ha e funziona non
+lo vede mai.
 
 La scheda di un prodotto è fatta così, ed è il disegno che vincola i contratti: punteggio grande con pallino
 e fascia verbale, poi i criteri divisi in **Positivo** e **Negativo**, ciascuno con valore misurato e unità,

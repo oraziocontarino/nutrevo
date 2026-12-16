@@ -38,7 +38,7 @@ test("da ospite la navigazione offre l'accesso al posto di «I miei prodotti»",
   const navigation = page.getByRole("navigation", {
     name: words.app.navigation,
   });
-  // Cinque destinazioni comunque, con «Scansiona» ancora la terza.
+  // Quattro destinazioni comunque, con «Scansiona» ancora la terza.
   await expect(
     navigation.getByRole("link", { name: words.nav.login, exact: true }),
   ).toBeVisible();
@@ -53,6 +53,44 @@ test("da ospite la navigazione offre l'accesso al posto di «I miei prodotti»",
   // Il menù si chiama come il controllo che lo apre, qui «Accedi», perché è
   // quello che il lettore ha appena premuto: `Menu.test.tsx` lo fissa. Non lo si
   // cerca per nome: basta che di menù aperto ce ne sia uno solo.
+  const accountMenu = page.getByRole("menu");
+  await expect(
+    accountMenu.getByRole("menuitem", { name: words.nav.login, exact: true }),
+  ).toBeVisible();
+  await expect(
+    accountMenu.getByRole("menuitem", {
+      name: words.nav.register,
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  // E niente altro: «Profilo» e «Amministrazione» non si disegnano affatto da
+  // ospite, nemmeno grigie. Una porta che si vede e non si apre è un dispetto, e
+  // il menù dell'account è l'ultimo posto dove ne era rimasta una.
+  await expect(
+    accountMenu.getByRole("menuitem", { name: words.nav.profile, exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    accountMenu.getByRole("menuitem", { name: words.nav.admin, exact: true }),
+  ).toHaveCount(0);
+  await expect(accountMenu.getByRole("menuitem")).toHaveCount(2);
+});
+
+test("sul telefono da ospite l'innesco dell'account offre le due vie d'ingresso", async ({
+  page,
+  mock,
+}) => {
+  // Sotto `breakpoints.md`: lì l'account è l'icona a destra nell'`AppBar`, al
+  // posto dell'avatar che un ospite non ha. Si chiama «Accedi» perché è il nome
+  // che passerà al menù.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mock(loggedOutScenario);
+
+  await page.goto(paths.search);
+
+  await page
+    .getByRole("button", { name: words.nav.login, exact: true })
+    .click();
   const accountMenu = page.getByRole("menu");
   await expect(
     accountMenu.getByRole("menuitem", { name: words.nav.login, exact: true }),

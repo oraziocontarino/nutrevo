@@ -1,6 +1,6 @@
 ---
 name: nutrevo-architecture
-description: Usa in Nutrevo sempre, prima di creare, spostare, dividere o rinominare un file, prima di decidere in quale pacchetto va una cosa nuova e prima di scrivere un brief per un agente. Dice com'è fatto il monorepo npm workspaces orchestrato da Nx (contracts, backend, frontend/packages, frontend/apps), qual è la direzione delle dipendenze e quali frecce il lint vieta, dove vanno schemi, endpoint, hook, componenti, regole di dominio e accessi a Mongo, la regola «se web e mobile farebbero la stessa cosa è un hook di business-logic», le cinque destinazioni (Cerca, Classifiche, Scansiona, I miei prodotti o Accedi da ospite, Profilo) con il pannello di amministrazione solo web e BarcodeScanner come unica eccezione di piattaforma, la regola che da ospite una voce privata non si disegna affatto, il percorso di valutazione di un prodotto (a database, AI, esatto/simili/niente) e il modello di brief per senior-worker e junior-worker.
+description: Usa in Nutrevo sempre, prima di creare, spostare, dividere o rinominare un file, prima di decidere in quale pacchetto va una cosa nuova e prima di scrivere un brief per un agente. Dice com'è fatto il monorepo npm workspaces orchestrato da Nx (contracts, backend, frontend/packages, frontend/apps), qual è la direzione delle dipendenze e quali frecce il lint vieta, dove vanno schemi, endpoint, hook, componenti, regole di dominio e accessi a Mongo, la regola «se web e mobile farebbero la stessa cosa è un hook di business-logic», le destinazioni (Cerca, Classifiche, Scansiona, I miei prodotti o Accedi da ospite — quattro sul web, più il tab Profilo sul telefono) con l'account nel menù dell'avatar, il pannello di amministrazione solo web e BarcodeScanner come unica eccezione di piattaforma, la regola che da ospite una voce privata non si disegna affatto, il percorso di valutazione di un prodotto (a database, AI, esatto/simili/niente) e il modello di brief per senior-worker e junior-worker.
 ---
 
 # Nutrevo — architettura
@@ -82,16 +82,19 @@ infra/ (compose, nginx, Mongo) · tools/ (stack, codemods/) · docs/tech/ · .cl
 | classifiche per categoria | `schemas/discovery.ts` + `backend/src/routes/rankings/` + `useRankings` / `useRanking` | Ordinano per `overallScore`, non ricalcolano nulla |
 | cronologia, preferiti, preferenze alimentari | `schemas/me.ts` + `backend/src/routes/me/` + `useHistory`, `useFavorites`, `useDietaryPreferences` | Sono dati dell'utente, non dello stato dell'interfaccia |
 
-## Le cinque destinazioni
+## Le destinazioni
 
-**Cerca · Classifiche · Scansiona · I miei prodotti · Profilo**, le stesse su web e mobile. Le schermate vivono in `apps/web/src` e `apps/mobile/src`, ma montano gli **stessi** hook di `business-logic`. Il **pannello di amministrazione** (approvazione delle proposte di modifica) è **solo web**, sotto Profilo: non esiste una schermata mobile gemella.
+**Cerca · Classifiche · Scansiona · I miei prodotti**: quattro sul web. Sul telefono c'è anche il tab **Profilo**, quinto. Le schermate vivono in `apps/web/src` e `apps/mobile/src`, ma montano gli **stessi** hook di `business-logic`.
 
-Due cose che questo elenco ha già smentito una volta, e che vanno lette come vincoli e non come cronaca:
+**L'account non è una destinazione sul web**: ci si arriva dall'icona del profilo che apre un menù a discesa — `AppBar` sul telefono, piede del rail sopra — e dal `Drawer`. Lì stanno Profilo, **Amministrazione** (approvazione delle proposte di modifica, **solo web** e solo admin: non esiste una schermata mobile gemella) ed Esci; da ospite Accedi e Registrati. **Sul telefono il tab Profilo resta**, perché su un'app nativa il tab account è la convenzione e non c'è una barra in alto dove mettere un avatar: è l'unica divergenza voluta fra le due superfici, e va mantenuta tale — non «sistemata» per simmetria.
+
+Tre cose che questo elenco ha già smentito una volta, e che vanno lette come vincoli e non come cronaca:
 
 - **«Alternative» non è una destinazione.** Senza un prodotto quella pagina è vuota per definizione: vive dentro la scheda prodotto, e la rotta `/alternative/:productId` resta solo per i collegamenti. **«Cronologia» e «Preferiti» non sono due destinazioni**: sono le due schede di «I miei prodotti», perché rispondono alla stessa domanda.
-- **Scansiona è la terza, in mezzo, disegnata più in grande.** Il numero dispari non è estetica: è la ragione per cui può stare in mezzo, dov'è il pollice. Chi aggiunge o toglie una destinazione deve tenere il conto dispari e il posto centrale.
+- **Scansiona è la terza, disegnata più in grande e rialzata.** Con quattro voci cade appena a destra del centro, e va bene così: il pollice destro sta a destra del centro. La vecchia regola del «conto dispari perché Scansiona stia in mezzo» valeva finché l'account occupava uno slot, e non vale più.
+- **La fotocamera della pagina di scansione parte da sola e dentro l'inquadratura non c'è nessun comando.** Premere «Scansiona» è il consenso; letto un codice, l'inquadratura si chiude e la ricerca parte da sé. Il caricamento di una foto compare solo dove la fotocamera non si può usare.
 
-**Le destinazioni sono cinque in entrambi gli stati della sessione, e una sola cambia**: da ospite «I miei prodotti» non c'è e al suo posto, quarta, sta **Accedi**. Da ospite **una voce privata non si disegna affatto** — niente riquadri «Accedi per vedere la tua cronologia», niente stella che rimanda al modulo, niente voce che risponde «prima accedi». Una rotta privata chiesta per indirizzo (segnalibro, collegamento vecchio, deep link) manda all'accesso portandosi dietro da dove si veniva, e ci riporta subito dopo.
+**La quarta destinazione è l'unica che cambia con la sessione**: da ospite «I miei prodotti» non c'è e al suo posto sta **Accedi**. Da ospite **una voce privata non si disegna affatto** — niente riquadri «Accedi per vedere la tua cronologia», niente stella che rimanda al modulo, niente voce che risponde «prima accedi». Una rotta privata chiesta per indirizzo (segnalibro, collegamento vecchio, deep link) manda all'accesso portandosi dietro da dove si veniva, e ci riporta subito dopo.
 
 `BarcodeScanner` è **l'unica eccezione di piattaforma** del progetto: stesso nome e stesse proprietà (`onDetected(barcode)`) in `design-system/web` e `design-system/mobile`, due implementazioni diverse — `expo-camera` su mobile, `BarcodeDetector` con ripiego sul caricamento di un'immagine sul web. Ovunque altrove la differenza si ferma allo stile; qui arriva fino all'implementazione, e va detto a voce alta.
 

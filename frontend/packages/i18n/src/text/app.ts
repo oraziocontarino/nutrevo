@@ -1,5 +1,10 @@
 /**
- * The chrome around every screen, and the names of the five destinations.
+ * The chrome around every screen, and the names of the destinations.
+ *
+ * They are not the same number on the two platforms, and the words are shared
+ * anyway: the phone has five tabs, «Profilo» among them, while the web has four
+ * and reaches the account from the avatar, as a site does. `nav.profile` names
+ * the same place in both — a tab there, a menu entry here.
  *
  * What is missing here is missing on purpose: the web adds its skip link and its
  * landmarks, the phone adds «Indietro» and «Altro». The shell of a platform is
