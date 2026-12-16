@@ -27,9 +27,11 @@ test("a search that found nothing says so, and offers another description", asyn
   await page.getByRole("button", { name: words.lookup.submit }).click();
 
   await expect(
-    page.getByRole("heading", { name: words.lookup.notFoundTitle }),
+    page.getByRole("heading", { name: words.lookup.notFound.no_match.title }),
   ).toBeVisible();
-  await expect(page.getByText(words.lookup.notFoundDescription)).toBeVisible();
+  await expect(
+    page.getByText(words.lookup.notFound.no_match.description),
+  ).toBeVisible();
 
   // Not the sentence of a search that broke, whichever way it might have broken.
   await expect(

@@ -90,12 +90,14 @@ test("un codice che il catalogo non conosce porta all'attesa spiegata e poi al Â
   // 3. L'esito, con la frase di chi ha scansionato â€” non quella di chi ha
   //    scritto una descrizione, che a lui non direbbe niente.
   await expect(
-    page.getByRole("heading", { name: words.lookup.notFoundTitle }),
+    page.getByRole("heading", { name: words.lookup.notFound.no_match.title }),
   ).toBeVisible();
   await expect(
-    page.getByText(words.lookup.notFoundScanDescription),
+    page.getByText(words.lookup.notFound.no_match.scanDescription),
   ).toBeVisible();
-  await expect(page.getByText(words.lookup.notFoundDescription)).toHaveCount(0);
+  await expect(
+    page.getByText(words.lookup.notFound.no_match.description),
+  ).toHaveCount(0);
 
   // E cosa fare adesso: le due strade concrete, tutt'e due premibili.
   await expect(

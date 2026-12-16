@@ -40,24 +40,43 @@ export const lookup = {
     "Se nessuno corrisponde, riprendiamo la ricerca con quello che ci hai detto.",
   chooseNone: "Non è tra questi",
   /**
-   * Niente trovato: l'**esito**, non il luogo in cui abbiamo guardato.
+   * Niente da mostrare: l'**esito**, non il luogo in cui abbiamo guardato, e una
+   * voce per ciascun motivo del contratto (`LookupNotFoundReason`).
    *
-   * «Non siamo riusciti a trovarlo sul web» diceva una cosa che non sempre è
-   * successa — senza licenza della ricerca assistita il web non viene letto
-   * affatto — e chi legge non ha modo di accorgersene. Resta vero in ogni caso
-   * quello che conta per lui: il prodotto non ce l'abbiamo, e la ricerca non ha
-   * dato niente.
+   * `no_match` — «non siamo riusciti a trovarlo sul web» diceva una cosa che non
+   * sempre è successa (senza licenza della ricerca assistita il web non viene
+   * letto affatto) e chi legge non ha modo di accorgersene. Resta vero in ogni
+   * caso quello che conta per lui: il prodotto non ce l'abbiamo, e la ricerca non
+   * ha dato niente.
    *
-   * Due frasi e non una, perché il passo successivo è diverso. Chi ha scritto
-   * una descrizione può riscriverla meglio; a chi ha inquadrato una scatola
-   * «riprova con un'altra descrizione» non dice niente — il codice l'ha già
-   * letto bene — e l'unica strada utile è il catalogo.
+   * `not_pet_food` — qualcosa l'abbiamo trovato e non ci è sembrato un alimento
+   * per cani o gatti, quindi non l'abbiamo valutato. La frase dice «non ci
+   * sembra», mai «non è»: chi legge può avere in mano un sacco di crocchette, e
+   * dargli del bugiardo su una cosa che sta guardando è il modo peggiore di
+   * sbagliare. Per questo ammette l'errore e indica la via d'uscita, che è il
+   * catalogo per marca e nome.
+   *
+   * Due descrizioni per motivo e non una, perché il passo successivo è diverso.
+   * Chi ha scritto una descrizione può riscriverla meglio; a chi ha inquadrato
+   * una scatola «riprova con un'altra descrizione» non dice niente — il codice
+   * l'ha già letto bene — e l'unica strada utile è il catalogo.
    */
-  notFoundTitle: "Non l'abbiamo trovato",
-  notFoundDescription:
-    "Questo prodotto non è nel nostro catalogo e la ricerca non ha dato risultati. Prova a scrivere la marca e il nome come sono stampati sulla confezione, oppure cercalo a catalogo.",
-  notFoundScanDescription:
-    "Il codice a barre l'abbiamo letto, ma questo prodotto non è nel nostro catalogo e la ricerca non ha dato risultati. Puoi scansionare un altro prodotto, oppure cercarlo a catalogo per marca e nome.",
+  notFound: {
+    no_match: {
+      title: "Non l'abbiamo trovato",
+      description:
+        "Questo prodotto non è nel nostro catalogo e la ricerca non ha dato risultati. Prova a scrivere la marca e il nome come sono stampati sulla confezione, oppure cercalo a catalogo.",
+      scanDescription:
+        "Il codice a barre l'abbiamo letto, ma questo prodotto non è nel nostro catalogo e la ricerca non ha dato risultati. Puoi scansionare un altro prodotto, oppure cercarlo a catalogo per marca e nome.",
+    },
+    not_pet_food: {
+      title: "Non ci sembra un alimento per cani o gatti",
+      description:
+        "Abbiamo trovato qualcosa, ma non ci sembra cibo per animali, quindi preferiamo non dargli un voto piuttosto che valutare il prodotto sbagliato. Può darsi che ci stiamo sbagliando: prova a cercarlo a catalogo per marca e nome.",
+      scanDescription:
+        "Il codice a barre l'abbiamo letto, ma quello che abbiamo trovato non ci sembra cibo per animali, quindi preferiamo non dargli un voto piuttosto che valutare il prodotto sbagliato. Può darsi che ci stiamo sbagliando: prova a cercarlo a catalogo per marca e nome.",
+    },
+  },
   retry: "Riprova con un'altra descrizione",
   backToSearch: "Torna alla ricerca",
   goToCatalogue: "Cerca a catalogo",

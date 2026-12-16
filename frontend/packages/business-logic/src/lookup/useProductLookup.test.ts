@@ -217,7 +217,10 @@ describe("useProductLookup", () => {
   it("keeps not_found meaning that the AI looked and found nothing", async () => {
     installFetch((request) =>
       request.method === "POST"
-        ? json({ status: "not_found", lookupId: LOOKUP_ID }, 201)
+        ? json(
+            { status: "not_found", lookupId: LOOKUP_ID, reason: "no_match" },
+            201,
+          )
         : json(pending),
     );
 
@@ -231,6 +234,9 @@ describe("useProductLookup", () => {
     expect(result.current.state).toEqual({
       status: "notFound",
       lookupId: LOOKUP_ID,
+      // Il motivo arriva dal contratto e non si perde: la frase che l'app dice
+      // dipende da lui.
+      reason: "no_match",
     });
   });
 });

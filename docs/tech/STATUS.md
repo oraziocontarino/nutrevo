@@ -349,3 +349,5 @@ Un commit per tappa, dal primo all'ultimo.
 | account nel menù dell'avatar, fotocamera che parte da sola | Barra a quattro voci, mirino con velo e angoli, scansione automatica, token `onCamera` |
 | il finto smette di rispondere alle persone | Fornitore `none` predefinito, `rationaleSource: engine`, attesa e «non trovato» che non promettono il web, slot dispari |
 | la catena a sei gradini per un codice a barre | Redis, Open Pet Food Facts, UPCitemdb, ricerca + una chiamata al modello, memoria dei non trovati |
+| solo cibo per animali entra in catalogo | Cancello di pagina prima della chiamata al modello, `petFoodEvidence` in `register()`, `not_found` con il suo motivo |
+| i tag della forma, simmetrici per costruzione | `en:dry-dog-food` finalmente letto: `OPFF_FORM_TAGS` generato da specie × forma, con il test della simmetria |

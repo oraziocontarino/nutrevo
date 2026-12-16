@@ -364,6 +364,16 @@ Le regole che tengono la catena in piedi:
 - **Mai l'HTML grezzo al modello**: si riduce a testo e si ritaglia la finestra attorno a «Composizione»,
   «Ingredienti», «Analytical constituents», con un tetto duro. Se il ritaglio non trova niente, il modello
   **non si chiama affatto**: una chiamata che non può riuscire è solo un costo.
+- **Due cancelli, perché una ricetta non è una ricetta di mangime.** Lo schema dell'estrazione *obbliga* il
+  modello a scrivere `species`, quindi su una pagina di biscotti risponde `dog`: quella risposta non prova
+  niente. Il primo cancello è nel testo della pagina (`petFoodPageEvidence`), **prima** della chiamata — ci
+  vuole una prova forte (`mangime`, `componenti analitici`, `crocchette`) oppure due deboli indipendenti,
+  altrimenti il modello non si chiama affatto. Il secondo è `petFoodEvidence` di `contracts/src/domain/`,
+  applicato in `register()` di `lookupService`, che è **l'unica porta di `nv_products`**: niente prove,
+  niente scrittura, niente valutazione, il codice a barre si ricorda come miss e il lookup si chiude
+  `not_found` con `reason: "not_pet_food"`. Il cancello è **conservativo per scelta**: respingere un
+  mangime vero è peggio che accettare un prodotto dubbio, perché chi legge ha il sacco in mano. Per questo
+  la frase dice «non ci *sembra*» e indica il catalogo.
 - **UPCitemdb non entra in `nv_products`.** I suoi termini tacciono sulla conservazione dei dati, e il
   silenzio non è un permesso: serve solo a costruire la query del gradino 5.
 - **Open Pet Food Facts è ODbL: l'attribuzione è obbligatoria.** Ogni prodotto che nasce da lì porta la sua

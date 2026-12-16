@@ -33,6 +33,7 @@
  * user per window, counted on `nv_lookups`. It is the one operation with a marginal
  * cost; leaving it open means paying for everybody's searches.
  */
+import { petFoodEvidence } from "@nutrevo/contracts";
 import type {
   CandidateChoice,
   CreateLookupRequest,
@@ -256,8 +257,35 @@ export function createLookupService(
     return { product, evaluation };
   }
 
-  /** Registers a product the chain built, judges it, and remembers the barcode. */
-  async function register(product: NewProduct): Promise<Resolved> {
+  /** Step 6, written: this barcode cost a search and gave nothing. */
+  async function rememberMissOf(request: CreateLookupRequest): Promise<void> {
+    if (request.barcode !== undefined) {
+      await discovery.rememberMiss(request.barcode);
+    }
+  }
+
+  /**
+   * Registers a product the chain built, judges it, and remembers the barcode — or
+   * refuses it.
+   *
+   * **The one door into `nv_products`.** Everything the chain produces passes here,
+   * from Open Pet Food Facts and from the single call to the model alike, which is
+   * why the pet food gate is here and not at each source: a source added in six
+   * months inherits the check instead of having to remember it.
+   *
+   * `null` means «this is not food for a dog or a cat»: nothing is written, nothing
+   * is judged, and the barcode is remembered as a miss so the same page is not read
+   * and paid for again. The caller turns that into `not_found` with `not_pet_food`,
+   * because that is what the person is owed — not a grade on a tin of tuna.
+   */
+  async function register(product: NewProduct): Promise<Resolved | null> {
+    if (!petFoodEvidence(product).isPetFood) {
+      if (product.barcode !== undefined) {
+        await discovery.rememberMiss(product.barcode);
+      }
+      return null;
+    }
+
     const stored = await repositories.products.upsertByIdentity(product);
 
     if (stored.barcode !== undefined) {
@@ -271,7 +299,7 @@ export function createLookupService(
   /** Extracts one candidate, registers it and judges it. */
   async function registerCandidate(
     candidate: ProductCandidate,
-  ): Promise<Resolved> {
+  ): Promise<Resolved | null> {
     const extraction = await ai.extractRecipe(candidate);
     return register(toNewProduct(extraction));
   }
@@ -296,7 +324,14 @@ export function createLookupService(
       // row kept — reading a lookup still succeeds, it is the lookup that failed,
       // so this is a body and not an HTTP error.
       case "not_found":
-        return { status: "not_found", lookupId: lookup.id };
+        return {
+          status: "not_found",
+          lookupId: lookup.id,
+          // A row written before the reason existed meant one thing, and this is
+          // it. The field is required in the contract so that nobody can leave the
+          // question unanswered on the way out.
+          reason: lookup.notFoundReason ?? "no_match",
+        };
 
       case "failed":
         return {
@@ -372,7 +407,10 @@ export function createLookupService(
         request.barcode !== undefined &&
         (await discovery.isKnownMiss(request.barcode))
       ) {
-        await repositories.lookups.settle(lookupId, { status: "not_found" });
+        await repositories.lookups.settle(lookupId, {
+          status: "not_found",
+          notFoundReason: "no_match",
+        });
         return;
       }
 
@@ -382,6 +420,19 @@ export function createLookupService(
       const found = await discovery.find(request);
       if (found !== null) {
         const resolved = await register(found);
+
+        // The gate refused it: what the chain read is not food for a dog or a cat,
+        // so nothing was registered and nothing was judged. The person is told that
+        // we have nothing to show and why, never shown a grade for it.
+        if (resolved === null) {
+          await rememberMissOf(request);
+          await repositories.lookups.settle(lookupId, {
+            status: "not_found",
+            notFoundReason: "not_pet_food",
+          });
+          return;
+        }
+
         await repositories.lookups.settle(lookupId, {
           status: "resolved",
           productId: resolved.product.id,
@@ -395,16 +446,27 @@ export function createLookupService(
       if (candidates.length === 0) {
         // Step 6, written. Nothing anywhere: remember it, so the next scan of the
         // same box is free.
-        if (request.barcode !== undefined) {
-          await discovery.rememberMiss(request.barcode);
-        }
-        await repositories.lookups.settle(lookupId, { status: "not_found" });
+        await rememberMissOf(request);
+        await repositories.lookups.settle(lookupId, {
+          status: "not_found",
+          notFoundReason: "no_match",
+        });
         return;
       }
 
       const only = candidates.length === 1 ? candidates[0] : undefined;
       if (only !== undefined && only.confidence >= EXACT_MATCH_CONFIDENCE) {
         const resolved = await registerCandidate(only);
+
+        if (resolved === null) {
+          await rememberMissOf(request);
+          await repositories.lookups.settle(lookupId, {
+            status: "not_found",
+            notFoundReason: "not_pet_food",
+          });
+          return;
+        }
+
         await repositories.lookups.settle(lookupId, {
           status: "resolved",
           productId: resolved.product.id,
@@ -512,11 +574,12 @@ export function createLookupService(
         // and what will one day make the search better.
         const settled = await repositories.lookups.settle(lookupId, {
           status: "not_found",
+          notFoundReason: "no_match",
           discardedAllCandidates: true,
         });
 
         return settled === null
-          ? { status: "not_found", lookupId }
+          ? { status: "not_found", lookupId, reason: "no_match" }
           : resultOf(settled);
       }
 
@@ -532,6 +595,21 @@ export function createLookupService(
 
       try {
         const resolved = await registerCandidate(candidate);
+
+        // Chosen by a person, and still not pet food. The row says so, and the
+        // catalogue stays clean: a choice is not a licence to register anything.
+        if (resolved === null) {
+          await rememberMissOf(owned.lookup.request);
+          const refused = await repositories.lookups.settle(lookupId, {
+            status: "not_found",
+            notFoundReason: "not_pet_food",
+          });
+
+          return refused === null
+            ? { status: "not_found", lookupId, reason: "not_pet_food" }
+            : resultOf(refused);
+        }
+
         const settled = await repositories.lookups.settle(lookupId, {
           status: "resolved",
           productId: resolved.product.id,

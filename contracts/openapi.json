@@ -1353,6 +1353,16 @@
           "id": {
             "$ref": "#/components/schemas/Id"
           },
+          "notFoundReason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LookupNotFoundReason"
+              },
+              {
+                "description": "Set only while the status is `not_found`. A row written before this field existed means `no_match`."
+              }
+            ]
+          },
           "productId": {
             "allOf": [
               {
@@ -1452,6 +1462,9 @@
           "lookupId": {
             "$ref": "#/components/schemas/Id"
           },
+          "reason": {
+            "$ref": "#/components/schemas/LookupNotFoundReason"
+          },
           "status": {
             "enum": [
               "not_found"
@@ -1461,9 +1474,19 @@
         },
         "required": [
           "status",
-          "lookupId"
+          "lookupId",
+          "reason"
         ],
         "type": "object"
+      },
+      "LookupNotFoundReason": {
+        "description": "Why nothing is shown, as a stable key the interface translates: nothing matched, or what was found is not pet food",
+        "enum": [
+          "no_match",
+          "not_pet_food"
+        ],
+        "example": "no_match",
+        "type": "string"
       },
       "LookupPathParams": {
         "properties": {

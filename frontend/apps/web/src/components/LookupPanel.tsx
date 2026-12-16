@@ -127,20 +127,23 @@ export function LookupPanel({
         />
       );
 
-    case "notFound":
+    case "notFound": {
       /*
        * Non un vicolo cieco: le due cose che si possono fare adesso stanno
        * tutt'e due sotto la frase, perché una sola delle due serve a chi ha
        * scritto e l'altra a chi ha scansionato, e indovinare chi è costerebbe
        * più di mostrarle entrambe.
+       *
+       * La frase dipende dal motivo che il contratto porta: «non l'abbiamo
+       * trovato» non è «non ci sembra cibo per animali».
        */
+      const copy = it.lookup.notFound[state.reason];
+
       return (
         <EmptyState
-          title={it.lookup.notFoundTitle}
+          title={copy.title}
           description={
-            origin === "scan"
-              ? it.lookup.notFoundScanDescription
-              : it.lookup.notFoundDescription
+            origin === "scan" ? copy.scanDescription : copy.description
           }
           action={
             <div className="nvw-LookupPanel-actions">
@@ -154,6 +157,7 @@ export function LookupPanel({
           }
         />
       );
+    }
 
     case "failed":
       return (

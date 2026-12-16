@@ -152,14 +152,41 @@ export const LookupCandidatesSchema = z
   .openapi("LookupCandidates");
 
 /**
+ * Why a search ended with nothing to show.
+ *
+ * Two ways, and they are not the same thing to the person waiting. `no_match` is the
+ * plain one: we looked and there is no such product. `not_pet_food` is the one the
+ * catalogue gate raises — something was found, and it did not look like food for a
+ * dog or a cat, so it was not registered and not judged.
+ *
+ * The key exists so the interface can say a different sentence, and for nothing else:
+ * no text travels in a contract. It is **required** on purpose. An optional reason
+ * would be missing on every old row and on every client that forgot it, and would
+ * quietly collapse back into «not found» for good.
+ */
+export const LookupNotFoundReasonSchema = z
+  .enum(["no_match", "not_pet_food"])
+  .openapi("LookupNotFoundReason", {
+    description:
+      "Why nothing is shown, as a stable key the interface translates: nothing matched, or what was found is not pet food",
+    example: "no_match",
+  });
+
+export type LookupNotFoundReason = z.infer<typeof LookupNotFoundReasonSchema>;
+
+/**
  * The search was made and found nothing.
  *
- * It means exactly one thing: the AI looked and the product is not there. A search
+ * It means exactly one thing: the AI looked and there is nothing to show. A search
  * that broke is `failed`, never this — telling a user «this product does not exist»
  * because the provider was unreachable is a lie, and the worst one to tell.
  */
 export const LookupNotFoundSchema = z
-  .object({ status: z.literal("not_found"), lookupId: IdSchema })
+  .object({
+    status: z.literal("not_found"),
+    lookupId: IdSchema,
+    reason: LookupNotFoundReasonSchema,
+  })
   .openapi("LookupNotFound");
 
 /**
@@ -218,6 +245,10 @@ export const LookupSchema = z
     }),
     failureReason: LookupFailureReasonSchema.optional().openapi({
       description: "Set only while the status is `failed`",
+    }),
+    notFoundReason: LookupNotFoundReasonSchema.optional().openapi({
+      description:
+        "Set only while the status is `not_found`. A row written before this field existed means `no_match`.",
     }),
   })
   .openapi("Lookup");

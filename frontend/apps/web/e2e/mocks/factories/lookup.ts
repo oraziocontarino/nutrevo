@@ -13,6 +13,7 @@ import {
   MAX_LOOKUP_CANDIDATES,
   type Evaluation,
   type LookupFailureReason,
+  type LookupNotFoundReason,
   type LookupResult,
   type Product,
   type ProductCandidate,
@@ -55,8 +56,16 @@ export function aCandidatesLookup(
   return { status: "candidates", lookupId, candidates: [...candidates] };
 }
 
-export function aNotFoundLookup(lookupId = A_LOOKUP_ID): LookupResult {
-  return { status: "not_found", lookupId };
+/**
+ * Niente da mostrare, e il perché. Il motivo è obbligatorio nel contratto perché le
+ * due frasi che l'interfaccia dice sono diverse: «non l'abbiamo trovato» e «non ci
+ * sembra un alimento per cani o gatti» non sono la stessa cosa per chi legge.
+ */
+export function aNotFoundLookup(
+  reason: LookupNotFoundReason = "no_match",
+  lookupId = A_LOOKUP_ID,
+): LookupResult {
+  return { status: "not_found", lookupId, reason };
 }
 
 /**

@@ -64,8 +64,8 @@ const UPC_ANSWER = {
 /** One result page of DuckDuckGo, trimmed. */
 const DDG_RESULTS = `<a rel="nofollow" class="result__a" href="https://www.orijen.ca/cat">Orijen — composizione</a>`;
 
-/** A product page with a composition on it. */
-const PRODUCT_PAGE = `<html><body><h2>Composizione</h2>
+/** A product page with a composition on it, and the words of a feed label. */
+const PET_FOOD_PAGE = `<html><body><h2>Composizione</h2>
   <p>Carne fresca di pollo (32%), riso integrale, grasso di pollo.</p>
   <h2>Componenti analitici</h2><p>Proteina grezza 32%, grassi 18%.</p></body></html>`;
 
@@ -426,7 +426,7 @@ describe("step 5 — the search and the one call", () => {
       upcitemdb: () => new Response(JSON.stringify(UPC_ANSWER)),
       "duckduckgo.com": () => new Response(DDG_RESULTS),
       "orijen.ca": () =>
-        new Response(PRODUCT_PAGE, {
+        new Response(PET_FOOD_PAGE, {
           headers: { "content-type": "text/html" },
         }),
       "chat/completions": () => new Response(JSON.stringify(MODEL_ANSWER)),
@@ -548,7 +548,7 @@ describe("step 5 — switched off", () => {
         new Response(JSON.stringify({ status: "failure" }), { status: 404 }),
       "duckduckgo.com": () => new Response(DDG_RESULTS),
       "orijen.ca": () =>
-        new Response(PRODUCT_PAGE, {
+        new Response(PET_FOOD_PAGE, {
           headers: { "content-type": "text/html" },
         }),
       "chat/completions": () => new Response(JSON.stringify(MODEL_ANSWER)),
@@ -717,4 +717,157 @@ describe("the cache and an approved proposal", () => {
     // the new version of the evaluation is written.
     expect(await cache.get("nv:lookup:barcode:8012345678903")).toBeNull();
   });
+});
+
+/**
+ * Una pagina di cibo per **persone**, con una lista di ingredienti perfetta.
+ *
+ * È il caso che passava davvero: una lampadina non ha una «Composizione» e il
+ * ritaglio la ferma da solo, dei biscotti ce l'hanno migliore di molte crocchette.
+ */
+const HUMAN_FOOD_PAGE = `<html><body><h1>Biscotti frollini al burro</h1>
+  <h2>Ingredienti</h2>
+  <p>Farina di frumento, burro (22%), zucchero, uova, sale, aroma naturale di vaniglia.</p>
+  <h2>Valori nutrizionali per 100 g</h2><p>Proteine 7 g, grassi 22 g.</p></body></html>`;
+
+/** Una pagina di lampadina con una scheda tecnica che parla di «composizione». */
+const LAMP_PAGE = `<html><body><h1>Lampadina LED E27 9W</h1>
+  <h2>Composizione del prodotto</h2>
+  <p>Policarbonato, alluminio, vetro opalino, circuito elettronico.</p></body></html>`;
+
+/** Il risultato di ricerca che porta a una di quelle pagine. */
+const OTHER_RESULTS = `<a rel="nofollow" class="result__a" href="https://www.altrosito.example/articolo">Articolo</a>`;
+
+/**
+ * Quello che il modello risponderebbe su una pagina che non è un mangime: lo schema
+ * lo **obbliga** a scrivere `species`, quindi scrive `dog` anche qui.
+ */
+const NOT_PET_FOOD_MODEL_ANSWER = {
+  choices: [
+    {
+      message: {
+        content: JSON.stringify({
+          brand: "Luminaria",
+          name: "Lampadina LED E27",
+          species: "dog",
+          form: "dry",
+          lifeStage: "adult",
+          category: "dry_complete",
+          barcode: null,
+          ingredients: [
+            { name: "Policarbonato", percentage: null },
+            { name: "Alluminio", percentage: null },
+            { name: "Vetro opalino", percentage: null },
+          ],
+          protein: null,
+          fat: null,
+          fibre: null,
+          ash: null,
+          moisture: null,
+          energyKcalPer100g: null,
+        }),
+      },
+    },
+  ],
+};
+
+describe("il cancello: solo cibo per animali entra in catalogo", () => {
+  /** La stessa stack di step 5, con la pagina che il caso vuole. */
+  async function chainReading(
+    page: string,
+    modelAnswer: unknown = MODEL_ANSWER,
+  ): Promise<{ harness: TestApp; recorder: Recorder }> {
+    const recorder = recordingFetch({
+      openpetfoodfacts: () =>
+        new Response(JSON.stringify({ status: "failure" }), { status: 404 }),
+      upcitemdb: () => new Response(JSON.stringify(UPC_ANSWER)),
+      "duckduckgo.com": () => new Response(OTHER_RESULTS),
+      "altrosito.example": () =>
+        new Response(page, { headers: { "content-type": "text/html" } }),
+      "chat/completions": () => new Response(JSON.stringify(modelAnswer)),
+    });
+
+    const harness = await startTestApp({
+      config: fullChainConfig(),
+      ai: aiThatFindsNothing(),
+      fetchImpl: recorder.fetchImpl,
+      cache: createMemoryCacheStore(),
+    });
+
+    await ensureIndexes(harness.mongo.db);
+    return { harness, recorder };
+  }
+
+  it("non chiama il modello su una pagina di cibo per persone", async () => {
+    const { harness, recorder } = await chainReading(HUMAN_FOOD_PAGE);
+
+    try {
+      const result = await lookUp(harness, UNKNOWN_BARCODE);
+
+      // La lista degli ingredienti c'è ed è perfetta: il ritaglio riesce. È il
+      // secondo cancello a fermarsi, e la chiamata non parte.
+      expect(callsTo(recorder, "altrosito.example")).toBe(1);
+      expect(callsTo(recorder, "chat/completions")).toBe(0);
+      expect(result.status).toBe("not_found");
+      expect(await harness.app.repositories.products.count()).toBe(0);
+    } finally {
+      await harness.stop();
+    }
+  }, 120_000);
+
+  it("non chiama il modello su una pagina di lampadina", async () => {
+    const { harness, recorder } = await chainReading(LAMP_PAGE);
+
+    try {
+      const result = await lookUp(harness, UNKNOWN_BARCODE);
+
+      expect(callsTo(recorder, "chat/completions")).toBe(0);
+      expect(result.status).toBe("not_found");
+      expect(await harness.app.repositories.products.count()).toBe(0);
+    } finally {
+      await harness.stop();
+    }
+  }, 120_000);
+
+  it("chiama il modello su una pagina di mangime vero", async () => {
+    const { harness, recorder } = await chainReading(PET_FOOD_PAGE);
+
+    try {
+      const result = await lookUp(harness, UNKNOWN_BARCODE);
+
+      expect(callsTo(recorder, "chat/completions")).toBe(1);
+      expect(result.status).toBe("resolved");
+    } finally {
+      await harness.stop();
+    }
+  }, 120_000);
+
+  it("non censisce quello che il modello estrae da una pagina che non è un mangime", async () => {
+    // La pagina passa il primo cancello — parla di cani e di mangime — ma quello
+    // che ne esce non è un alimento: nessuna famiglia riconosciuta, nessun valore
+    // dichiarato. È il cancello di `register()`, l'unica porta di `nv_products`.
+    const { harness, recorder } = await chainReading(
+      PET_FOOD_PAGE,
+      NOT_PET_FOOD_MODEL_ANSWER,
+    );
+
+    try {
+      const result = await lookUp(harness, UNKNOWN_BARCODE);
+
+      expect(callsTo(recorder, "chat/completions")).toBe(1);
+      expect(result.status).toBe("not_found");
+      if (result.status === "not_found") {
+        // Il motivo viaggia, perché la frase che l'app dice è un'altra.
+        expect(result.reason).toBe("not_pet_food");
+      }
+
+      // Niente in catalogo, niente valutazione, e il codice a barre ricordato: la
+      // stessa scatola girata domani non si ripaga.
+      expect(await harness.app.repositories.products.count()).toBe(0);
+      expect(await harness.app.repositories.evaluations.count()).toBe(0);
+      expect(await harness.app.repositories.lookupMisses.count()).toBe(1);
+    } finally {
+      await harness.stop();
+    }
+  }, 120_000);
 });

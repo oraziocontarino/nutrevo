@@ -46,7 +46,11 @@ import {
   type BarcodeName,
 } from "./barcodeDirectory.js";
 import type { OpenPetFoodFacts } from "./openPetFoodFacts.js";
-import { cropAroundKeywords, fetchPageText } from "./pageText.js";
+import {
+  cropAroundKeywords,
+  fetchPageText,
+  petFoodPageEvidence,
+} from "./pageText.js";
 import type { RecipeFromPage } from "./recipeFromPage.js";
 import { MAX_SEARCH_RESULTS, type SearchProvider } from "./search/index.js";
 import type { NewProduct } from "../../repositories/index.js";
@@ -239,6 +243,20 @@ export function createProductDiscovery(
         // that cannot succeed is pure cost.
         log("step 5: no composition on the page, not calling the model", {
           url: hit.url,
+        });
+        continue;
+      }
+
+      // A composition is not the same thing as a composition of pet food: a page of
+      // biscuits has a perfect one. Without evidence that this page is about food for
+      // a dog or a cat, **the model is not called** either — the schema would force
+      // it to answer `species: "dog"` about a tin of tuna, and that answer would be
+      // registered as a fact.
+      const evidence = petFoodPageEvidence(text);
+      if (!evidence.looksLikePetFood) {
+        log("step 5: the page is not about pet food, not calling the model", {
+          url: hit.url,
+          matched: evidence.matched,
         });
         continue;
       }

@@ -137,6 +137,42 @@ export function speciesOf(tags: readonly string[]): Species | null {
 }
 
 /**
+ * How a tag names the animal it is about: the generic word, or one of the two.
+ *
+ * Written once and used for every form, which is the whole point of this section.
+ */
+const TAG_ANIMALS = ["pet", "cat", "dog"] as const;
+
+/** The three tags of one shape, one per animal word. */
+function animalTags(shape: (animal: string) => string): readonly string[] {
+  return TAG_ANIMALS.map((animal) => `en:${shape(animal)}`);
+}
+
+/**
+ * Every tag that announces a form, in the order they are tried.
+ *
+ * **Built from a shape rather than listed**, and that is a correction of a real
+ * defect: the hand-written list recognised `en:dry-pet-food` and `en:dry-cat-food`
+ * and simply forgot `en:dry-dog-food`, so a whole slice of dry dog food fell out of
+ * step 3 — the free one — and landed on step 5, which is paid for, or on «not found».
+ * Nothing about dogs justified it; somebody typed two lines instead of three. A list
+ * of shapes cannot have that accident: a form added here gets its three animals by
+ * construction, and the test asserts the symmetry rather than two chosen cases.
+ *
+ * The order is precedence, and `treat` stays first on purpose: a biscuit for dogs is
+ * a treat even when the record also calls it dry food, and scoring it as a complete
+ * dry food would judge it against thresholds that are about a different thing.
+ */
+export const OPFF_FORM_TAGS: ReadonlyArray<{
+  readonly form: ProductForm;
+  readonly tags: readonly string[];
+}> = [
+  { form: "treat", tags: animalTags((animal) => `${animal}-treats`) },
+  { form: "dry", tags: animalTags((animal) => `dry-${animal}-food`) },
+  { form: "wet", tags: animalTags((animal) => `wet-${animal}-food`) },
+];
+
+/**
  * How the food is presented, from the category tags. `null` when they do not say.
  *
  * Not guessed, and the reason is in `scoring.ts`: the form chooses the thresholds of
@@ -144,15 +180,14 @@ export function speciesOf(tags: readonly string[]): Species | null {
  * is not merely imprecise, it is about a different food.
  */
 export function formOf(tags: readonly string[]): ProductForm | null {
-  if (tags.includes("en:cat-treats") || tags.includes("en:dog-treats")) {
-    return "treat";
+  const present = new Set(tags);
+
+  for (const { form, tags: known } of OPFF_FORM_TAGS) {
+    if (known.some((tag) => present.has(tag))) {
+      return form;
+    }
   }
-  if (tags.includes("en:dry-pet-food") || tags.includes("en:dry-cat-food")) {
-    return "dry";
-  }
-  if (tags.includes("en:wet-pet-food") || tags.includes("en:wet-cat-food")) {
-    return "wet";
-  }
+
   return null;
 }
 

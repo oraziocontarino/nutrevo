@@ -28,6 +28,7 @@ import {
   LifeStageSchema,
   ProductTargetSchema,
   LookupFailureReasonSchema,
+  LookupNotFoundReasonSchema,
   MeasureUnitSchema,
   ProblemCodeSchema,
   ProductCategorySchema,
@@ -193,6 +194,17 @@ describe("il dizionario copre gli enum dei contratti", () => {
     for (const view of Object.values(words.lookup.failed)) {
       expect(view.title).toBeTruthy();
       expect(view.description).toBeTruthy();
+    }
+  });
+
+  test("LookupNotFoundReason: una frase per motivo, nessuna orfana", () => {
+    expect(Object.keys(words.lookup.notFound).sort()).toEqual(
+      [...LookupNotFoundReasonSchema.options].sort(),
+    );
+    for (const view of Object.values(words.lookup.notFound)) {
+      expect(view.title).toBeTruthy();
+      expect(view.description).toBeTruthy();
+      expect(view.scanDescription).toBeTruthy();
     }
   });
 

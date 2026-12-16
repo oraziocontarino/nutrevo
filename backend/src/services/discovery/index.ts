@@ -54,9 +54,13 @@ export {
   COMPOSITION_KEYWORDS,
   CROP_SEPARATOR,
   MAX_CROP_CHARS,
+  PET_FOOD_PAGE_FAMILIES,
+  PET_FOOD_PAGE_THRESHOLD,
   cropAroundKeywords,
   fetchPageText,
   htmlToText,
+  petFoodPageEvidence,
+  type PetFoodPageEvidence,
 } from "./pageText.js";
 export {
   MAX_PAGES_READ,

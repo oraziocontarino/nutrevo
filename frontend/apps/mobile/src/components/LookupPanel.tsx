@@ -135,14 +135,16 @@ export function LookupPanel({
         />
       );
 
-    case "notFound":
+    case "notFound": {
+      // La frase dipende dal motivo che il contratto porta: «non l'abbiamo
+      // trovato» non è «non ci sembra cibo per animali».
+      const copy = it.lookup.notFound[state.reason];
+
       return (
         <EmptyState
-          title={it.lookup.notFoundTitle}
+          title={copy.title}
           description={
-            origin === "scan"
-              ? it.lookup.notFoundScanDescription
-              : it.lookup.notFoundDescription
+            origin === "scan" ? copy.scanDescription : copy.description
           }
           action={
             <Button variant="primary" onPress={onReset}>
@@ -151,6 +153,7 @@ export function LookupPanel({
           }
         />
       );
+    }
 
     case "failed":
       return (

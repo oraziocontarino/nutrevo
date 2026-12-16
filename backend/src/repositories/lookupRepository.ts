@@ -17,6 +17,7 @@ import {
   type CreateLookupRequest,
   type Lookup,
   type LookupFailureReason,
+  type LookupNotFoundReason,
   type LookupStatus,
   type ProductCandidate,
 } from "@nutrevo/contracts";
@@ -40,6 +41,8 @@ interface LookupDocument {
   productId?: string;
   evaluationId?: string;
   failureReason?: LookupFailureReason;
+  /** Why nothing is shown. Absent on a row written before the field existed. */
+  notFoundReason?: LookupNotFoundReason;
   /** Set when the user answered «it is none of these». */
   discardedAllCandidates?: boolean;
   createdAt: Date;
@@ -69,6 +72,7 @@ export interface LookupOutcome {
   readonly productId?: string;
   readonly evaluationId?: string;
   readonly failureReason?: LookupFailureReason;
+  readonly notFoundReason?: LookupNotFoundReason;
   readonly discardedAllCandidates?: boolean;
 }
 
@@ -90,6 +94,9 @@ function toLookup(document: LookupDocument): Lookup {
     ...(document.failureReason === undefined
       ? {}
       : { failureReason: document.failureReason }),
+    ...(document.notFoundReason === undefined
+      ? {}
+      : { notFoundReason: document.notFoundReason }),
     createdAt: toIsoDateTime(document.createdAt),
     expiresAt: toIsoDateTime(document.expiresAt),
   });
@@ -170,6 +177,9 @@ export function createLookupRepository(db: Db): LookupRepository {
             ...(outcome.failureReason === undefined
               ? {}
               : { failureReason: outcome.failureReason }),
+            ...(outcome.notFoundReason === undefined
+              ? {}
+              : { notFoundReason: outcome.notFoundReason }),
             ...(outcome.discardedAllCandidates === undefined
               ? {}
               : { discardedAllCandidates: outcome.discardedAllCandidates }),

@@ -12,6 +12,7 @@
 import { normalizeApiError, type AppApiError } from "@nutrevo/api-client";
 import type {
   LookupFailureReason as ServerLookupFailureReason,
+  LookupNotFoundReason,
   LookupResult,
   ProductCandidate,
 } from "@nutrevo/contracts";
@@ -54,7 +55,12 @@ export type LookupState =
   | { status: "pending"; lookupId: string; attempt: number }
   | { status: "resolved"; lookupId: string; productId: string }
   | { status: "candidates"; lookupId: string; candidates: ProductCandidate[] }
-  | { status: "notFound"; lookupId: string }
+  /**
+   * Niente da mostrare. Il motivo arriva dal contratto e non si perde per strada:
+   * «non l'abbiamo trovato» e «non ci sembra un alimento per cani o gatti» sono
+   * due frasi diverse, e l'hook non è il posto dove si scelgono le frasi.
+   */
+  | { status: "notFound"; lookupId: string; reason: LookupNotFoundReason }
   | {
       status: "failed";
       lookupId?: string;
@@ -88,7 +94,11 @@ export function lookupStateOf(
         candidates: result.candidates,
       };
     case "not_found":
-      return { status: "notFound", lookupId: result.lookupId };
+      return {
+        status: "notFound",
+        lookupId: result.lookupId,
+        reason: result.reason,
+      };
     // The server says the search broke. It is not «this product does not exist»:
     // the reason travels so the screen can say what happened and offer a retry.
     case "failed":

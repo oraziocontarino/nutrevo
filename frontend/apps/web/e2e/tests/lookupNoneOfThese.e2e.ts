@@ -61,7 +61,7 @@ test("«non è tra questi» is an action of its own, and sends the none choice",
   await page.getByRole("button", { name: words.lookup.chooseNone }).click();
 
   await expect(
-    page.getByRole("heading", { name: words.lookup.notFoundTitle }),
+    page.getByRole("heading", { name: words.lookup.notFound.no_match.title }),
   ).toBeVisible();
 
   // No candidate identifier: the body carries the `none` variant, and only it.

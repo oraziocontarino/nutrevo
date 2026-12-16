@@ -18,7 +18,7 @@ afterEach(() => {
 describe("useLookupCandidateSelection", () => {
   it('sends `{ kind: "none" }` for «it is none of these»', async () => {
     const calls = installFetch(() =>
-      json({ status: "not_found", lookupId: LOOKUP_ID }),
+      json({ status: "not_found", lookupId: LOOKUP_ID, reason: "no_match" }),
     );
 
     const { result } = renderHookWithStore(() =>
@@ -36,6 +36,9 @@ describe("useLookupCandidateSelection", () => {
     expect(result.current.state).toEqual({
       status: "notFound",
       lookupId: LOOKUP_ID,
+      // Il motivo arriva dal contratto e non si perde: la frase che l'app dice
+      // dipende da lui.
+      reason: "no_match",
     });
   });
 

@@ -48,7 +48,7 @@ test("a search that broke says so, and never says «not found»", async ({
 
   // The two outcomes are two sentences: a reader must be able to tell them apart.
   await expect(
-    page.getByRole("heading", { name: words.lookup.notFoundTitle }),
+    page.getByRole("heading", { name: words.lookup.notFound.no_match.title }),
   ).toHaveCount(0);
 
   // The provider may well answer the next time: the way out is to ask again.
@@ -80,7 +80,7 @@ test("the reason a search broke is what the reader is told, one sentence each", 
     }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("heading", { name: words.lookup.notFoundTitle }),
+    page.getByRole("heading", { name: words.lookup.notFound.no_match.title }),
   ).toHaveCount(0);
   // Running out of time is worth another go.
   await expect(
@@ -110,7 +110,7 @@ test("a search whose answer we cannot read says so, and does not ask for another
     page.getByRole("heading", { name: words.lookup.failed.timeout.title }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("heading", { name: words.lookup.notFoundTitle }),
+    page.getByRole("heading", { name: words.lookup.notFound.no_match.title }),
   ).toHaveCount(0);
 
   // Asking again would give the same answer, so the way out is the catalogue.

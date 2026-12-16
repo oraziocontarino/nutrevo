@@ -280,3 +280,120 @@ export async function fetchPageText(
     clearTimeout(timer);
   }
 }
+
+/**
+ * ## The second gate: is this page about food for animals at all?
+ *
+ * `cropAroundKeywords` answers «there is a composition panel here». That is not the
+ * same question as «this is pet food», and the difference is where the money and the
+ * lies both live. A page of biscuits has a perfect ingredient list; a tin of tuna has
+ * a better one than most kibble. Sent to the model they come back as a `NewProduct`
+ * with `species: "dog"` on it, because the extraction schema makes `species`
+ * mandatory and so the model has no way to say «this is not for a dog».
+ *
+ * The cheapest place to stop that is here, before the call: a page that carries no
+ * trace of animal feed cannot produce a legitimate product, so the call is pure cost.
+ *
+ * ### Why two proofs, and not one
+ *
+ * `gatto` turns up on a page of food for people by accident — a brand, a street, a
+ * recipe name — and a gate that fires on one coincidence refuses nothing while
+ * pretending to. So a family of words is counted **once**, and a page needs either
+ * one strong proof or two independent weak ones. The strong ones are the words that
+ * only an animal feed label prints: `mangime` and `alimento completo` are reserved by
+ * the labelling rules, `componenti analitici` is the name of a panel that no food for
+ * people carries, `crocchette` and `kibble` mean nothing outside it.
+ */
+
+/** A family of words, counted once however many of its members appear. */
+interface EvidenceFamily {
+  readonly key: string;
+  /** Strong families carry the verdict alone; weak ones need company. */
+  readonly points: number;
+  readonly pattern: RegExp;
+}
+
+/** How much evidence a page needs before the model is worth calling. */
+export const PET_FOOD_PAGE_THRESHOLD = 2;
+
+/**
+ * The families, in both languages these labels are printed in.
+ *
+ * Each pattern is anchored on word boundaries, because the substring versions are all
+ * traps: `cat` is inside `catalogo` and `delicato`, `cane` inside `canestro`, `pet`
+ * inside `petto di pollo` — which is on precisely the pages this gate exists to stop.
+ */
+export const PET_FOOD_PAGE_FAMILIES: readonly EvidenceFamily[] = [
+  // Strong: the words a feed label is legally obliged to, or only ever, print.
+  {
+    key: "feed_noun",
+    points: 2,
+    pattern:
+      /\b(mangimi?|crocchett[ae]|kibble|pet ?food|alimento (completo|complementare)|complete (pet )?food|complementary (pet )?food)\b/u,
+  },
+  {
+    key: "analytical_panel",
+    points: 2,
+    pattern:
+      /\b(componenti analitici|costituenti analitici|analytical constituents|constituants analytiques|analytische bestandteile)\b/u,
+  },
+  // Weak: true of a feed page, and true by accident of a page about anything.
+  {
+    key: "dog",
+    points: 1,
+    pattern: /\b(cane|cani|cagnolin[oi]|cuccioli?|dogs?|pupp(y|ies)|canine)\b/u,
+  },
+  {
+    key: "cat",
+    points: 1,
+    pattern: /\b(gatt[oi]|gattin[oi]|mici[oi]?|cats?|kittens?|felin[oe])\b/u,
+  },
+  {
+    key: "pets",
+    points: 1,
+    pattern: /\b(animali domestici|per animali|veterinari[oa]|veterinary)\b/u,
+  },
+  {
+    key: "feed_habits",
+    points: 1,
+    pattern:
+      /\b(senza cereali|grain[- ]free|monoproteico|razione giornaliera|daily ration|sterilizzat[oi])\b/u,
+  },
+];
+
+/** What the gate found, so the log can say what it refused and why. */
+export interface PetFoodPageEvidence {
+  readonly looksLikePetFood: boolean;
+  readonly score: number;
+  /** The families that matched, each once, in the order they are declared. */
+  readonly matched: readonly string[];
+}
+
+/**
+ * Whether a page carries enough evidence of animal feed to be worth one call.
+ *
+ * Read on the **whole** text of the page and not only on the crop, deliberately. The
+ * crop is 200 characters before a heading and 1300 after it, and the word that says
+ * what the product is for is as often in the title, the breadcrumb or the first
+ * paragraph as it is in the panel. Reading the whole page lets fewer real feeds be
+ * refused, which is the error that costs the most, and the two-proof threshold is
+ * what keeps the page of biscuits out all the same.
+ */
+export function petFoodPageEvidence(text: string): PetFoodPageEvidence {
+  const haystack = text.toLowerCase();
+  const matched: string[] = [];
+  let score = 0;
+
+  for (const family of PET_FOOD_PAGE_FAMILIES) {
+    if (family.pattern.test(haystack)) {
+      matched.push(family.key);
+      score += family.points;
+    }
+  }
+
+  return {
+    looksLikePetFood: score >= PET_FOOD_PAGE_THRESHOLD,
+    score,
+    matched,
+  };
+}

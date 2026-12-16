@@ -17,7 +17,10 @@ afterEach(() => {
 describe("useBarcodeScan", () => {
   it("starts the search for a code the contract accepts", async () => {
     const calls = installFetch(() =>
-      json({ status: "not_found", lookupId: LOOKUP_ID }, 201),
+      json(
+        { status: "not_found", lookupId: LOOKUP_ID, reason: "no_match" },
+        201,
+      ),
     );
 
     const { result } = renderHookWithStore(() => useBarcodeScan());

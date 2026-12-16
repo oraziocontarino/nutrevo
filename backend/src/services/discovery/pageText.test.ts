@@ -12,6 +12,7 @@ import {
   MAX_CROP_CHARS,
   cropAroundKeywords,
   htmlToText,
+  petFoodPageEvidence,
 } from "./pageText.js";
 
 /** A page of the size a real product page is, with the panel buried in the middle. */
@@ -89,5 +90,74 @@ describe("cropAroundKeywords", () => {
         ),
       ),
     ).toBeNull();
+  });
+});
+
+/**
+ * Il secondo cancello: una composizione non è una composizione di mangime.
+ *
+ * È il cancello che costa meno di tutti, perché sta prima della chiamata. Lo schema
+ * dell'estrazione **obbliga** il modello a scrivere `species`, quindi su una pagina
+ * di biscotti risponderebbe `dog` e quel `dog` finirebbe in catalogo come un fatto:
+ * l'unico modo di non avere quella risposta è non fare la domanda.
+ */
+describe("petFoodPageEvidence", () => {
+  it("passa una pagina di mangime: il pannello del mangime basta da solo", () => {
+    const evidence = petFoodPageEvidence(
+      "Composizione: carne fresca di pollo (32%), riso. Componenti analitici: proteina grezza 32%.",
+    );
+
+    expect(evidence.looksLikePetFood).toBe(true);
+    expect(evidence.matched).toContain("analytical_panel");
+  });
+
+  it("passa una pagina che parla di cani e di crocchette", () => {
+    expect(
+      petFoodPageEvidence(
+        "Crocchette per cani adulti di taglia media. Ingredienti: pollo, riso.",
+      ).looksLikePetFood,
+    ).toBe(true);
+  });
+
+  it("ferma una pagina di cibo per persone con una lista di ingredienti perfetta", () => {
+    const evidence = petFoodPageEvidence(
+      "Biscotti frollini al burro. Ingredienti: farina di frumento, burro (22%), zucchero, uova. Valori nutrizionali per 100 g: proteine 7 g.",
+    );
+
+    expect(evidence.looksLikePetFood).toBe(false);
+    expect(evidence.matched).toEqual([]);
+  });
+
+  it("ferma una pagina di lampadina che pure dice «composizione»", () => {
+    expect(
+      petFoodPageEvidence(
+        "Lampadina LED E27 9W. Composizione del prodotto: policarbonato, alluminio, vetro opalino.",
+      ).looksLikePetFood,
+    ).toBe(false);
+  });
+
+  it("non si fa ingannare da una parola dentro un'altra parola", () => {
+    // `cat` sta dentro `delicato` e dentro `catalogo`, `pet` dentro `petto`: una
+    // prova che scatta per una coincidenza non ferma niente e lo fa credere.
+    const evidence = petFoodPageEvidence(
+      "Petto di pollo delicato. Vedi il catalogo completo. Ingredienti: petto di pollo, sale.",
+    );
+
+    expect(evidence.matched).toEqual([]);
+    expect(evidence.looksLikePetFood).toBe(false);
+  });
+
+  it("pretende due prove indipendenti quando nessuna è forte", () => {
+    // Una sola parola debole non basta: «gatto» capita per caso su una pagina
+    // qualsiasi, e un cancello che si apre per un caso non è un cancello.
+    const one = petFoodPageEvidence(
+      "La ricetta della nonna, quella che piaceva anche al gatto. Ingredienti: farina, uova.",
+    );
+    expect(one.looksLikePetFood).toBe(false);
+
+    const two = petFoodPageEvidence(
+      "Alimento per gatti sterilizzati. Ingredienti: pollo.",
+    );
+    expect(two.looksLikePetFood).toBe(true);
   });
 });

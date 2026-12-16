@@ -14,6 +14,7 @@ import {
   OPFF_USER_AGENT,
   constituentsOf,
   createOpenPetFoodFacts,
+  formOf,
   toNewProduct,
   type OpffResponse,
 } from "./openPetFoodFacts.js";
@@ -177,5 +178,54 @@ describe("createOpenPetFoodFacts", () => {
     });
 
     expect(await client.byBarcode("0064992280543")).toBeNull();
+  });
+});
+
+/**
+ * La forma, letta dai tag: cane e gatto devono valere **uguale**.
+ *
+ * Il difetto che questo test chiude era un'asimmetria scritta a mano:
+ * `en:dry-pet-food` e `en:dry-cat-food` riconosciuti, `en:dry-dog-food` no. Un secco
+ * per cani cadeva dal gradino 3, che è gratis, al 5, che si paga — o in «non
+ * trovato». Per questo il test non prova due casi scelti a mano ma la **simmetria**:
+ * per ogni forma, ogni parola dell'animale deve dare lo stesso risultato.
+ *
+ * Le forme dei tag sono riscritte qui a mano di proposito. Importarle dal modulo
+ * farebbe un test che non prova niente: direbbe soltanto che l'elenco è uguale a sé
+ * stesso.
+ */
+describe("formOf: la coppia specie/forma è simmetrica", () => {
+  const SHAPES = [
+    { form: "treat", tag: (animal: string) => `en:${animal}-treats` },
+    { form: "dry", tag: (animal: string) => `en:dry-${animal}-food` },
+    { form: "wet", tag: (animal: string) => `en:wet-${animal}-food` },
+  ] as const;
+
+  const ANIMALS = ["pet", "cat", "dog"] as const;
+
+  for (const shape of SHAPES) {
+    for (const animal of ANIMALS) {
+      it(`${shape.form}: riconosce ${shape.tag(animal)}`, () => {
+        expect(formOf([shape.tag(animal)])).toBe(shape.form);
+      });
+    }
+
+    it(`${shape.form}: cane e gatto danno lo stesso esito`, () => {
+      expect(formOf([shape.tag("dog")])).toBe(formOf([shape.tag("cat")]));
+    });
+  }
+
+  it("un biscotto resta un biscotto anche se il record lo chiama secco", () => {
+    // `treat` vince per prima, e deve continuare a vincere: un premietto giudicato
+    // con le soglie di un secco completo è giudicato per un'altra cosa.
+    for (const animal of ANIMALS) {
+      expect(formOf([`en:${animal}-treats`, `en:dry-${animal}-food`])).toBe(
+        "treat",
+      );
+    }
+  });
+
+  it("tace quando i tag non dicono la forma", () => {
+    expect(formOf(["en:dog-food", "en:chicken"])).toBeNull();
   });
 });
