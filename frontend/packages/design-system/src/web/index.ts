@@ -23,9 +23,15 @@ export {
   type ButtonVariant,
 } from "./Button";
 export { CriterionRow, type CriterionRowProps } from "./CriterionRow";
+export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";
 export { Dialog, type DialogProps } from "./Dialog";
 export { FormField, type FormFieldProps } from "./FormField";
 export { ScaleBar, type ScaleBand, type ScaleBarProps } from "./ScaleBar";
+export {
+  ScoreDelta,
+  type ScoreDeltaProps,
+  type ScoreDeltaSide,
+} from "./ScoreDelta";
 export { ScoreGauge, type ScoreGaugeProps } from "./ScoreGauge";
 export {
   Alert,

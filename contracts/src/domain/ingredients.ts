@@ -54,6 +54,25 @@ export function isAnimalProteinCategory(category: IngredientCategory): boolean {
   return categories.includes(category);
 }
 
+/**
+ * Whether the family names the animal the protein came from.
+ *
+ * «Named» means the label says *which* animal: `pollo` is `named_meat`, «derivati
+ * di origine animale» is `animal_by_product` and names nothing. The taxonomy has
+ * already decided that, so `Ingredient.isNamedSource` is not a second judgement —
+ * it follows from `category`, and nobody has to guess it.
+ *
+ * It lives here, next to `classifyIngredient`, because both sides derive it: the
+ * backend while it registers a product (`recipeFromPage`, `ingredientText`,
+ * `fakeAiProvider`, the seed, the test factories) and the browser while an
+ * administrator edits a recipe (`normalizeRecipe`). Two copies of a rule of the
+ * domain drift, which is the same reason the scoring engine lives in `contracts`
+ * and not in the backend.
+ */
+export function isNamedSourceCategory(category: IngredientCategory): boolean {
+  return category === "named_meat";
+}
+
 /** The families that are mostly carbohydrate. */
 export const CARBOHYDRATE_CATEGORIES = [
   "grain",

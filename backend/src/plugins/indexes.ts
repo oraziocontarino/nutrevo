@@ -116,6 +116,33 @@ export const INDEX_DECLARATIONS: readonly IndexDeclaration[] = [
     why: "The administrator's queue is the pending ones, newest first.",
   },
   {
+    collection: COLLECTIONS.productReports,
+    name: "nv_product_reports_status_created",
+    key: { status: 1, createdAt: -1 },
+    why: "The administrator's queue of reports is the open ones, newest first.",
+  },
+  {
+    collection: COLLECTIONS.productReports,
+    name: "nv_product_reports_product_status",
+    key: { productId: 1, status: 1 },
+    // Two readers at once: the count of open reports the panel shows next to a
+    // product, and the per (person, product) limit that keeps one person from
+    // filling the queue.
+    why: "`openReportCount` and the limit on open reports both narrow on it.",
+  },
+  {
+    collection: COLLECTIONS.productReports,
+    name: "nv_product_reports_reporter_product_status",
+    key: { reportedBy: 1, productId: 1, status: 1 },
+    why: "The limit is per target — the (person, product) pair — and reads this one.",
+  },
+  {
+    collection: COLLECTIONS.productChanges,
+    name: "nv_product_changes_product_created",
+    key: { productId: 1, createdAt: -1 },
+    why: "What was done to a product, newest first. Nothing else reads this collection.",
+  },
+  {
     collection: COLLECTIONS.users,
     name: "nv_users_email_unique",
     key: { email: 1 },

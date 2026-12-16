@@ -5,7 +5,12 @@
  * are only enriched (CLAUDE.md, «Regole che non si discutono»).
  */
 import { generatedProductsApi } from "../generated/products";
-import { alternativesOfProduct, evaluationOfProduct, LIST_ID } from "./tags";
+import {
+  ALTERNATIVES_ID,
+  alternativesOfProduct,
+  evaluationOfProduct,
+  LIST_ID,
+} from "./tags";
 
 export const productsApi = generatedProductsApi.enhanceEndpoints({
   endpoints: {
@@ -29,11 +34,14 @@ export const productsApi = generatedProductsApi.enhanceEndpoints({
       ],
     },
     listProductAlternatives: {
+      // Two tags, and the second is the one that matters when a *different*
+      // product is withdrawn: this list held it, and nothing names it here.
       providesTags: (_result, _error, arg) => [
         {
           type: "Product" as const,
           id: alternativesOfProduct(arg.productId),
         },
+        { type: "Product" as const, id: ALTERNATIVES_ID },
       ],
     },
   },

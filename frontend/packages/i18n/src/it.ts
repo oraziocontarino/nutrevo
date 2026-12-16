@@ -16,6 +16,11 @@ import { lookup } from "./text/lookup.js";
 import { scan } from "./text/scan.js";
 import { product } from "./text/product.js";
 import { admin, reviewEdit } from "./text/reviewEdit.js";
+import {
+  adminProduct,
+  adminReports,
+  productReport,
+} from "./text/productReport.js";
 import { method } from "./text/method.js";
 import { alternatives, rankings } from "./text/discovery.js";
 import { favorites, history, preferences } from "./text/me.js";
@@ -38,6 +43,7 @@ export const it = {
   scan,
   product,
   reviewEdit,
+  productReport,
   method,
   alternatives,
   rankings,
@@ -52,6 +58,8 @@ export const it = {
   oauth,
   filters,
   admin,
+  adminReports,
+  adminProduct,
   auth,
   mine,
   profile,

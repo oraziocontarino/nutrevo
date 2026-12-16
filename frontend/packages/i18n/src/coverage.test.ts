@@ -32,7 +32,10 @@ import {
   MeasureUnitSchema,
   ProblemCodeSchema,
   ProductCategorySchema,
+  ProductChangeActionSchema,
   ProductFormSchema,
+  ProductReportStatusSchema,
+  ProductReportTransitionSchema,
   SCORE_CRITERIA,
   ScoreBandSchema,
   ScoreCriterionSchema,
@@ -61,10 +64,18 @@ import {
 import { additiveCategories, additiveRisks } from "./lexicon/additives.js";
 import { alternativeReasons, historySources } from "./lexicon/discovery.js";
 import {
+  productChangeActions,
+  productReportStatuses,
+  productReportTransitions,
+} from "./lexicon/productReports.js";
+import {
   ADDITIVE_RISK_ITEMS,
   CRITERION_ITEMS,
   INGREDIENT_CATEGORY_ITEMS,
   LIFE_STAGE_ITEMS,
+  PRODUCT_CATEGORY_ITEMS,
+  PRODUCT_FORM_ITEMS,
+  PRODUCT_TARGET_ITEMS,
   SPECIES_ITEMS,
 } from "./options.js";
 
@@ -155,6 +166,21 @@ const DICTIONARIES: ReadonlyArray<{
     values: HistorySourceSchema.options,
     entries: historySources,
   },
+  {
+    name: "ProductReportStatus",
+    values: ProductReportStatusSchema.options,
+    entries: productReportStatuses,
+  },
+  {
+    name: "ProductReportTransition",
+    values: ProductReportTransitionSchema.options,
+    entries: productReportTransitions,
+  },
+  {
+    name: "ProductChangeAction",
+    values: ProductChangeActionSchema.options,
+    entries: productChangeActions,
+  },
 ];
 
 describe("il dizionario copre gli enum dei contratti", () => {
@@ -243,6 +269,21 @@ describe("gli elenchi di opzioni seguono l'ordine del contratto", () => {
       values: INGREDIENT_CATEGORIES,
     },
     { name: "CRITERION_ITEMS", items: CRITERION_ITEMS, values: SCORE_CRITERIA },
+    {
+      name: "PRODUCT_TARGET_ITEMS",
+      items: PRODUCT_TARGET_ITEMS,
+      values: ProductTargetSchema.options,
+    },
+    {
+      name: "PRODUCT_FORM_ITEMS",
+      items: PRODUCT_FORM_ITEMS,
+      values: ProductFormSchema.options,
+    },
+    {
+      name: "PRODUCT_CATEGORY_ITEMS",
+      items: PRODUCT_CATEGORY_ITEMS,
+      values: ProductCategorySchema.options,
+    },
   ];
 
   for (const { name, items, values } of LISTS) {

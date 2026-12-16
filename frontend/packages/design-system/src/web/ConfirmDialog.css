@@ -1,0 +1,9 @@
+/* ConfirmDialog — the consequence, above whatever the gesture still needs. */
+
+.nv-ConfirmDialog-consequence {
+  margin: 0;
+  font-family: var(--nv-type-family-sans);
+  font-size: var(--nv-type-size-md);
+  line-height: var(--nv-type-line-height-normal);
+  color: var(--nv-color-text);
+}

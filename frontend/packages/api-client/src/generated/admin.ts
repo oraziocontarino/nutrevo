@@ -5,6 +5,49 @@
 import { baseApi as api } from "../baseApi";
 const injectedRtkApi = api.injectEndpoints({
   endpoints: (build) => ({
+    listProductReports: build.query<
+      ListProductReportsApiResponse,
+      ListProductReportsApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/admin/product-reports`,
+        params: {
+          page: queryArg.page,
+          pageSize: queryArg.pageSize,
+          status: queryArg.status,
+        },
+      }),
+    }),
+    setProductReportStatus: build.mutation<
+      SetProductReportStatusApiResponse,
+      SetProductReportStatusApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/admin/product-reports/${queryArg.reportId}/status`,
+        method: "POST",
+        body: queryArg.updateProductReportStatusRequest,
+      }),
+    }),
+    updateProduct: build.mutation<
+      UpdateProductApiResponse,
+      UpdateProductApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/admin/products/${queryArg.productId}`,
+        method: "PATCH",
+        body: queryArg.updateProductRequest,
+      }),
+    }),
+    retireProduct: build.mutation<
+      RetireProductApiResponse,
+      RetireProductApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/admin/products/${queryArg.productId}/retire`,
+        method: "POST",
+        body: queryArg.retireProductRequest,
+      }),
+    }),
     listReviewEdits: build.query<
       ListReviewEditsApiResponse,
       ListReviewEditsApiArg
@@ -41,6 +84,40 @@ const injectedRtkApi = api.injectEndpoints({
   overrideExisting: false,
 });
 export { injectedRtkApi as generatedAdminApi };
+export type ListProductReportsApiResponse =
+  /** status 200 A page of reports */ ListProductReportsResponse;
+export type ListProductReportsApiArg = {
+  /** Page to read, starting from 1 */
+  page?: number;
+  /** How many items the page holds */
+  pageSize?: number;
+  /** Keep only the reports in this state. Missing means all of them. */
+  status?: ProductReportStatus & unknown;
+};
+export type SetProductReportStatusApiResponse =
+  /** status 200 The report, where it now is */ ProductReport;
+export type SetProductReportStatusApiArg = {
+  /** Public identifier of a resource */
+  reportId: Id;
+  /** Where the report goes, and why */
+  updateProductReportStatusRequest: UpdateProductReportStatusRequest;
+};
+export type UpdateProductApiResponse =
+  /** status 200 The corrected product, its new evaluation and the trace */ UpdateProductResponse;
+export type UpdateProductApiArg = {
+  /** Public identifier of a resource */
+  productId: Id;
+  /** What changes, and why */
+  updateProductRequest: UpdateProductRequest;
+};
+export type RetireProductApiResponse =
+  /** status 200 What was done, and by whom */ ProductChange;
+export type RetireProductApiArg = {
+  /** Public identifier of a resource */
+  productId: Id;
+  /** Why it is withdrawn */
+  retireProductRequest: RetireProductRequest;
+};
 export type ListReviewEditsApiResponse =
   /** status 200 A page of proposals */ ListReviewEditsResponse;
 export type ListReviewEditsApiArg = {
@@ -65,40 +142,35 @@ export type RejectReviewEditApiArg = {
   /** Why the proposal is rejected */
   rejectReviewEditRequest: RejectReviewEditRequest;
 };
-export type ScoreCriterion =
-  | "ingredientQuality"
-  | "proteinSource"
-  | "transparency"
-  | "nutritionalAdequacy"
-  | "carbohydrateLoad"
-  | "additives"
-  | "energyDensity";
-export type CriterionScoreChange = {
-  criterion: ScoreCriterion;
-  field: "criterionScore";
-  /** The score the criterion should have, from 0 to 100 */
-  score: number;
+export type AnalyticalConstituents = {
+  /** Crude ash, the inorganic matter */
+  ash?: number;
+  /** Every value of this panel is read per 100 g of food as sold. Said here, not left as an unwritten convention. */
+  basis: "per_100g";
+  /** Carbohydrate as declared or as computed by difference. When missing, the domain estimates it. */
+  carbohydrateEstimate?: number;
+  /** Energy of 100 g of food as sold. When missing, the domain estimates it from the macronutrients. */
+  energyKcalPer100g?: number;
+  /** Crude fat and oils */
+  fat?: number;
+  /** Crude fibre */
+  fibre?: number;
+  /** Water */
+  moisture?: number;
+  /** Crude protein */
+  protein?: number;
 };
-export type IngredientFlagCode =
-  | "unnamed_animal_by_product"
-  | "unnamed_animal_source"
-  | "refined_grain"
-  | "unrecognised_ingredient";
-export type FlagSeverity = "info" | "caution" | "warning";
-export type FlagChange = {
-  /** Whether the flag should appear or go */
-  action: "add" | "remove";
-  code: IngredientFlagCode;
-  field: "flag";
-  /** The ingredient the flag is about */
-  ingredientName: string;
-  severity: FlagSeverity;
-};
-export type RationaleChange = {
-  field: "rationale";
-  /** The reasoning as the proposal would write it */
-  rationale: string;
-};
+export type ProductCategory =
+  | "dry_complete"
+  | "wet_complete"
+  | "raw"
+  | "treats"
+  | "supplements"
+  | "complementary";
+export type IsoDateTime = string;
+export type ProductForm = "dry" | "wet" | "raw" | "treat" | "supplement";
+export type Id = string;
+export type LifeStage = "puppy_kitten" | "adult" | "senior" | "all";
 export type Ingredient = {
   /** Family the ingredient belongs to, from `classifyIngredient` of the shared domain */
   category:
@@ -135,42 +207,65 @@ export type Recipe = {
   /** What the label adds and the fields above cannot hold */
   notes?: string;
 };
-export type RecipeChange = {
-  field: "recipe";
-  recipe: Recipe & unknown;
+export type SourceRef = {
+  /** What kind of site it is */
+  kind: "manufacturer" | "retailer" | "database" | "other";
+  retrievedAt: IsoDateTime & unknown;
+  /** Title of the page, when it has one */
+  title?: string;
+  /** Page the information was read from */
+  url: string;
 };
-export type ReviewEditChange =
-  | ({
-      field: "criterionScore";
-    } & CriterionScoreChange)
-  | ({
-      field: "flag";
-    } & FlagChange)
-  | ({
-      field: "rationale";
-    } & RationaleChange)
-  | ({
-      field: "recipe";
-    } & RecipeChange);
-export type IsoDateTime = string;
-export type Id = string;
-export type ReviewEditStatus = "pending" | "approved" | "rejected";
-export type ReviewEdit = {
-  /** What the proposal would change */
-  changes: ReviewEditChange[];
+export type Species = "dog" | "cat";
+export type ProductTarget =
+  | "neutered"
+  | "weight_control"
+  | "sensitive_digestion"
+  | "hairball"
+  | "indoor"
+  | "hypoallergenic"
+  | "joint_support";
+export type Product = {
+  analyticalConstituents: AnalyticalConstituents;
+  /** EAN or UPC, digits only */
+  barcode?: string;
+  brand: string;
+  category: ProductCategory;
+  createdAt: IsoDateTime;
+  form: ProductForm;
+  id: Id;
+  /** Picture of the package, when a source has one */
+  imageUrl?: string;
+  lifeStage: LifeStage;
+  name: string;
+  recipe: Recipe;
+  /** Where the product was read from */
+  sources: SourceRef[];
+  species: Species;
+  /** The claims the label makes about who the food is for. Always present: an empty array means the label declares none. It is never `undefined`, so no client has to tell «missing» from «none». */
+  targets: ProductTarget[];
+  updatedAt: IsoDateTime;
+};
+export type ProductReportStatus =
+  "open" | "in_review" | "resolved" | "dismissed";
+export type ProductReport = {
+  /** What the administrator wrote when they closed it. Required on `resolved` and on `dismissed`: a decision with no reason cannot be reviewed later. */
+  adminNote?: string;
+  /** What is wrong with this product, in the words of whoever saw it */
+  comment: string;
   createdAt: IsoDateTime;
   decidedAt?: IsoDateTime & unknown;
   decidedBy?: Id & unknown;
-  evaluationId: Id & unknown;
   id: Id;
   productId: Id & unknown;
-  proposedBy: Id & unknown;
-  /** Why the change is proposed. This is the argument of the proposal, not the reasoning of the evaluation. */
-  rationale: string;
-  /** Why it was rejected, shown to whoever proposed it */
-  rejectionReason?: string;
-  resultingEvaluationId?: Id & unknown;
-  status: ReviewEditStatus;
+  reportedBy: Id & unknown;
+  status: ProductReportStatus;
+};
+export type AdminProductReport = {
+  /** How many reports of this product are still open, this one included. It exists only here: the public sheet never carries it. */
+  openReportCount: number;
+  product: Product;
+  report: ProductReport;
 };
 export type PaginationMeta = {
   /** Page this answer holds */
@@ -182,8 +277,8 @@ export type PaginationMeta = {
   /** How many pages the collection takes */
   totalPages: number;
 };
-export type ListReviewEditsResponse = {
-  items: ReviewEdit[];
+export type ListProductReportsResponse = {
+  items: AdminProductReport[];
   meta: PaginationMeta;
 };
 export type ProblemCode =
@@ -206,6 +301,9 @@ export type ProblemCode =
   | "lookup_expired"
   | "review_edit_not_found"
   | "review_edit_not_pending"
+  | "product_report_not_found"
+  | "product_report_not_open"
+  | "product_report_limit_reached"
   | "ranking_not_found"
   | "favorite_already_exists"
   | "history_entry_not_found"
@@ -244,11 +342,307 @@ export type ValidationProblem = Problem & {
   code?: "validation_failed";
   issues: ValidationIssue[];
 };
+export type ProductReportTransition = "in_review" | "resolved" | "dismissed";
+export type UpdateProductReportStatusRequest = {
+  /** Why it is being closed. Required for `resolved` and `dismissed`. */
+  note?: string;
+  status: ProductReportTransition;
+};
+export type ProductChangeAction = "retired" | "updated";
+export type ProductChange = {
+  action: ProductChangeAction;
+  actorId: Id & unknown;
+  createdAt: IsoDateTime;
+  evaluationId?: Id & unknown;
+  id: Id;
+  productId: Id & unknown;
+  /** Why the administrator did it. Kept, and readable later. */
+  reason: string;
+};
+export type AdditiveCategory =
+  | "flavour"
+  | "colour"
+  | "preservative"
+  | "antioxidant"
+  | "emulsifier"
+  | "sweetener"
+  | "thickener"
+  | "other";
+export type AdditiveRisk = "none" | "limited" | "moderate" | "high";
+export type Additive = {
+  category: AdditiveCategory;
+  /** Stable identifier: the E number when there is one, otherwise a slug of the label (`e320`, `artificial_flavour`) */
+  code: string;
+  /** Stable key of the description, such as `additive.e320`. A key, never the sentence. */
+  descriptionKey: string;
+  /** The additive as the package names it */
+  name: string;
+  risk: AdditiveRisk;
+  /** Where the risk assessment comes from */
+  sources?: SourceRef[];
+};
+export type ScoreBand = "excellent" | "good" | "mediocre" | "poor" | "bad";
+export type ScoreCriterion =
+  | "ingredientQuality"
+  | "proteinSource"
+  | "transparency"
+  | "nutritionalAdequacy"
+  | "carbohydrateLoad"
+  | "additives"
+  | "energyDensity";
+export type CriterionDirection = "positive" | "negative";
+export type FindingCode =
+  | "recipe_empty"
+  | "first_ingredient_named_meat"
+  | "first_ingredient_low_quality"
+  | "no_named_meat"
+  | "ingredient_quality_high"
+  | "ingredient_quality_moderate"
+  | "ingredient_quality_low"
+  | "animal_protein_first"
+  | "named_animal_source"
+  | "multiple_named_animal_sources"
+  | "unnamed_animal_by_product"
+  | "no_animal_protein"
+  | "protein_above_target"
+  | "protein_near_target"
+  | "protein_below_target"
+  | "protein_not_declared"
+  | "carbohydrate_low"
+  | "carbohydrate_moderate"
+  | "carbohydrate_high"
+  | "carbohydrate_estimated_from_ingredients"
+  | "carbohydrate_not_declared"
+  | "refined_grain_in_top_three"
+  | "carbohydrate_source_first"
+  | "no_artificial_additives"
+  | "artificial_additive_present"
+  | "artificial_preservative_present"
+  | "added_sweetener_present"
+  | "percentages_fully_declared"
+  | "percentages_partially_declared"
+  | "percentages_not_declared"
+  | "analytical_constituents_complete"
+  | "analytical_constituents_incomplete"
+  | "animal_sources_named"
+  | "protein_meets_requirement"
+  | "protein_generous"
+  | "protein_below_requirement"
+  | "fat_meets_requirement"
+  | "fat_generous"
+  | "fat_below_requirement"
+  | "fat_not_declared"
+  | "vitamin_mineral_premix_present"
+  | "high_ash"
+  | "energy_declared"
+  | "energy_estimated_from_macronutrients"
+  | "energy_not_declared"
+  | "energy_balanced"
+  | "energy_rich"
+  | "energy_too_high";
+export type CriterionLabelKey =
+  | "ingredientQuality.good"
+  | "ingredientQuality.mixed"
+  | "ingredientQuality.poor"
+  | "ingredientQuality.unknown"
+  | "proteinSource.named"
+  | "proteinSource.mixed"
+  | "proteinSource.generic"
+  | "proteinSource.unknown"
+  | "transparency.detailed"
+  | "transparency.partial"
+  | "transparency.opaque"
+  | "transparency.unknown"
+  | "nutritionalAdequacy.complete"
+  | "nutritionalAdequacy.acceptable"
+  | "nutritionalAdequacy.insufficient"
+  | "nutritionalAdequacy.unknown"
+  | "carbohydrateLoad.low"
+  | "carbohydrateLoad.moderate"
+  | "carbohydrateLoad.high"
+  | "carbohydrateLoad.unknown"
+  | "additives.none"
+  | "additives.few"
+  | "additives.many"
+  | "additives.unknown"
+  | "energyDensity.balanced"
+  | "energyDensity.rich"
+  | "energyDensity.tooCaloric"
+  | "energyDensity.unknown";
+export type CriterionLevel = "good" | "moderate" | "bad";
+export type MeasureUnit =
+  "percent" | "gram" | "kcal" | "count" | "ratio" | "none";
+export type Measurement = {
+  unit: MeasureUnit;
+  /** The measured value */
+  value: number;
+};
+export type ScaleBand = {
+  /** Where the band starts, included */
+  from: number;
+  level: CriterionLevel;
+  /** Where the band ends, excluded. `null` is the open band at the end of the axis. */
+  to: number | null;
+};
+export type CriterionScale = {
+  /** The bands, in order, from `min` upwards */
+  bands: ScaleBand[];
+  /** End of the axis as it is drawn. With `openEnded` it is the `800+` mark, not a ceiling. */
+  max: number;
+  /** Start of the axis */
+  min: number;
+  /** Whether the last band runs past `max` */
+  openEnded: boolean;
+};
+export type CriterionScore = {
+  criterion: ScoreCriterion;
+  direction: CriterionDirection;
+  /** Why the criterion got this score, as stable keys */
+  findings: FindingCode[];
+  labelKey: CriterionLabelKey;
+  level: CriterionLevel;
+  measured: Measurement & (object | null);
+  scale: CriterionScale & (object | null);
+  /** Score of this criterion alone, from 0 to 100 */
+  score: number;
+  /** How much the criterion counts in the overall score. The seven weights add up to 1. */
+  weight: number;
+};
+export type IngredientFlagCode =
+  | "unnamed_animal_by_product"
+  | "unnamed_animal_source"
+  | "refined_grain"
+  | "unrecognised_ingredient";
+export type FlagSeverity = "info" | "caution" | "warning";
+export type IngredientFlag = {
+  code: IngredientFlagCode;
+  /** The ingredient, with the label it carries in the recipe */
+  ingredientName: string;
+  severity: FlagSeverity;
+};
+export type Grade = "A" | "B" | "C" | "D" | "E";
+export type Evaluation = {
+  /** The additives found in the recipe, each with its own card */
+  additives: Additive[];
+  band: ScoreBand;
+  createdAt: IsoDateTime;
+  /** All seven criteria, never a subset */
+  criteria: CriterionScore[];
+  /** What is worth pointing out about the ingredients that are not additives */
+  flags: IngredientFlag[];
+  grade: Grade;
+  id: Id;
+  /** The weighted average of the seven criteria, from 0 to 100 */
+  overallScore: number;
+  productId: Id & unknown;
+  /** The reasoning in plain words. Written by the AI, by a human after an approved edit, or stated by the engine itself when no AI answered. It explains the score, it does not decide it. */
+  rationale: string;
+  /** Who wrote the reasoning: the AI, a person, or the scoring engine itself — `engine` means the grade was computed and nobody wrote a sentence about it */
+  rationaleSource: "ai" | "human" | "engine";
+  /** Version of the scoring engine that produced this, so old scores stay readable */
+  scoringVersion: string;
+  supersededBy?: Id & unknown;
+  supersedes?: Id & unknown;
+  /** 1 for the first evaluation, then one more at every approved edit */
+  version: number;
+};
+export type UpdateProductResponse = {
+  change: ProductChange;
+  evaluation: Evaluation & unknown;
+  product: Product;
+};
+export type ProductEdit = {
+  analyticalConstituents?: AnalyticalConstituents;
+  brand?: string;
+  category?: ProductCategory;
+  form?: ProductForm;
+  /** Picture of the package, when a source has one */
+  imageUrl?: string;
+  lifeStage?: LifeStage;
+  name?: string;
+  recipe?: Recipe;
+  species?: Species;
+  /** The claims the label makes about who the food is for. Always present: an empty array means the label declares none. It is never `undefined`, so no client has to tell «missing» from «none». */
+  targets?: ProductTarget[];
+};
+export type UpdateProductRequest = {
+  changes: ProductEdit;
+  /** Why the administrator did it. Kept, and readable later. */
+  reason: string;
+};
+export type RetireProductRequest = {
+  /** Why the administrator did it. Kept, and readable later. */
+  reason: string;
+};
+export type CriterionScoreChange = {
+  criterion: ScoreCriterion;
+  field: "criterionScore";
+  /** The score the criterion should have, from 0 to 100 */
+  score: number;
+};
+export type FlagChange = {
+  /** Whether the flag should appear or go */
+  action: "add" | "remove";
+  code: IngredientFlagCode;
+  field: "flag";
+  /** The ingredient the flag is about */
+  ingredientName: string;
+  severity: FlagSeverity;
+};
+export type RationaleChange = {
+  field: "rationale";
+  /** The reasoning as the proposal would write it */
+  rationale: string;
+};
+export type RecipeChange = {
+  field: "recipe";
+  recipe: Recipe & unknown;
+};
+export type ReviewEditChange =
+  | ({
+      field: "criterionScore";
+    } & CriterionScoreChange)
+  | ({
+      field: "flag";
+    } & FlagChange)
+  | ({
+      field: "rationale";
+    } & RationaleChange)
+  | ({
+      field: "recipe";
+    } & RecipeChange);
+export type ReviewEditStatus = "pending" | "approved" | "rejected";
+export type ReviewEdit = {
+  /** What the proposal would change */
+  changes: ReviewEditChange[];
+  createdAt: IsoDateTime;
+  decidedAt?: IsoDateTime & unknown;
+  decidedBy?: Id & unknown;
+  evaluationId: Id & unknown;
+  id: Id;
+  productId: Id & unknown;
+  proposedBy: Id & unknown;
+  /** Why the change is proposed. This is the argument of the proposal, not the reasoning of the evaluation. */
+  rationale: string;
+  /** Why it was rejected, shown to whoever proposed it */
+  rejectionReason?: string;
+  resultingEvaluationId?: Id & unknown;
+  status: ReviewEditStatus;
+};
+export type ListReviewEditsResponse = {
+  items: ReviewEdit[];
+  meta: PaginationMeta;
+};
 export type RejectReviewEditRequest = {
   /** Why it is rejected. It is shown to whoever proposed it. */
   reason: string;
 };
 export const {
+  useListProductReportsQuery,
+  useLazyListProductReportsQuery,
+  useSetProductReportStatusMutation,
+  useUpdateProductMutation,
+  useRetireProductMutation,
   useListReviewEditsQuery,
   useLazyListReviewEditsQuery,
   useApproveReviewEditMutation,

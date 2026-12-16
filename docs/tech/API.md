@@ -42,6 +42,9 @@ gestito dal componente. Le voci qui sotto sono quelle previste: le scrive l'onda
 | `lookup_expired`          | 410  | La ricerca è oltre il suo `expiresAt` ed è stata buttata                                                       | **whitelist** — l'hook del lookup riparte da capo                                               |
 | `review_edit_not_found`   | 404  | Nessuna proposta con quell'identificatore                                                                      | middleware                                                                                      |
 | `review_edit_not_pending` | 409  | La proposta è già stata approvata o rifiutata                                                                  | **whitelist** — la coda si ricarica e dice che ha deciso qualcun altro                          |
+| `product_report_not_found` | 404 | Nessuna segnalazione con quell'identificatore | middleware |
+| `product_report_not_open` | 409  | La segnalazione è già stata risolta o respinta. Una chiusa non si riapre: cancellerebbe la decisione | **whitelist** — la coda si ricarica e dice che ha deciso qualcun altro |
+| `product_report_limit_reached` | 409 | Questa persona ha già una segnalazione aperta su questo prodotto. Il limite è **per obiettivo** (persona, prodotto), come quelli delle password | **whitelist** — il form lo mostra accanto al commento |
 | `ranking_not_found`       | 404  | Non esiste una classifica per quella categoria                                                                 | middleware                                                                                      |
 | `favorite_already_exists` | 409  | Il prodotto è già fra i preferiti                                                                              | **whitelist** — per l'interruttore dei preferiti è già lo stato voluto                          |
 | `history_entry_not_found` | 404  | Nessuna riga di cronologia con quell'identificatore                                                            | **whitelist** — la lista si ricarica, la riga era già sparita                                   |
@@ -89,6 +92,11 @@ decide un agente.
 | GET    | `/api/admin/review-edits`                        | `listReviewEdits`           | `admin`       | **amministratore** |
 | POST   | `/api/admin/review-edits/{reviewEditId}/approve` | `approveReviewEdit`         | `admin`       | **amministratore** |
 | POST   | `/api/admin/review-edits/{reviewEditId}/reject`  | `rejectReviewEdit`          | `admin`       | **amministratore** |
+| POST   | `/api/products/{productId}/reports`              | `reportProduct`             | `productReports` | autenticato     |
+| GET    | `/api/admin/product-reports`                     | `listProductReports`        | `admin`       | **amministratore** |
+| POST   | `/api/admin/product-reports/{reportId}/status`   | `setProductReportStatus`    | `admin`       | **amministratore** |
+| POST   | `/api/admin/products/{productId}/retire`         | `retireProduct`             | `admin`       | **amministratore** |
+| PATCH  | `/api/admin/products/{productId}`                | `updateProduct`             | `admin`       | **amministratore** |
 | GET    | `/api/rankings`                                  | `listRankingCategories`     | `rankings`    | pubblico           |
 | GET    | `/api/rankings/{categoryKey}`                    | `getRanking`                | `rankings`    | pubblico           |
 | GET    | `/api/me/favorites`                              | `listFavorites`             | `me`          | autenticato        |

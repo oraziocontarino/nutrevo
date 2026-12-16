@@ -34,6 +34,11 @@ export const apiErrors: Readonly<Record<ApiErrorMessageKey, string>> = {
   "apiError.code.review_edit_not_found": "Questa proposta non esiste più.",
   "apiError.code.review_edit_not_pending":
     "Questa proposta è già stata decisa.",
+  "apiError.code.product_report_not_found": "Questa segnalazione non esiste.",
+  "apiError.code.product_report_not_open":
+    "Questa segnalazione è già stata chiusa.",
+  "apiError.code.product_report_limit_reached":
+    "Hai già una segnalazione aperta su questo prodotto.",
   "apiError.code.ranking_not_found": "Questa classifica non esiste.",
   "apiError.code.favorite_already_exists": "È già fra i preferiti.",
   "apiError.code.history_entry_not_found":

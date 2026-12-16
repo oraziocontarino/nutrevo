@@ -49,6 +49,14 @@ import {
   type PreferencesRepository,
 } from "./preferencesRepository.js";
 import {
+  createProductChangeRepository,
+  type ProductChangeRepository,
+} from "./productChangeRepository.js";
+import {
+  createProductReportRepository,
+  type ProductReportRepository,
+} from "./productReportRepository.js";
+import {
   createProductRepository,
   type ProductRepository,
 } from "./productRepository.js";
@@ -124,7 +132,18 @@ export type {
   NewProduct,
   ProductPage,
   ProductRepository,
+  Retirement,
 } from "./productRepository.js";
+export type {
+  NewProductChange,
+  ProductChangeRepository,
+} from "./productChangeRepository.js";
+export type {
+  NewProductReport,
+  ProductReportDecision,
+  ProductReportPage,
+  ProductReportRepository,
+} from "./productReportRepository.js";
 export type {
   RateLimitRepository,
   RateLimitState,
@@ -163,6 +182,10 @@ export interface Repositories {
   /** The barcodes nobody could find, so the chain does not pay for the same «no» twice. */
   readonly lookupMisses: LookupMissRepository;
   readonly reviewEdits: ReviewEditRepository;
+  /** «Questo prodotto è sbagliato»: seen only by the administration panel. */
+  readonly productReports: ProductReportRepository;
+  /** What an administrator did to a product, and why. Append only. */
+  readonly productChanges: ProductChangeRepository;
   readonly favorites: FavoriteRepository;
   readonly history: HistoryRepository;
   readonly preferences: PreferencesRepository;
@@ -184,6 +207,8 @@ export function createRepositories(db: Db): Repositories {
     lookups: createLookupRepository(db),
     lookupMisses: createLookupMissRepository(db),
     reviewEdits: createReviewEditRepository(db),
+    productReports: createProductReportRepository(db),
+    productChanges: createProductChangeRepository(db),
     favorites: createFavoriteRepository(db),
     history: createHistoryRepository(db),
     preferences: createPreferencesRepository(db),

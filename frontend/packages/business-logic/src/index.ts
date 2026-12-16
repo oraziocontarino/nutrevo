@@ -142,6 +142,60 @@ export {
   type AdminReviewEditQueue,
   type AdminReviewEditQueueOptions,
 } from "./admin/useAdminReviewEditQueue.js";
+export {
+  useAdminProductReportQueue,
+  DEFAULT_PRODUCT_REPORT_FILTER,
+  type AdminProductReportQueue,
+  type AdminProductReportQueueOptions,
+} from "./admin/useAdminProductReportQueue.js";
+export {
+  reviewEditComparison,
+  type CriterionScoreComparisonRow,
+  type FlagComparisonRow,
+  type RationaleComparisonRow,
+  type RecipeComparisonRow,
+  type ReviewEditComparisonRow,
+} from "./admin/reviewEditComparison.js";
+export {
+  useReviewEditDecisionForm,
+  type ReviewEditDecisionFormOptions,
+} from "./admin/useReviewEditDecisionForm.js";
+export {
+  useProductReportDecisionForm,
+  CLOSING_PRODUCT_REPORT_TRANSITIONS,
+  type ProductReportDecisionFormOptions,
+} from "./admin/useProductReportDecisionForm.js";
+export {
+  useProductRetirement,
+  type ProductRetirement,
+  type ProductRetirementOptions,
+} from "./admin/useProductRetirement.js";
+export {
+  useProductRetireForm,
+  type ProductRetireFormOptions,
+} from "./admin/useProductRetireForm.js";
+export {
+  applyProductEdit,
+  ingredientLine,
+  normalizeRecipe,
+  previewProductScore,
+  scoreProduct,
+  type ScorePreview,
+  type ScoreSnapshot,
+} from "./admin/productEdit.js";
+export {
+  draftOf,
+  prunedEdit,
+  useProductEditForm,
+  type ProductEditFormOptions,
+} from "./admin/useProductEditForm.js";
+
+/* product reports */
+export {
+  useProductReportForm,
+  type ProductReportFormOptions,
+  type ProductReportOutcome,
+} from "./productReports/useProductReportForm.js";
 
 /* session */
 export { useSession, type Session } from "./session/useSession.js";
@@ -170,6 +224,8 @@ export {
   additiveRiskOf,
   criterionOf,
   lifeStageOf,
+  productCategoryOf,
+  productFormOf,
   speciesOf,
 } from "./forms/selectOption.js";
 export { useLoginForm, type LoginFormOptions } from "./forms/useLoginForm.js";

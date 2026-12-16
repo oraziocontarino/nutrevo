@@ -20,6 +20,7 @@
  */
 import {
   classifyIngredient,
+  isNamedSourceCategory,
   scoreRecipe,
   type AnalyticalConstituents,
   type Additive,
@@ -391,7 +392,7 @@ function toRecipe(lines: readonly SeedIngredient[]): Recipe {
       name: line.name,
       position: index + 1,
       category,
-      isNamedSource: line.isNamedSource ?? category === "named_meat",
+      isNamedSource: line.isNamedSource ?? isNamedSourceCategory(category),
       ...(line.percentage === undefined ? {} : { percentage: line.percentage }),
     };
   });
@@ -457,6 +458,13 @@ export async function seed(
       toNewProduct(entry),
       now,
     );
+
+    // `null` only when that identity belongs to a product an administrator
+    // withdrew. The seed does not undo a withdrawal: it skips the row and leaves
+    // the decision standing.
+    if (product === null) {
+      continue;
+    }
 
     const scored = scoreRecipe({
       species: product.species,

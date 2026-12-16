@@ -6,10 +6,9 @@
  * daily: gathered into a real place they free the bar for the five that are,
  * and they are where somebody would look for them.
  *
- * **The administration panel is not here**, on purpose and not by omission:
- * approving a proposed change is web-only, and an entry that led nowhere would
- * be worse than its absence. An administrator signed in on the phone sees
- * exactly what everybody else sees.
+ * **The administration panel is entered from here**, and only by an
+ * administrator: it is not a destination of the bar (CLAUDE.md, «Le
+ * superfici»). Anybody else does not see the entry at all.
  *
  * **Two more things are deliberately not here, and they are written down rather
  * than hidden.** Resetting a password and signing in with Google or Apple both
@@ -51,7 +50,7 @@ import {
 
 export function ProfileScreen() {
   const navigation = useAppNavigation();
-  const { isAuthenticated, user } = useSession();
+  const { isAuthenticated, isAdmin, user } = useSession();
   const { logout, isPending } = useLogout();
   const { chooseTheme } = useAppTheme();
   // The *effective* theme, not the chosen one: with nothing chosen the system
@@ -80,6 +79,16 @@ export function ProfileScreen() {
             >
               {it.nav.preferences}
             </Button>
+            {isAdmin ? (
+              <Button
+                variant="secondary"
+                onPress={() => {
+                  navigation.navigate("Admin");
+                }}
+              >
+                {it.nav.admin}
+              </Button>
+            ) : null}
 
             {/*
              * Not buttons: there is nothing to press. They are the two lines

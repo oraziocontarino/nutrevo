@@ -35,6 +35,15 @@ export const paths = {
 
   method: "/metodo",
   admin: "/amministrazione",
+  /**
+   * Correcting one product: a page, not a dialog. The form carries the whole
+   * recipe and the recomputed grade next to it, which is more than a dialog can
+   * hold; and an administrator who has read a report wants to send the address
+   * of the product they are fixing to the colleague who reported it.
+   */
+  adminProduct: (productId: string): string =>
+    `/amministrazione/prodotti/${productId}`,
+  adminProductPattern: "/amministrazione/prodotti/:productId",
 
   product: (productId: string): string => `/prodotti/${productId}`,
   productPattern: "/prodotti/:productId",

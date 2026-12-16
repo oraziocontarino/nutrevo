@@ -1,0 +1,42 @@
+/* ScoreDelta — two gauges, an arrow, and a word when nothing moves. */
+
+.nv-ScoreDelta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-md);
+}
+
+.nv-ScoreDelta-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nv-space-lg);
+}
+
+.nv-ScoreDelta-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--nv-space-xs);
+}
+
+.nv-ScoreDelta-caption {
+  font-family: var(--nv-type-family-sans);
+  font-size: var(--nv-type-size-sm);
+  line-height: var(--nv-type-line-height-normal);
+  color: var(--nv-color-text-muted);
+}
+
+.nv-ScoreDelta-arrow {
+  font-size: var(--nv-type-size-xl);
+  line-height: 1;
+  color: var(--nv-color-text-muted);
+}
+
+.nv-ScoreDelta-unchanged {
+  margin: 0;
+  font-family: var(--nv-type-family-sans);
+  font-size: var(--nv-type-size-sm);
+  line-height: var(--nv-type-line-height-normal);
+  color: var(--nv-color-text-muted);
+}

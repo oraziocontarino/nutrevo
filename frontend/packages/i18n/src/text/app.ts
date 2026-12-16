@@ -35,6 +35,13 @@ export const nav = {
   favorites: "Preferiti",
   preferences: "Preferenze alimentari",
   method: "Metodo di valutazione",
+  /*
+   * Amministrazione, su entrambe le superfici: la voce del menù dell'avatar sul
+   * web e una voce della schermata Profilo sul telefono (CLAUDE.md, «Le
+   * superfici»). Stava fra le righe che solo il web aggiungeva, finché il
+   * pannello era solo web.
+   */
+  admin: "Amministrazione",
   login: "Accedi",
   logout: "Esci",
 } as const;

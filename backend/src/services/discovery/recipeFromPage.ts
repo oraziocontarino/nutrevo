@@ -57,6 +57,7 @@
  */
 import {
   classifyIngredient,
+  isNamedSourceCategory,
   z,
   type LifeStage,
   type ProductCategory,
@@ -346,7 +347,7 @@ export function toNewProduct(
       name: ingredient.name,
       position: index + 1,
       category,
-      isNamedSource: category === "named_meat",
+      isNamedSource: isNamedSourceCategory(category),
       ...(ingredient.percentage === null
         ? {}
         : { percentage: ingredient.percentage }),

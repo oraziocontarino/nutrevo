@@ -39,6 +39,7 @@ import type {
   CreateLookupRequest,
   Evaluation,
   LookupFailureReason,
+  LookupNotFoundReason,
   LookupResult,
   Product,
   ProductCandidate,
@@ -67,6 +68,18 @@ interface Resolved {
   readonly product: Product;
   readonly evaluation: Evaluation;
 }
+
+/**
+ * What `register` did with what the chain built.
+ *
+ * Two ways of refusing, and they are **not** the same thing to say: `not_pet_food`
+ * is «what we read is not food for a dog or a cat», `no_match` is what a product an
+ * administrator withdrew comes to. Collapsing them onto one reason would put the
+ * wrong sentence in front of the person — and the wrong one is a lie.
+ */
+type Registration =
+  | { readonly kind: "resolved"; readonly resolved: Resolved }
+  | { readonly kind: "refused"; readonly reason: LookupNotFoundReason };
 
 /** What the service is built on. */
 export interface LookupServiceOptions {
@@ -181,10 +194,25 @@ export function createLookupService(
     }
   }
 
+  /**
+   * What step 2 answered.
+   *
+   * It is three outcomes and not two, and the third is the point: a product an
+   * administrator withdrew is **found** by the catalogue and stops the chain there.
+   * Without it step 2 answers «nothing», the chain walks down to Open Pet Food
+   * Facts, OPFF answers happily, and the next scan puts the withdrawn product
+   * straight back — a decision that undoes itself. A decision the chain ignores is
+   * not a decision.
+   */
+  type CatalogueAnswer =
+    | { readonly kind: "product"; readonly product: Product }
+    | { readonly kind: "retired" }
+    | { readonly kind: "miss" };
+
   /** The product the catalogue already knows, by barcode first and then by text. */
   async function fromCatalogue(
     request: CreateLookupRequest,
-  ): Promise<Product | null> {
+  ): Promise<CatalogueAnswer> {
     if (request.barcode !== undefined) {
       // Step 1. The cache holds a `productId`, never an evaluation: the grade in
       // force is read from Mongo every time, because it is the one thing here that
@@ -193,10 +221,11 @@ export function createLookupService(
       if (cachedId !== null) {
         const cached = await repositories.products.byId(cachedId);
         if (cached !== null) {
-          return cached;
+          return { kind: "product", product: cached };
         }
-        // The cache pointed at a product that is no longer there. Drop the entry and
-        // carry on: a stale cache is a miss, never a failure.
+        // The cache pointed at a product that is no longer in force — gone, or
+        // withdrawn. Drop the entry and carry on: a stale cache is a miss, never a
+        // failure, and the check below is what tells the two apart.
         await discovery.forget(request.barcode);
       }
 
@@ -204,12 +233,18 @@ export function createLookupService(
       const byBarcode = await repositories.products.byBarcode(request.barcode);
       if (byBarcode !== null) {
         await discovery.rememberProduct(request.barcode, byBarcode.id);
-        return byBarcode;
+        return { kind: "product", product: byBarcode };
+      }
+
+      // Still step 2, and the reason the chain does not go on. The catalogue does
+      // know this barcode: somebody took the product down on purpose.
+      if (await repositories.products.retiredByBarcode(request.barcode)) {
+        return { kind: "retired" };
       }
     }
 
     if (request.query === undefined) {
-      return null;
+      return { kind: "miss" };
     }
 
     const page = await repositories.products.list({
@@ -219,7 +254,10 @@ export function createLookupService(
       ...(request.species === undefined ? {} : { species: request.species }),
     });
 
-    return page.items[0] ?? null;
+    const first = page.items[0];
+    return first === undefined
+      ? { kind: "miss" }
+      : { kind: "product", product: first };
   }
 
   /**
@@ -278,28 +316,36 @@ export function createLookupService(
    * and paid for again. The caller turns that into `not_found` with `not_pet_food`,
    * because that is what the person is owed — not a grade on a tin of tuna.
    */
-  async function register(product: NewProduct): Promise<Resolved | null> {
+  async function register(product: NewProduct): Promise<Registration> {
     if (!petFoodEvidence(product).isPetFood) {
       if (product.barcode !== undefined) {
         await discovery.rememberMiss(product.barcode);
       }
-      return null;
+      return { kind: "refused", reason: "not_pet_food" };
     }
 
     const stored = await repositories.products.upsertByIdentity(product);
+
+    // `null` is the second guard of a withdrawal: that identity belongs to a
+    // product an administrator took down, and nothing was written. It becomes
+    // `no_match` — «non l'abbiamo trovato» — because the outcome is what the
+    // person is owed, never our editorial decisions about a brand.
+    if (stored === null) {
+      return { kind: "refused", reason: "no_match" };
+    }
 
     if (stored.barcode !== undefined) {
       // Step 1 for next time, and the hole — if there was one — is filled.
       await discovery.rememberProduct(stored.barcode, stored.id);
     }
 
-    return evaluate(stored);
+    return { kind: "resolved", resolved: await evaluate(stored) };
   }
 
   /** Extracts one candidate, registers it and judges it. */
   async function registerCandidate(
     candidate: ProductCandidate,
-  ): Promise<Resolved | null> {
+  ): Promise<Registration> {
     const extraction = await ai.extractRecipe(candidate);
     return register(toNewProduct(extraction));
   }
@@ -384,18 +430,32 @@ export function createLookupService(
   /** The search itself. It never throws: it writes what happened onto the row. */
   async function runSearch(
     lookupId: string,
-    known: Product | null,
+    known: CatalogueAnswer,
     request: CreateLookupRequest,
   ): Promise<void> {
     try {
-      if (known !== null) {
+      if (known.kind === "product") {
         // In the catalogue but never judged: it is scored here, and the AI is only
         // asked for the sentence. No search, no extraction.
-        const resolved = await evaluate(known);
+        const resolved = await evaluate(known.product);
         await repositories.lookups.settle(lookupId, {
           status: "resolved",
           productId: resolved.product.id,
           evaluationId: resolved.evaluation.id,
+        });
+        return;
+      }
+
+      // Step 2 found it withdrawn: the chain stops here and never reaches Open Pet
+      // Food Facts, which would hand the product straight back. The reason stays
+      // `no_match` on purpose — what the person is owed is the outcome, «non
+      // l'abbiamo trovato», not the mechanism, and least of all our own editorial
+      // decisions about a brand (CLAUDE.md, «Non dire mai all'utente una cosa che
+      // non è successa»).
+      if (known.kind === "retired") {
+        await repositories.lookups.settle(lookupId, {
+          status: "not_found",
+          notFoundReason: "no_match",
         });
         return;
       }
@@ -419,24 +479,25 @@ export function createLookupService(
       // the first two cost nothing at all.
       const found = await discovery.find(request);
       if (found !== null) {
-        const resolved = await register(found);
+        const registration = await register(found);
 
-        // The gate refused it: what the chain read is not food for a dog or a cat,
-        // so nothing was registered and nothing was judged. The person is told that
-        // we have nothing to show and why, never shown a grade for it.
-        if (resolved === null) {
+        // Refused: either what the chain read is not food for a dog or a cat, or
+        // the identity belongs to a product that was withdrawn. Nothing was
+        // registered and nothing was judged, and the row keeps which of the two
+        // it was.
+        if (registration.kind === "refused") {
           await rememberMissOf(request);
           await repositories.lookups.settle(lookupId, {
             status: "not_found",
-            notFoundReason: "not_pet_food",
+            notFoundReason: registration.reason,
           });
           return;
         }
 
         await repositories.lookups.settle(lookupId, {
           status: "resolved",
-          productId: resolved.product.id,
-          evaluationId: resolved.evaluation.id,
+          productId: registration.resolved.product.id,
+          evaluationId: registration.resolved.evaluation.id,
         });
         return;
       }
@@ -456,21 +517,21 @@ export function createLookupService(
 
       const only = candidates.length === 1 ? candidates[0] : undefined;
       if (only !== undefined && only.confidence >= EXACT_MATCH_CONFIDENCE) {
-        const resolved = await registerCandidate(only);
+        const registration = await registerCandidate(only);
 
-        if (resolved === null) {
+        if (registration.kind === "refused") {
           await rememberMissOf(request);
           await repositories.lookups.settle(lookupId, {
             status: "not_found",
-            notFoundReason: "not_pet_food",
+            notFoundReason: registration.reason,
           });
           return;
         }
 
         await repositories.lookups.settle(lookupId, {
           status: "resolved",
-          productId: resolved.product.id,
-          evaluationId: resolved.evaluation.id,
+          productId: registration.resolved.product.id,
+          evaluationId: registration.resolved.evaluation.id,
         });
         return;
       }
@@ -494,9 +555,9 @@ export function createLookupService(
       await guardCost(user.id, now);
 
       const known = await fromCatalogue(request);
-      if (known !== null) {
+      if (known.kind === "product") {
         const evaluation = await repositories.evaluations.currentForProduct(
-          known.id,
+          known.product.id,
         );
 
         if (evaluation !== null) {
@@ -514,14 +575,14 @@ export function createLookupService(
 
           await repositories.lookups.settle(owned.lookup.id, {
             status: "resolved",
-            productId: known.id,
+            productId: known.product.id,
             evaluationId: evaluation.id,
           });
 
           return {
             status: "resolved",
             lookupId: owned.lookup.id,
-            product: known,
+            product: known.product,
             evaluation,
           };
         }
@@ -594,22 +655,23 @@ export function createLookupService(
       }
 
       try {
-        const resolved = await registerCandidate(candidate);
+        const registration = await registerCandidate(candidate);
 
-        // Chosen by a person, and still not pet food. The row says so, and the
+        // Chosen by a person, and still refused. The row says why, and the
         // catalogue stays clean: a choice is not a licence to register anything.
-        if (resolved === null) {
+        if (registration.kind === "refused") {
           await rememberMissOf(owned.lookup.request);
           const refused = await repositories.lookups.settle(lookupId, {
             status: "not_found",
-            notFoundReason: "not_pet_food",
+            notFoundReason: registration.reason,
           });
 
           return refused === null
-            ? { status: "not_found", lookupId, reason: "not_pet_food" }
+            ? { status: "not_found", lookupId, reason: registration.reason }
             : resultOf(refused);
         }
 
+        const { resolved } = registration;
         const settled = await repositories.lookups.settle(lookupId, {
           status: "resolved",
           productId: resolved.product.id,

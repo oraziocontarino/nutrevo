@@ -7,8 +7,14 @@
  * both stale.
  */
 import { generatedAdminApi } from "../generated/admin";
-import { evaluationOfProduct, LIST_ID, reviewEditsOfEvaluation } from "./tags";
-import type { ReviewEdit } from "../generated/admin";
+import {
+  evaluationOfProduct,
+  LIST_ID,
+  reportsOfProduct,
+  reviewEditsOfEvaluation,
+  tagsAfterProductChanged,
+} from "./tags";
+import type { ProductReport, ReviewEdit } from "../generated/admin";
 
 /** What a decision makes stale, read off the proposal the server gave back. */
 function tagsAfterDecision(
@@ -36,6 +42,33 @@ function tagsAfterDecision(
   ];
 }
 
+/**
+ * What moving a report makes stale.
+ *
+ * Only the queue: a report is not a fact about the product, and nothing public
+ * reads one. The product's own entry goes in all the same, because the queue is
+ * read by product too and `openReportCount` drops when one of them closes.
+ */
+function tagsAfterReportMoved(
+  result: ProductReport | undefined,
+  reportId: string,
+) {
+  const tags = [
+    { type: "ProductReport" as const, id: LIST_ID },
+    { type: "ProductReport" as const, id: reportId },
+  ];
+  if (result === undefined) {
+    return tags;
+  }
+  return [
+    ...tags,
+    {
+      type: "ProductReport" as const,
+      id: reportsOfProduct(result.productId),
+    },
+  ];
+}
+
 export const adminApi = generatedAdminApi.enhanceEndpoints({
   endpoints: {
     listReviewEdits: {
@@ -55,6 +88,60 @@ export const adminApi = generatedAdminApi.enhanceEndpoints({
       invalidatesTags: (result, _error, arg) =>
         tagsAfterDecision(result, arg.reviewEditId),
     },
+
+    listProductReports: {
+      providesTags: (result) => [
+        { type: "ProductReport" as const, id: LIST_ID },
+        ...(result?.items ?? []).flatMap((line) => [
+          { type: "ProductReport" as const, id: line.report.id },
+          {
+            type: "ProductReport" as const,
+            id: reportsOfProduct(line.report.productId),
+          },
+        ]),
+      ],
+    },
+
+    setProductReportStatus: {
+      invalidatesTags: (result, _error, arg) =>
+        tagsAfterReportMoved(result, arg.reportId),
+    },
+
+    /*
+     * The two writes with the widest reach in the application.
+     *
+     * A withdrawal takes the product out of the catalogue, the search, the
+     * rankings and the alternatives; an edit produces a **new version of the
+     * evaluation**, so the sheet is wrong too. Invalidating only the panel's own
+     * queue is the classic defect here: the administrator sees the queue move and
+     * the sheet in the next tab keeps yesterday's grade. `tagsAfterProductChanged`
+     * is the whole list, written once for both.
+     *
+     * The reports of that product go with them: a product that has just been
+     * corrected or taken down is the answer to the reports about it, and the queue
+     * has to be read again whatever the administrator does with them next.
+     */
+    retireProduct: {
+      invalidatesTags: (_result, _error, arg) => [
+        ...tagsAfterProductChanged(arg.productId),
+        { type: "ProductReport" as const, id: LIST_ID },
+        {
+          type: "ProductReport" as const,
+          id: reportsOfProduct(arg.productId),
+        },
+      ],
+    },
+
+    updateProduct: {
+      invalidatesTags: (_result, _error, arg) => [
+        ...tagsAfterProductChanged(arg.productId),
+        { type: "ProductReport" as const, id: LIST_ID },
+        {
+          type: "ProductReport" as const,
+          id: reportsOfProduct(arg.productId),
+        },
+      ],
+    },
   },
 });
 
@@ -63,4 +150,9 @@ export const {
   useLazyListReviewEditsQuery,
   useApproveReviewEditMutation,
   useRejectReviewEditMutation,
+  useListProductReportsQuery,
+  useLazyListProductReportsQuery,
+  useSetProductReportStatusMutation,
+  useRetireProductMutation,
+  useUpdateProductMutation,
 } = adminApi;

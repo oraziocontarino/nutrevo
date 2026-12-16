@@ -11,9 +11,11 @@ import type {
   CriterionScale,
   CriterionScore,
   Evaluation,
+  Product,
   ProductCandidate,
   ScoreCriterion,
 } from "@nutrevo/contracts";
+import { ingredientLine } from "../admin/productEdit.js";
 
 /** Which half of the sheet each criterion goes in, as `scoring.ts` decides. */
 const DIRECTIONS: Readonly<Record<ScoreCriterion, "positive" | "negative">> = {
@@ -115,6 +117,48 @@ export function aCandidate(
     sourceUrl: "https://example.test/buona-crocchetta",
     confidence: 0.82,
     matchReason: "Same brand, the pack size differs",
+    ...overrides,
+  };
+}
+
+/**
+ * A product the scoring engine can actually judge.
+ *
+ * Deliberately a real recipe rather than one ingredient: the tests of the
+ * administration form change an ingredient and check that the grade moves, and
+ * a recipe of one makes every criterion degenerate.
+ */
+export function aProduct(overrides: Partial<Product> = {}): Product {
+  return {
+    id: "6710f2b1c8a4e2b9d1f0a3c2",
+    brand: "Buona Crocchetta",
+    name: "Adult Chicken & Rice 12 kg",
+    species: "dog",
+    form: "dry",
+    lifeStage: "adult",
+    category: "dry_complete",
+    barcode: "8012345678903",
+    targets: [],
+    recipe: {
+      ingredients: [
+        ingredientLine("Carne fresca di pollo", 1, 32),
+        ingredientLine("Riso", 2, 20),
+        ingredientLine("Grasso di pollo", 3, 9),
+      ],
+      declaredPercentageCoverage: 61,
+    },
+    analyticalConstituents: {
+      basis: "per_100g",
+      protein: 28,
+      fat: 14,
+      fibre: 2.5,
+      ash: 7,
+      moisture: 8,
+      energyKcalPer100g: 370,
+    },
+    sources: [],
+    createdAt: "2026-03-14T08:00:00.000Z",
+    updatedAt: "2026-03-14T08:00:00.000Z",
     ...overrides,
   };
 }

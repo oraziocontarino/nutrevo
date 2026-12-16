@@ -35,6 +35,7 @@ import { healthRoutes } from "./routes/health.js";
 import { lookupRoutes } from "./routes/lookups.js";
 import { meRoutes } from "./routes/me.js";
 import { fakeOAuthRoutes } from "./routes/oauthFake.js";
+import { productReportRoutes } from "./routes/productReports.js";
 import { productRoutes } from "./routes/products.js";
 import { rankingRoutes } from "./routes/rankings.js";
 import { reviewEditRoutes } from "./routes/reviewEdits.js";
@@ -223,6 +224,7 @@ export async function buildApp(
   await app.register(productRoutes);
   await app.register(lookupRoutes);
   await app.register(reviewEditRoutes);
+  await app.register(productReportRoutes);
   await app.register(adminRoutes);
   await app.register(rankingRoutes);
   await app.register(meRoutes);

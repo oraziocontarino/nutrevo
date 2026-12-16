@@ -55,6 +55,7 @@ import type { RootStackParamList } from "../shell/routes";
 import { useAppNavigation } from "../shell/routes";
 import { AdditivesSection } from "../components/AdditivesSection";
 import { CriteriaSection } from "../components/CriteriaSection";
+import { ProductReportSheet } from "../components/ProductReportSheet";
 import { ReviewEditSheet } from "../components/ReviewEditSheet";
 import {
   DefinitionRow,
@@ -172,6 +173,7 @@ export function ProductScreen({ route }: Props) {
   const { evaluation, explanation, isLoading } =
     useProductEvaluation(productId);
   const [isReporting, setIsReporting] = useState(false);
+  const [isReportingProduct, setIsReportingProduct] = useState(false);
 
   if (isLoadingProduct || isLoading) {
     return (
@@ -295,21 +297,48 @@ export function ProductScreen({ route }: Props) {
             >
               {it.product.seeMethod}
             </Button>
-            <Button
-              variant="secondary"
-              onPress={() => {
-                setIsReporting(true);
-              }}
-            >
-              {it.product.reportProblem}
-            </Button>
+            {/*
+             * Two reports, as in the contracts: one argues with the **grade**
+             * (a proposed change), the other says the **data** of the product
+             * is wrong. A guest sees neither: a door that shows and does not
+             * open is a spite.
+             */}
+            {isAuthenticated ? (
+              <>
+                <Button
+                  variant="secondary"
+                  onPress={() => {
+                    setIsReporting(true);
+                  }}
+                >
+                  {it.product.reportProblem}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onPress={() => {
+                    setIsReportingProduct(true);
+                  }}
+                >
+                  {it.productReport.trigger}
+                </Button>
+              </>
+            ) : null}
           </Section>
 
-          <ReviewEditSheet
-            evaluationId={evaluation.id}
-            isOpen={isReporting}
-            onOpenChange={setIsReporting}
-          />
+          {isAuthenticated ? (
+            <>
+              <ReviewEditSheet
+                evaluationId={evaluation.id}
+                isOpen={isReporting}
+                onOpenChange={setIsReporting}
+              />
+              <ProductReportSheet
+                productId={productId}
+                isOpen={isReportingProduct}
+                onOpenChange={setIsReportingProduct}
+              />
+            </>
+          ) : null}
         </>
       )}
     </Screen>

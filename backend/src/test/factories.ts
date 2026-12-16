@@ -7,6 +7,7 @@
  */
 import {
   classifyIngredient,
+  isNamedSourceCategory,
   scoreRecipe,
   type AnalyticalConstituents,
   type Evaluation,
@@ -34,7 +35,7 @@ export function anIngredient(
     name,
     position,
     category,
-    isNamedSource: overrides.isNamedSource ?? category === "named_meat",
+    isNamedSource: overrides.isNamedSource ?? isNamedSourceCategory(category),
     ...(overrides.percentage === undefined
       ? {}
       : { percentage: overrides.percentage }),

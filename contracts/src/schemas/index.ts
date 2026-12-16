@@ -6,5 +6,7 @@ export * from "./additive.js";
 export * from "./evaluation.js";
 export * from "./lookup.js";
 export * from "./reviewEdit.js";
+export * from "./productReport.js";
+export * from "./productAdmin.js";
 export * from "./discovery.js";
 export * from "./me.js";

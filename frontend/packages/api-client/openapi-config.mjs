@@ -49,7 +49,16 @@ const ENDPOINTS_BY_TAG = {
   ],
   lookups: ["createLookup", "getLookup", "selectLookupCandidate"],
   reviewEdits: ["listEvaluationReviewEdits", "submitReviewEdit"],
-  admin: ["listReviewEdits", "approveReviewEdit", "rejectReviewEdit"],
+  productReports: ["reportProduct"],
+  admin: [
+    "listReviewEdits",
+    "approveReviewEdit",
+    "rejectReviewEdit",
+    "listProductReports",
+    "setProductReportStatus",
+    "retireProduct",
+    "updateProduct",
+  ],
   rankings: ["listRankingCategories", "getRanking"],
   me: [
     "listFavorites",

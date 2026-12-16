@@ -9,6 +9,7 @@ import {
   isAnimalProteinCategory,
   isCarbohydrateCategory,
   isIngredientCategory,
+  isNamedSourceCategory,
   normalizeIngredientName,
   type IngredientCategory,
 } from "./ingredients.js";
@@ -158,6 +159,25 @@ describe("the families", () => {
     expect(isAnimalProteinCategory("meat_meal")).toBe(true);
     expect(isAnimalProteinCategory("animal_by_product")).toBe(true);
     expect(isAnimalProteinCategory("legume")).toBe(false);
+  });
+
+  it("knows which ones name the animal, and which only imply one", () => {
+    expect(isNamedSourceCategory("named_meat")).toBe(true);
+    // «Farina di pollo» and «derivati di origine animale» both bring animal
+    // protein, but only the first says which animal — and `meat_meal` does not
+    // say it either, because the family is the rule and not the string.
+    expect(isNamedSourceCategory("meat_meal")).toBe(false);
+    expect(isNamedSourceCategory("animal_by_product")).toBe(false);
+    expect(isNamedSourceCategory("grain")).toBe(false);
+    expect(isNamedSourceCategory("unknown")).toBe(false);
+  });
+
+  it("names a source only among the families that bring animal protein", () => {
+    for (const category of INGREDIENT_CATEGORIES) {
+      if (isNamedSourceCategory(category)) {
+        expect(isAnimalProteinCategory(category)).toBe(true);
+      }
+    }
   });
 
   it("knows which ones are mostly carbohydrate", () => {

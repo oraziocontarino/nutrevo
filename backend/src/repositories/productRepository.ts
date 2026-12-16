@@ -15,6 +15,7 @@ import {
   type PaginationMeta,
   type Product,
   type ProductCategory,
+  type ProductEdit,
   type ProductForm,
   type ProductTarget,
   type Recipe,
@@ -60,7 +61,38 @@ type ProductDocument = Omit<
    * is exactly what the empty array of the contract means.
    */
   targets?: ProductTarget[];
+  /**
+   * When an administrator withdrew it. Absent on every product that is in force.
+   *
+   * **It is not in `ProductSchema`, and it never will be.** A withdrawn product does
+   * not leave this backend at all: it is filtered out of the catalogue, the search,
+   * the sheet, the rankings and the alternatives, so no client ever receives one and
+   * no client needs a field to tell the two apart. Putting it in the contract would
+   * hand every reader a state they can only get wrong.
+   */
+  retiredAt?: Date;
+  /** The administrator who withdrew it. */
+  retiredBy?: string;
+  /** What they wrote when they did. */
+  retireReason?: string;
 };
+
+/**
+ * The condition every public read carries: **in force, not withdrawn.**
+ *
+ * Written once and merged into each filter rather than repeated, because a read that
+ * forgets it is a read that serves a product somebody deliberately took down — and
+ * forgetting it is silent.
+ */
+function live(extra: Filter<ProductDocument> = {}): Filter<ProductDocument> {
+  return { ...extra, retiredAt: { $exists: false } };
+}
+
+/** What an administrator writes when they withdraw a product. */
+export interface Retirement {
+  readonly actorId: string;
+  readonly reason: string;
+}
 
 /** What a caller hands over to register a product. */
 export type NewProduct = Omit<Product, "id" | "createdAt" | "updatedAt">;
@@ -154,10 +186,28 @@ const CategoryCountSchema = z.object({
   count: z.number().int().min(0),
 });
 
-/** Everything the service does with the catalogue. */
+/**
+ * Everything the service does with the catalogue.
+ *
+ * **Every read here answers only products in force.** A withdrawn one is invisible
+ * to `byId`, `byBarcode`, `byIds`, `idsInCategory`, `countByCategory` and `list`
+ * alike, which is what takes it out of the sheet, the search, the catalogue, the
+ * rankings and the alternatives in one move. `retiredByBarcode` is the single
+ * deliberate exception, and it exists for the one caller that has to know.
+ */
 export interface ProductRepository {
   byId(id: string): Promise<Product | null>;
   byBarcode(barcode: string): Promise<Product | null>;
+  /**
+   * Whether this barcode belongs to a product an administrator withdrew.
+   *
+   * **This is the one place the catalogue admits a withdrawn product exists**, and
+   * it closes the trap that makes a withdrawal undo itself: without it the chain
+   * does not find the product at step 2, walks down to Open Pet Food Facts at step
+   * 3, and registers the very product that was just taken down. A decision the
+   * chain ignores is not a decision.
+   */
+  retiredByBarcode(barcode: string): Promise<boolean>;
   /** The products with these identifiers, keyed by identifier. */
   byIds(ids: readonly string[]): Promise<Map<string, Product>>;
   /**
@@ -176,14 +226,37 @@ export interface ProductRepository {
   /**
    * Writes the product, matching on its barcode when it has one and on brand plus
    * name when it has not. Answers the stored product; running it twice stores one.
+   *
+   * **`null` means that identity belongs to a product an administrator withdrew,
+   * and nothing was written.** The second guard of the withdrawal, after the one in
+   * the chain: whoever adds a seventh step to the chain in six months inherits it
+   * without having to remember it.
    */
-  upsertByIdentity(product: NewProduct, now?: Date): Promise<Product>;
+  upsertByIdentity(product: NewProduct, now?: Date): Promise<Product | null>;
   /**
    * Corrects the composition of a product, which is what an approved `recipe` edit
    * means. The product is updated, never replaced: its identifier, and so every link
    * to it, stays.
    */
   updateRecipe(id: string, recipe: Recipe, now?: Date): Promise<Product | null>;
+  /**
+   * Applies an administrator's correction. Same promise as `updateRecipe`: the
+   * document is updated in place, so every link to it survives.
+   */
+  applyEdit(id: string, edit: ProductEdit, now?: Date): Promise<Product | null>;
+  /**
+   * Withdraws a product: out of every public answer, still in the collection.
+   *
+   * **Never a `deleteOne`.** History, favourites and evaluations all point at this
+   * document, and one that disappears leaves them broken. Answers the product as it
+   * was at the moment it was taken down, or `null` when there was nothing in force
+   * to take down.
+   */
+  retire(
+    id: string,
+    retirement: Retirement,
+    now?: Date,
+  ): Promise<Product | null>;
   count(): Promise<number>;
 }
 
@@ -209,11 +282,20 @@ export function createProductRepository(db: Db): ProductRepository {
   return {
     async byId(id) {
       const objectId = toObjectId(id);
-      return objectId === null ? null : byFilter({ _id: objectId });
+      return objectId === null ? null : byFilter(live({ _id: objectId }));
     },
 
     async byBarcode(barcode) {
-      return byFilter({ barcode });
+      return byFilter(live({ barcode }));
+    },
+
+    async retiredByBarcode(barcode) {
+      const document = await collection.findOne(
+        { barcode, retiredAt: { $exists: true } },
+        { projection: { _id: 1 } },
+      );
+
+      return document !== null;
     },
 
     async byIds(ids) {
@@ -226,7 +308,7 @@ export function createProductRepository(db: Db): ProductRepository {
       }
 
       const documents = await collection
-        .find({ _id: { $in: objectIds } })
+        .find(live({ _id: { $in: objectIds } }))
         .toArray();
 
       return new Map(
@@ -238,7 +320,9 @@ export function createProductRepository(db: Db): ProductRepository {
     },
 
     async idsInCategory(query) {
-      const filter: Filter<ProductDocument> = { category: query.category };
+      const filter: Filter<ProductDocument> = live({
+        category: query.category,
+      });
       if (query.species !== undefined) {
         filter.species = query.species;
       }
@@ -267,7 +351,7 @@ export function createProductRepository(db: Db): ProductRepository {
 
       const rows = await collection
         .aggregate([
-          { $match: { _id: { $in: objectIds } } },
+          { $match: live({ _id: { $in: objectIds } }) },
           {
             $group: {
               _id: { category: "$category", species: "$species" },
@@ -292,7 +376,7 @@ export function createProductRepository(db: Db): ProductRepository {
     },
 
     async list(query) {
-      const filter = filterOf(query);
+      const filter = live(filterOf(query));
       const skip = (query.page - 1) * query.pageSize;
 
       // Free text is ordered by how well it matched; everything else alphabetically,
@@ -337,8 +421,22 @@ export function createProductRepository(db: Db): ProductRepository {
 
     async upsertByIdentity(product, now = new Date()) {
       const filter = identityFilter(product);
+
+      // The identity is checked against **every** document, withdrawn ones
+      // included, and not with `live()`: a withdrawn product still owns its
+      // barcode, and an upsert that could not see it would insert a second
+      // document with the same number and hit the unique index. Found withdrawn,
+      // nothing is written — the chain is told «nothing found», which is exactly
+      // what a withdrawal means to it.
+      const existing = await collection.findOne(filter, {
+        projection: { _id: 1, retiredAt: 1 },
+      });
+      if (existing?.retiredAt !== undefined) {
+        return null;
+      }
+
       const updated = await collection.findOneAndUpdate(
-        filter,
+        live(filter),
         {
           $set: { ...product, updatedAt: now },
           $setOnInsert: { _id: newObjectId(), createdAt: now },
@@ -349,7 +447,7 @@ export function createProductRepository(db: Db): ProductRepository {
       if (updated === null) {
         // `returnDocument: "after"` with `upsert` always answers a document; this is
         // here so the contract of the method holds without a non-null assertion.
-        const stored = await collection.findOne(filter);
+        const stored = await collection.findOne(live(filter));
         if (stored === null) {
           throw new AppError("internal_error");
         }
@@ -366,12 +464,81 @@ export function createProductRepository(db: Db): ProductRepository {
       }
 
       const updated = await collection.findOneAndUpdate(
-        { _id: objectId },
+        live({ _id: objectId }),
         { $set: { recipe, updatedAt: now } },
         { returnDocument: "after" },
       );
 
       return updated === null ? null : toProduct(updated);
+    },
+
+    async applyEdit(id, edit, now = new Date()) {
+      const objectId = toObjectId(id);
+      if (objectId === null) {
+        return null;
+      }
+
+      // Written out key by key rather than spread. `exactOptionalPropertyTypes`
+      // is the reason and it is a good one: a spread of the parsed body carries
+      // `brand?: string | undefined`, and `$set: { brand: undefined }` is not «do
+      // not touch brand», it is a write the driver refuses to type. A key the
+      // edit does not carry contributes nothing at all, which is what makes this
+      // a correction and not a replacement.
+      const patch = {
+        ...(edit.brand === undefined ? {} : { brand: edit.brand }),
+        ...(edit.name === undefined ? {} : { name: edit.name }),
+        ...(edit.species === undefined ? {} : { species: edit.species }),
+        ...(edit.form === undefined ? {} : { form: edit.form }),
+        ...(edit.lifeStage === undefined ? {} : { lifeStage: edit.lifeStage }),
+        ...(edit.category === undefined ? {} : { category: edit.category }),
+        ...(edit.targets === undefined ? {} : { targets: edit.targets }),
+        ...(edit.imageUrl === undefined ? {} : { imageUrl: edit.imageUrl }),
+        ...(edit.recipe === undefined ? {} : { recipe: edit.recipe }),
+        ...(edit.analyticalConstituents === undefined
+          ? {}
+          : { analyticalConstituents: edit.analyticalConstituents }),
+        updatedAt: now,
+      };
+
+      const updated = await collection.findOneAndUpdate(
+        live({ _id: objectId }),
+        { $set: patch },
+        { returnDocument: "after" },
+      );
+
+      return updated === null ? null : toProduct(updated);
+    },
+
+    async retire(id, retirement, now = new Date()) {
+      const objectId = toObjectId(id);
+      if (objectId === null) {
+        return null;
+      }
+
+      // `live` in the filter makes it idempotent in the only way that matters: a
+      // second withdrawal matches nothing and answers `null`, so the first
+      // administrator's reason and instant are never overwritten by the second.
+      const updated = await collection.findOneAndUpdate(
+        live({ _id: objectId }),
+        {
+          $set: {
+            retiredAt: now,
+            retiredBy: retirement.actorId,
+            retireReason: retirement.reason,
+            updatedAt: now,
+          },
+        },
+        { returnDocument: "after" },
+      );
+
+      if (updated === null) {
+        return null;
+      }
+
+      // Parsed through the contract like every other read: the three fields of the
+      // withdrawal are not in `ProductSchema`, so they are stripped here and the
+      // caller gets the product as it was in force.
+      return toProduct(updated);
     },
 
     async count() {

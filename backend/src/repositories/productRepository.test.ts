@@ -67,7 +67,8 @@ describe("upsertByIdentity", () => {
     const first = await products.upsertByIdentity(product);
     const second = await products.upsertByIdentity(product);
 
-    expect(second.id).toBe(first.id);
+    expect(second?.id).toBe(first?.id);
+    expect(first).not.toBeNull();
     await expect(products.count()).resolves.toBe(1);
   });
 

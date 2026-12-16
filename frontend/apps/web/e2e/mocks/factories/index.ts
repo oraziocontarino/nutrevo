@@ -6,4 +6,5 @@ export * from "./lookup";
 export * from "./me";
 export * from "./problem";
 export * from "./product";
+export * from "./productReport";
 export * from "./reviewEdit";

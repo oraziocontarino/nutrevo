@@ -146,6 +146,25 @@ import {
   ReviewEditStatusSchema,
   SubmitReviewEditRequestSchema,
 } from "./schemas/reviewEdit.js";
+import {
+  AdminProductReportSchema,
+  CreateProductReportRequestSchema,
+  ListProductReportsQuerySchema,
+  ListProductReportsResponseSchema,
+  ProductReportPathParamsSchema,
+  ProductReportSchema,
+  ProductReportStatusSchema,
+  ProductReportTransitionSchema,
+  UpdateProductReportStatusRequestSchema,
+} from "./schemas/productReport.js";
+import {
+  ProductChangeActionSchema,
+  ProductChangeSchema,
+  ProductEditSchema,
+  RetireProductRequestSchema,
+  UpdateProductRequestSchema,
+  UpdateProductResponseSchema,
+} from "./schemas/productAdmin.js";
 
 export const registry = new OpenAPIRegistry();
 
@@ -165,7 +184,15 @@ export const API_TAGS = [
     description: "Searching for a product that is not in the catalogue",
   },
   { name: "reviewEdits", description: "Proposing a change to an evaluation" },
-  { name: "admin", description: "The administrator's queue of proposals" },
+  {
+    name: "productReports",
+    description: "Reporting a product that is wrong",
+  },
+  {
+    name: "admin",
+    description:
+      "The administrator's panel: the queue of proposals, the queue of reports, and the two things that may be done to a product",
+  },
   {
     name: "rankings",
     description: "The best of a category, read and nothing else",
@@ -255,7 +282,19 @@ const reviewEditDecided = problem(
 );
 const productMissing = problem(
   "product_not_found",
-  "No product with this identifier",
+  "No product with this identifier, or one that has been withdrawn",
+);
+const reportMissing = problem(
+  "product_report_not_found",
+  "No report with this identifier",
+);
+const reportDecided = problem(
+  "product_report_not_open",
+  "The report has already been resolved or dismissed",
+);
+const reportLimitReached = problem(
+  "product_report_limit_reached",
+  "This person already holds an open report on this product",
 );
 const bodyTooLarge = problem(
   "payload_too_large",
@@ -368,6 +407,32 @@ registry.register(
 );
 registry.register("ListReviewEditsResponse", ListReviewEditsResponseSchema);
 registry.register("ReviewEditPathParams", ReviewEditPathParamsSchema);
+
+registry.register("ProductReportStatus", ProductReportStatusSchema);
+registry.register("ProductReportTransition", ProductReportTransitionSchema);
+registry.register("ProductReport", ProductReportSchema);
+registry.register(
+  "CreateProductReportRequest",
+  CreateProductReportRequestSchema,
+);
+registry.register(
+  "UpdateProductReportStatusRequest",
+  UpdateProductReportStatusRequestSchema,
+);
+registry.register("AdminProductReport", AdminProductReportSchema);
+registry.register("ListProductReportsQuery", ListProductReportsQuerySchema);
+registry.register(
+  "ListProductReportsResponse",
+  ListProductReportsResponseSchema,
+);
+registry.register("ProductReportPathParams", ProductReportPathParamsSchema);
+
+registry.register("ProductChangeAction", ProductChangeActionSchema);
+registry.register("ProductChange", ProductChangeSchema);
+registry.register("RetireProductRequest", RetireProductRequestSchema);
+registry.register("ProductEdit", ProductEditSchema);
+registry.register("UpdateProductRequest", UpdateProductRequestSchema);
+registry.register("UpdateProductResponse", UpdateProductResponseSchema);
 
 registry.register("AlternativeReason", AlternativeReasonSchema);
 registry.register("Alternative", AlternativeSchema);
@@ -853,6 +918,38 @@ registry.registerPath({
   },
 });
 
+/* -------------------------------------------------------------- productReports */
+
+registry.registerPath({
+  method: "post",
+  path: "/api/products/{productId}/reports",
+  operationId: "reportProduct",
+  tags: ["productReports"],
+  summary: "Report a product as wrong",
+  description:
+    "The report is born `open` and **changes nothing**: the product stays visible to everybody, the rankings ignore it, and only the administration panel ever sees the report. One open report per person per product.",
+  security: authenticated,
+  request: {
+    params: ProductPathParamsSchema,
+    body: {
+      description: "What is wrong with this product",
+      required: true,
+      content: {
+        "application/json": { schema: CreateProductReportRequestSchema },
+      },
+    },
+  },
+  responses: {
+    201: json("The report, waiting for an administrator", ProductReportSchema),
+    401: notAuthenticated,
+    404: productMissing,
+    409: reportLimitReached,
+    413: bodyTooLarge,
+    422: invalidBody,
+    500: unexpected,
+  },
+});
+
 /* ---------------------------------------------------------------------- admin */
 
 registry.registerPath({
@@ -916,6 +1013,119 @@ registry.registerPath({
     403: notAnAdmin,
     404: reviewEditMissing,
     409: reviewEditDecided,
+    422: invalidBody,
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/admin/product-reports",
+  operationId: "listProductReports",
+  tags: ["admin"],
+  summary: "The queue of reports",
+  description:
+    "Each line carries the product and `openReportCount`, which exists **here and nowhere else**: on a public sheet a count of complaints would be a pillory.",
+  security: authenticated,
+  request: { query: ListProductReportsQuerySchema },
+  responses: {
+    200: json("A page of reports", ListProductReportsResponseSchema),
+    401: notAuthenticated,
+    403: notAnAdmin,
+    422: invalidBody,
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/admin/product-reports/{reportId}/status",
+  operationId: "setProductReportStatus",
+  tags: ["admin"],
+  summary: "Move a report",
+  description:
+    "`in_review` takes it on; `resolved` and `dismissed` close it and need a note. A closed report is not reopened: that would erase the decision.",
+  security: authenticated,
+  request: {
+    params: ProductReportPathParamsSchema,
+    body: {
+      description: "Where the report goes, and why",
+      required: true,
+      content: {
+        "application/json": {
+          schema: UpdateProductReportStatusRequestSchema,
+        },
+      },
+    },
+  },
+  responses: {
+    200: json("The report, where it now is", ProductReportSchema),
+    401: notAuthenticated,
+    403: notAnAdmin,
+    404: reportMissing,
+    409: reportDecided,
+    422: invalidBody,
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/admin/products/{productId}/retire",
+  operationId: "retireProduct",
+  tags: ["admin"],
+  summary: "Withdraw a product",
+  description:
+    "The product leaves the catalogue, the search, the rankings and the alternatives, and the document stays where it is — history, favourites and evaluations all point at it. **A scan of its barcode does not bring it back**: the catalogue step finds it withdrawn and stops there instead of walking down to the open databases.",
+  security: authenticated,
+  request: {
+    params: ProductPathParamsSchema,
+    body: {
+      description: "Why it is withdrawn",
+      required: true,
+      content: {
+        "application/json": { schema: RetireProductRequestSchema },
+      },
+    },
+  },
+  responses: {
+    200: json("What was done, and by whom", ProductChangeSchema),
+    401: notAuthenticated,
+    403: notAnAdmin,
+    404: productMissing,
+    422: invalidBody,
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/admin/products/{productId}",
+  operationId: "updateProduct",
+  tags: ["admin"],
+  summary: "Correct a product",
+  description:
+    "Every edit produces the **next version** of the evaluation, the way an approved proposal does; the previous version stays. `barcode` and `sources` cannot be edited: see `ProductEdit`.",
+  security: authenticated,
+  request: {
+    params: ProductPathParamsSchema,
+    body: {
+      description: "What changes, and why",
+      required: true,
+      content: {
+        "application/json": { schema: UpdateProductRequestSchema },
+      },
+    },
+  },
+  responses: {
+    200: json(
+      "The corrected product, its new evaluation and the trace",
+      UpdateProductResponseSchema,
+    ),
+    401: notAuthenticated,
+    403: notAnAdmin,
+    404: productMissing,
+    413: bodyTooLarge,
     422: invalidBody,
     500: unexpected,
   },

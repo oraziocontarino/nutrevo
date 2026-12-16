@@ -16,7 +16,11 @@
  *
  * Same string in, same recipe out: no clock, no randomness, no network.
  */
-import { classifyIngredient, type Recipe } from "@nutrevo/contracts";
+import {
+  classifyIngredient,
+  isNamedSourceCategory,
+  type Recipe,
+} from "@nutrevo/contracts";
 
 /**
  * The most ingredients one composition may yield.
@@ -177,10 +181,9 @@ export function parseIngredientText(text: string): Recipe | null {
       // numbers it from 1 without gaps.
       position: index + 1,
       category,
-      // «Named» means the label says which animal it came from. The taxonomy already
-      // decides that: `named_meat` is `pollo`, `animal_by_product` is «derivati di
-      // origine animale». Nothing is guessed here that the domain has not decided.
-      isNamedSource: category === "named_meat",
+      // «Named» means the label says which animal it came from, and the shared
+      // taxonomy decides it: nothing is guessed here that the domain has not.
+      isNamedSource: isNamedSourceCategory(category),
       ...(segment.percentage === undefined
         ? {}
         : { percentage: segment.percentage }),

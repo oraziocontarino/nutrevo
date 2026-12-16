@@ -28,15 +28,19 @@ import {
   ListHistoryResponseSchema,
   ListProductsResponseSchema,
   ListRankingCategoriesResponseSchema,
+  ListProductReportsResponseSchema,
   ListReviewEditsResponseSchema,
   LoginResponseSchema,
   LookupResultSchema,
   OAuthStartSchema,
   PasswordResetRequestedSchema,
+  ProductChangeSchema,
+  ProductReportSchema,
   ProductSchema,
   RankingSchema,
   ReviewEditSchema,
   SessionUserSchema,
+  UpdateProductResponseSchema,
   type Alternative,
   type DietaryPreferences,
   type Evaluation,
@@ -46,12 +50,16 @@ import {
   type LookupResult,
   type OAuthProvider,
   type OAuthStart,
+  type AdminProductReport,
   type Problem,
   type Product,
+  type ProductChange,
+  type ProductReport,
   type RankingCategory,
   type RankingEntry,
   type ReviewEdit,
   type SessionUser,
+  type UpdateProductResponse,
 } from "@nutrevo/contracts";
 import { aPageMeta, aRankingCategory } from "./factories/discovery";
 import { anEvaluation } from "./factories/evaluation";
@@ -63,6 +71,11 @@ import {
 import { aProblem, ProblemResponseSchema } from "./factories/problem";
 import { aProduct } from "./factories/product";
 import { aReviewEdit } from "./factories/reviewEdit";
+import {
+  anAdminProductReport,
+  aProductReport,
+  aResolvedProductReport,
+} from "./factories/productReport";
 import { anOAuthStart, aSession, aUser } from "./factories/auth";
 import {
   PRIORITY,
@@ -629,6 +642,36 @@ export function submitReviewEditMock(
   );
 }
 
+/** An empty queue of proposals: the brick a scenario holds, with no state. */
+export function listReviewEditsMock(
+  reviewEdits: readonly ReviewEdit[] = [],
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "GET",
+    "/api/admin/review-edits*",
+    ListReviewEditsResponseSchema,
+    () => ({ items: [...reviewEdits], meta: aPageMeta(reviewEdits.length) }),
+    200,
+    options,
+  );
+}
+
+/** The same for the reports. */
+export function listProductReportsMock(
+  lines: readonly AdminProductReport[] = [],
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "GET",
+    "/api/admin/product-reports*",
+    ListProductReportsResponseSchema,
+    () => ({ items: [...lines], meta: aPageMeta(lines.length) }),
+    200,
+    options,
+  );
+}
+
 /** What a decision answered, and the queue as it is after it. */
 export type ReviewEditQueue = {
   /** The three mocks, to spread into the list a test installs. */
@@ -705,6 +748,158 @@ export function reviewEditQueueMocks(
   };
 
   return { mocks: [queue, approve, reject], decisions };
+}
+
+/* --------------------------------------------------- the reports on a product */
+
+/** A report accepted: `201`, with the report as it was born. */
+export function reportProductMock(
+  report: ProductReport = aProductReport(),
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "POST",
+    "/api/products/:productId/reports",
+    ProductReportSchema,
+    () => report,
+    201,
+    { priority: PRIORITY.TEST, ...options },
+  );
+}
+
+/** The `409` of somebody who already has an open report on this product. */
+export function reportProductLimitReachedMock(
+  options: MockOptions = {},
+): AnyMock {
+  return failsWith(
+    "POST",
+    "/api/products/:productId/reports",
+    aProblem({ status: 409, code: "product_report_limit_reached" }),
+    { priority: PRIORITY.TEST, ...options },
+  );
+}
+
+/** What the queue answered, and what was asked of it. */
+export type ProductReportQueue = {
+  /** The two mocks, to spread into the list a test installs. */
+  mocks: AnyMock[];
+  /** The bodies of the transitions that were asked for, in order. */
+  transitions: unknown[];
+};
+
+/** How a test wants the queue to behave when the transition comes back. */
+export type ProductReportQueueOptions = {
+  /** The report the transition answers with. Default: a closed one. */
+  readonly answersWith?: ProductReport;
+  /**
+   * Whether the line leaves the queue afterwards. Closing takes it out of the
+   * default filter (`?status=open`); taking a report on leaves it there, in its
+   * new state, which is what an administrator sees. Default `true`.
+   */
+  readonly leavesQueue?: boolean;
+};
+
+/**
+ * The administrator's queue and the transition, sharing one variable.
+ *
+ * `buildResponseBody` is called on every request but never sees the body, so a
+ * test that wants the other transition builds the mocks with
+ * `answersWith` / `leavesQueue` rather than making one mock branch: that is the
+ * «one mock per behaviour» rule of the `nutrevo-mocks` skill.
+ */
+export function productReportQueueMocks(
+  line: AdminProductReport = anAdminProductReport(),
+  options: ProductReportQueueOptions = {},
+): ProductReportQueue {
+  const answered = options.answersWith ?? aResolvedProductReport();
+  const leavesQueue = options.leavesQueue ?? true;
+
+  let open: AdminProductReport | null = line;
+  const transitions: unknown[] = [];
+
+  const queue = answers(
+    "GET",
+    "/api/admin/product-reports*",
+    ListProductReportsResponseSchema,
+    () => {
+      const items = open === null ? [] : [open];
+      return { items, meta: aPageMeta(items.length) };
+    },
+    200,
+  );
+
+  const move: SchemaAwareMock<ProductReport> = {
+    method: "POST",
+    matchUrl: "/api/admin/product-reports/:reportId/status",
+    priority: PRIORITY.BASE,
+    status: () => Promise.resolve(200),
+    buildResponseBody: () => {
+      transitions.push(answered.status);
+      if (leavesQueue) {
+        open = null;
+      } else {
+        open = { ...line, report: answered };
+      }
+      return Promise.resolve(answered);
+    },
+    responseSchema: ProductReportSchema,
+  };
+
+  return { mocks: [queue, move], transitions };
+}
+
+/* ------------------------------------------- what an administrator does to one */
+
+/** A withdrawal: the trace the server wrote. */
+export function retireProductMock(
+  change: ProductChange = {
+    id: "chg-1",
+    productId: aProduct().id,
+    action: "retired",
+    actorId: "usr-admin",
+    reason: "I dati vengono da una pagina che descrive un altro formato",
+    createdAt: "2026-03-15T11:00:00.000Z",
+  },
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "POST",
+    "/api/admin/products/:productId/retire",
+    ProductChangeSchema,
+    () => change,
+    200,
+    { priority: PRIORITY.TEST, ...options },
+  );
+}
+
+/**
+ * A correction: the product, **the new version of the evaluation** and the
+ * trace. The evaluation always comes back, because an edit always produces one.
+ */
+export function updateProductMock(
+  result: UpdateProductResponse = {
+    product: aProduct(),
+    evaluation: anEvaluation(),
+    change: {
+      id: "chg-2",
+      productId: aProduct().id,
+      action: "updated",
+      actorId: "usr-admin",
+      reason: "La composizione è quella del sacco da 12 kg",
+      createdAt: "2026-03-15T11:30:00.000Z",
+      evaluationId: anEvaluation().id,
+    },
+  },
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "PATCH",
+    "/api/admin/products/:productId",
+    UpdateProductResponseSchema,
+    () => result,
+    200,
+    { priority: PRIORITY.TEST, ...options },
+  );
 }
 
 /* ----------------------------------------------------------------------- the me */

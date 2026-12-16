@@ -234,6 +234,7 @@ export const baseApi = createApi({
     "Evaluation",
     "Lookup",
     "ReviewEdit",
+    "ProductReport",
     "Ranking",
     "Favorite",
     "History",

@@ -16,6 +16,11 @@ export {
   resetPassword,
 } from "./text/auth.js";
 export { filters, showResultsLabel } from "./text/filters.js";
+export {
+  adminProduct,
+  adminReports,
+  productReport,
+} from "./text/productReport.js";
 export { scanInsecureContext, scanUnreadable } from "./text/scan.js";
 export { translate } from "./translate.js";
 export {
@@ -37,6 +42,9 @@ export {
   CRITERION_ITEMS,
   INGREDIENT_CATEGORY_ITEMS,
   LIFE_STAGE_ITEMS,
+  PRODUCT_CATEGORY_ITEMS,
+  PRODUCT_FORM_ITEMS,
+  PRODUCT_TARGET_ITEMS,
   SPECIES_ITEMS,
   type OptionItem,
 } from "./options.js";
@@ -65,3 +73,8 @@ export {
   additiveRisks,
 } from "./lexicon/additives.js";
 export { alternativeReasons, historySources } from "./lexicon/discovery.js";
+export {
+  productChangeActions,
+  productReportStatuses,
+  productReportTransitions,
+} from "./lexicon/productReports.js";

@@ -19,7 +19,8 @@ src/evaluations/  useProductEvaluation.ts · useScoreExplanation.ts
 src/discovery/    useProductAlternatives.ts · useRankings.ts · useRanking.ts
 src/me/           useFavorites.ts · useHistory.ts · useDietaryPreferences.ts · src/scan/ useBarcodeScan.ts
 src/reviewEdits/  useReviewEditForm.ts
-src/admin/        useAdminReviewEditQueue.ts
+src/admin/        useAdminReviewEditQueue.ts · useReviewEditDecisionForm.ts · reviewEditComparison.ts
+                  useAdminProductReportQueue.ts · useProductReportDecisionForm.ts
 src/session/      useSession.ts · useLogin.ts · useLogout.ts
 src/forms/        aiuti comuni ai form (riversamento degli errori 422, risolutori)
 ```
@@ -69,7 +70,9 @@ Entrambe le azioni passano da `selectLookupCandidate` e riportano lo **stesso** 
 | `useProductEvaluation(productId)` | `{ evaluation, explanation, isLoading, error }`; `explanation` è `useScoreExplanation(evaluation)` |
 | `useScoreExplanation(evaluation)` | **Pura, nessuna rete.** Vedi sotto |
 | `useReviewEditForm(evaluationId)` | `{ control, handleSubmit, formState, onSubmit, isSubmitting }`; react-hook-form + `zodResolver` con lo schema dei contratti (skill `nutrevo-forms`) |
-| `useAdminReviewEditQueue()` | `{ items, isLoading, approve(id), reject(id, reason), pendingIds }` sulle proposte `pending`, con invalidazione dei tag |
+| `useAdminReviewEditQueue()` | `{ items, meta, approve(id), pendingIds, isLoading, isFetching, error }` sulle proposte `pending`, con invalidazione dei tag. **Il rifiuto non è qui**: chiede una motivazione, quindi è un form |
+| `useReviewEditDecisionForm(id)` | Il rifiuto: `{ control, handleSubmit, formState, onSubmit, reset, isSubmitting }` con `RejectReviewEditRequestSchema` e il `422` riversato con `setError`. Sta a `useAdminReviewEditQueue` come `useProductReportDecisionForm` sta a `useAdminProductReportQueue` |
+| `reviewEditComparison(reviewEdit, evaluation)` | **Pura, nessuna rete.** Le differenze fra la valutazione attuale e quella proposta, in chiavi e numeri (`field`, `criterion`, `code`, `hasChanged`), **mai frasi**: web e telefono le disegnano in due forme e leggono lo stesso risultato |
 | `useSession()` | `{ user, isAuthenticated, isLoading }` dalla slice `auth` di `@nutrevo/api-client` |
 | `useLogin()` · `useLogout()` | `{ login(credentials), isPending, error }` · `{ logout(), isPending }` |
 | `useApiErrorListener(handler)` | Si iscrive al bus `onApiError` del middleware |

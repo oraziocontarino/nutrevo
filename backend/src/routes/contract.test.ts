@@ -25,6 +25,7 @@ import { authRoutes } from "./auth.js";
 import { healthRoutes } from "./health.js";
 import { lookupRoutes } from "./lookups.js";
 import { meRoutes } from "./me.js";
+import { productReportRoutes } from "./productReports.js";
 import { productRoutes } from "./products.js";
 import { rankingRoutes } from "./rankings.js";
 import { reviewEditRoutes } from "./reviewEdits.js";
@@ -47,6 +48,11 @@ const IMPLEMENTED_OPERATION_IDS = [
   "listReviewEdits",
   "approveReviewEdit",
   "rejectReviewEdit",
+  "reportProduct",
+  "listProductReports",
+  "setProductReportStatus",
+  "retireProduct",
+  "updateProduct",
   "listRankingCategories",
   "getRanking",
   "listFavorites",
@@ -77,7 +83,7 @@ const IMPLEMENTED_OPERATION_IDS = [
 const NOT_YET_SERVED: readonly string[] = [];
 
 /** The document describes this many operations. */
-const TOTAL_OPERATIONS = 33;
+const TOTAL_OPERATIONS = 38;
 
 /** One operation as the service declares it. */
 interface DeclaredRoute {
@@ -193,6 +199,7 @@ async function readDeclaredRoutes(): Promise<DeclaredRoute[]> {
   await app.register(productRoutes);
   await app.register(lookupRoutes);
   await app.register(reviewEditRoutes);
+  await app.register(productReportRoutes);
   await app.register(adminRoutes);
   await app.register(rankingRoutes);
   await app.register(meRoutes);

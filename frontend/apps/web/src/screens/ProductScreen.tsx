@@ -53,6 +53,7 @@ import {
 import { paths } from "../app/paths";
 import { AdditivesSection } from "../components/AdditivesSection";
 import { CriteriaSection } from "../components/CriteriaSection";
+import { ProductReportDialog } from "../components/ProductReportDialog";
 import { ReviewEditDialog } from "../components/ReviewEditDialog";
 import { BackLink, ScreenHeader } from "../components/ProductCard";
 import "./screens.css";
@@ -163,6 +164,7 @@ export function ProductScreen() {
   const { evaluation, explanation, isLoading } =
     useProductEvaluation(productId);
   const [isReporting, setIsReporting] = useState(false);
+  const [isReportingProduct, setIsReportingProduct] = useState(false);
 
   if (productId === undefined) {
     return (
@@ -299,21 +301,55 @@ export function ProductScreen() {
             <Link className="nvw-Product-link" to={paths.method}>
               {it.product.seeMethod}
             </Link>
-            <Button
-              variant="secondary"
-              onPress={() => {
-                setIsReporting(true);
-              }}
-            >
-              {it.product.reportProblem}
-            </Button>
+            {/*
+             * Niente via per segnalare da ospite, e non perché la chiamata
+             * fallirebbe: è la regola delle voci private di CLAUDE.md. Una
+             * porta che si vede e si apre su un modulo di accesso è un
+             * dispetto; la via d'ingresso sta nella navigazione. Il guardiano
+             * è il montaggio, non un `if` dentro l'invio.
+             *
+             * Le due segnalazioni restano due, come nei contratti: una
+             * discute il **voto** (proposta di modifica), l'altra dice che i
+             * **dati** del prodotto sono sbagliati. Fonderle in un bottone
+             * solo vorrebbe dire chiedere a chi legge di indovinare quale
+             * delle due sta mandando.
+             */}
+            {isAuthenticated ? (
+              <>
+                <Button
+                  variant="secondary"
+                  onPress={() => {
+                    setIsReporting(true);
+                  }}
+                >
+                  {it.product.reportProblem}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onPress={() => {
+                    setIsReportingProduct(true);
+                  }}
+                >
+                  {it.productReport.trigger}
+                </Button>
+              </>
+            ) : null}
           </section>
 
-          <ReviewEditDialog
-            evaluationId={evaluation.id}
-            isOpen={isReporting}
-            onOpenChange={setIsReporting}
-          />
+          {isAuthenticated ? (
+            <>
+              <ReviewEditDialog
+                evaluationId={evaluation.id}
+                isOpen={isReporting}
+                onOpenChange={setIsReporting}
+              />
+              <ProductReportDialog
+                productId={productId}
+                isOpen={isReportingProduct}
+                onOpenChange={setIsReportingProduct}
+              />
+            </>
+          ) : null}
         </>
       )}
     </>

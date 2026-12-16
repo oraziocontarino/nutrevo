@@ -22,6 +22,7 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 import { AppLayout } from "./AppLayout";
 import { RequireAdmin, RequireAuth } from "./guards";
 import { paths } from "./paths";
+import { AdminProductScreen } from "../screens/AdminProductScreen";
 import { AdminScreen } from "../screens/AdminScreen";
 import { AlternativesScreen } from "../screens/AlternativesScreen";
 import { ChangePasswordScreen } from "../screens/ChangePasswordScreen";
@@ -114,6 +115,14 @@ export const router = createBrowserRouter([
         element: (
           <RequireAdmin>
             <AdminScreen />
+          </RequireAdmin>
+        ),
+      },
+      {
+        path: paths.adminProductPattern,
+        element: (
+          <RequireAdmin>
+            <AdminProductScreen />
           </RequireAdmin>
         ),
       },

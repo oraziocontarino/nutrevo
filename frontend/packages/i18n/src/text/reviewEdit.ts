@@ -21,14 +21,17 @@ export const reviewEdit = {
 } as const;
 
 /**
- * The administration panel is web only — there is no mobile twin — but the
- * sentences live here all the same: they are text, and text has one home. The
- * web app is simply the only one that reads them.
+ * The administration panel, read by **both** applications now: on the web it is
+ * a destination of its own, on the phone it is an entry of the Profilo screen,
+ * drawn only for an administrator (CLAUDE.md, «Le superfici»). The sentences
+ * always lived here, which is what made that change cheap.
  */
 export const admin = {
   title: "Pannello di amministrazione",
   description:
-    "Le proposte di modifica «da confermare». Confronta la valutazione attuale con quella proposta, poi decidi.",
+    "Due code: le proposte di modifica di una valutazione e le segnalazioni sui prodotti.",
+  queuesLabel: "Code del pannello",
+  reviewEditsTabLabel: "Proposte di modifica",
   queueLabel: "Proposte da confermare",
   emptyTitle: "Nessuna proposta",
   emptyDescription: "La coda è vuota.",

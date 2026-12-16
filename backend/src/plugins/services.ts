@@ -29,6 +29,8 @@ import {
 } from "../services/discovery/index.js";
 import { createLookupService } from "../services/lookupService.js";
 import { createMeService } from "../services/meService.js";
+import { createProductAdminService } from "../services/productAdminService.js";
+import { createProductReportService } from "../services/productReportService.js";
 import { createReviewEditService } from "../services/reviewEditService.js";
 import {
   deferredTaskRunner,
@@ -123,6 +125,18 @@ export function registerServices(
       },
     });
 
+  /**
+   * «Everything we remember about this barcode is out of date.»
+   *
+   * One function, built once and handed to every service that may change a
+   * product, so the invalidation is not a line at the bottom of a route that the
+   * next route forgets. It is also the single place that knows a product without
+   * a barcode has nothing cached to drop: a quiet no-op, not a failure.
+   */
+  const onProductChanged = async (barcode: string): Promise<void> => {
+    await productDiscovery.forget(barcode);
+  };
+
   app.decorate("ai", ai);
   app.decorate("taskRunner", taskRunner);
   app.decorate("cache", cache);
@@ -142,9 +156,18 @@ export function registerServices(
     createReviewEditService(repositories, {
       // The invalidation point. An approved proposal writes a new version of an
       // evaluation; nothing cached about that product may be served again.
-      onProductChanged: async (barcode) => {
-        await productDiscovery.forget(barcode);
-      },
+      onProductChanged,
+    }),
+  );
+  app.decorate("productReports", createProductReportService(repositories));
+  app.decorate(
+    "productAdmin",
+    createProductAdminService({
+      repositories,
+      ai,
+      // Same hook, for the same reason: withdrawing a product and correcting one
+      // both make every cached answer about its barcode a lie.
+      onProductChanged,
     }),
   );
   app.decorate("discovery", createDiscoveryService(repositories));

@@ -1,17 +1,37 @@
 /**
- * `admin` — the administrator's queue of proposals.
+ * `admin` — the administration panel: two queues, and the two things that may be
+ * done to a product.
  *
  * Every route goes through `requireAdmin`: a valid token and the `admin` role, or
  * `403`. This is the only tag that reads `ReviewEdit` rather than
- * `DecidedReviewEdit`, because the queue is made of the pending ones.
+ * `DecidedReviewEdit`, because the queue is made of the pending ones, and the only
+ * one that ever carries `openReportCount`.
+ *
+ * **`403` and not `404`, and the difference from `getLookup` is the point.** A
+ * lookup answers `404` to anybody but its owner because a `403` would confirm that
+ * somebody else's search exists — that is per-object ownership, and the existence of
+ * the object is the secret. Here nothing is secret: these paths are in the public
+ * OpenAPI document, so pretending they do not exist would hide nothing and would
+ * tell an administrator whose role was just taken away that the panel has vanished.
+ * No data crosses either way: `requireAdmin` refuses before a handler runs.
  */
 import {
+  ListProductReportsQuerySchema,
+  ListProductReportsResponseSchema,
   ListReviewEditsQuerySchema,
   ListReviewEditsResponseSchema,
   ProblemSchema,
+  ProductChangeSchema,
+  ProductPathParamsSchema,
+  ProductReportPathParamsSchema,
+  ProductReportSchema,
   RejectReviewEditRequestSchema,
+  RetireProductRequestSchema,
   ReviewEditPathParamsSchema,
   ReviewEditSchema,
+  UpdateProductReportStatusRequestSchema,
+  UpdateProductRequestSchema,
+  UpdateProductResponseSchema,
   ValidationProblemSchema,
 } from "@nutrevo/contracts";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -92,6 +112,119 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
         userOf(request),
         request.params.reviewEditId,
         request.body.reason,
+      ),
+  );
+
+  app.get(
+    "/api/admin/product-reports",
+    {
+      preHandler: app.requireAdmin,
+      schema: {
+        operationId: "listProductReports",
+        tags: ["admin"],
+        summary: "The queue of reports",
+        querystring: ListProductReportsQuerySchema,
+        response: {
+          200: ListProductReportsResponseSchema,
+          401: ProblemSchema,
+          403: ProblemSchema,
+          422: ValidationProblemSchema,
+          500: ProblemSchema,
+        },
+      },
+    },
+    // `openReportCount` is on every line here, and on no line anywhere else: a
+    // count of complaints on a public sheet would be a pillory.
+    async (request) => app.productReports.listQueue(request.query),
+  );
+
+  app.post(
+    "/api/admin/product-reports/:reportId/status",
+    {
+      preHandler: app.requireAdmin,
+      schema: {
+        operationId: "setProductReportStatus",
+        tags: ["admin"],
+        summary: "Move a report",
+        params: ProductReportPathParamsSchema,
+        body: UpdateProductReportStatusRequestSchema,
+        response: {
+          200: ProductReportSchema,
+          401: ProblemSchema,
+          403: ProblemSchema,
+          404: ProblemSchema,
+          409: ProblemSchema,
+          422: ValidationProblemSchema,
+          500: ProblemSchema,
+        },
+      },
+    },
+    // Closing is a status with a note, never a deletion.
+    async (request) =>
+      app.productReports.setStatus(
+        userOf(request),
+        request.params.reportId,
+        request.body,
+      ),
+  );
+
+  app.post(
+    "/api/admin/products/:productId/retire",
+    {
+      preHandler: app.requireAdmin,
+      schema: {
+        operationId: "retireProduct",
+        tags: ["admin"],
+        summary: "Withdraw a product",
+        params: ProductPathParamsSchema,
+        body: RetireProductRequestSchema,
+        response: {
+          200: ProductChangeSchema,
+          401: ProblemSchema,
+          403: ProblemSchema,
+          404: ProblemSchema,
+          422: ValidationProblemSchema,
+          500: ProblemSchema,
+        },
+      },
+    },
+    // Out of every public answer, still in the collection — and the next scan of
+    // its barcode does not bring it back. Both promises live in the service.
+    async (request) =>
+      app.productAdmin.retire(
+        userOf(request),
+        request.params.productId,
+        request.body.reason,
+      ),
+  );
+
+  app.patch(
+    "/api/admin/products/:productId",
+    {
+      preHandler: app.requireAdmin,
+      schema: {
+        operationId: "updateProduct",
+        tags: ["admin"],
+        summary: "Correct a product",
+        params: ProductPathParamsSchema,
+        body: UpdateProductRequestSchema,
+        response: {
+          200: UpdateProductResponseSchema,
+          401: ProblemSchema,
+          403: ProblemSchema,
+          404: ProblemSchema,
+          413: ProblemSchema,
+          422: ValidationProblemSchema,
+          500: ProblemSchema,
+        },
+      },
+    },
+    // Produces the next version of the evaluation; the previous one stays.
+    async (request) =>
+      app.productAdmin.update(
+        userOf(request),
+        request.params.productId,
+        request.body,
       ),
   );
 };

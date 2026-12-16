@@ -247,6 +247,24 @@ Il vocabolario sta in `contracts/src/schemas/`; qui solo la forma del ragionamen
 - **ReviewEdit** — la proposta di modifica di una valutazione («Un problema con questo prodotto?»). Nasce
   `pending`, l'amministratore la approva o la rifiuta dal pannello. Una proposta approvata genera una nuova
   versione della valutazione; la precedente resta.
+- **ProductReport** — la segnalazione «questo prodotto è sbagliato», con un commento libero. **Non è una
+  `ReviewEdit`**: quella propone un cambiamento a una *valutazione* e porta i campi che cambia, questa non
+  propone niente. Entità sua, collection `nv_product_reports`, stati `open | in_review | resolved |
+  dismissed` (non `pending/approved/rejected`: non c'è niente da approvare). **Una segnalazione non cambia
+  il prodotto**: resta visibile a tutti, il catalogo non la mostra, le classifiche non la considerano, e il
+  conteggio delle segnalazioni aperte esiste **solo** nelle risposte del pannello — su una scheda pubblica
+  sarebbe una gogna, e tre segnalazioni di un concorrente affosserebbero un prodotto onesto. Limiti per
+  obiettivo, come per le password: lunghezza del commento e **una sola segnalazione aperta per persona e
+  per prodotto**.
+- **Ritiro e modifica di un prodotto** — dal pannello, e solo da lì. **Cancellare è `retired`, mai una
+  `deleteOne`**: cronologia, preferiti e valutazioni puntano a quel documento, e uno che sparisce li lascia
+  rotti. Un prodotto ritirato esce da catalogo, ricerca, scheda, classifiche e alternative, e il campo che
+  lo dice **non sta in `ProductSchema`**: un ritirato non esce affatto, quindi nessun client ha bisogno di
+  distinguerlo. Modificare ricalcola la valutazione in una **versione nuova**, come fa una proposta
+  approvata; la precedente resta. Entrambe lasciano una traccia in `nv_product_changes`: chi, quando, su
+  cosa, e il motivo che ha scritto. **E entrambe invalidano la cache del codice a barre nello stesso punto
+  in cui scrivono la traccia** (`record()` di `productAdminService`), non in fondo a una rotta: un prodotto
+  senza codice non ha niente da dimenticare, e quello è un silenzio, non un guasto.
 - **Account** — si entra con email e password, oppure con **Google o Apple**. Chi arriva da un fornitore
   può non avere una password: `SessionUser` porta `hasPassword` e `linkedProviders` apposta, e la
   schermata «cambia password» chiede quella attuale **solo** a chi ne ha una. Tre regole che non si
@@ -269,11 +287,43 @@ preferiti, due schede) per chi è autenticato, **Accedi** per chi non lo è.
 
 **L'account non è una destinazione sul web.** Ci si arriva dall'**icona del profilo, che apre un menù a
 discesa** — nell'`AppBar` sul telefono, nel piede del rail sulle larghezze maggiori — e dal `Drawer`:
-Profilo, **Amministrazione** (approvazione delle proposte di modifica, solo web e solo admin) ed Esci,
-oppure Accedi e Registrati da ospite. È il posto in cui l'account sta su ogni sito, ed è il motivo per
-cui la barra ne ha quattro e non cinque. **Sul telefono il tab «Profilo» resta**, perché su un'app
-nativa il tab account è la convenzione e non c'è una barra in alto dove mettere un avatar: è l'unico
-punto in cui le due superfici divergono di proposito.
+Profilo, **Amministrazione** (solo admin) ed Esci, oppure Accedi e Registrati da ospite. È il posto in
+cui l'account sta su ogni sito, ed è il motivo per cui la barra ne ha quattro e non cinque. **Sul
+telefono il tab «Profilo» resta**, perché su un'app nativa il tab account è la convenzione e non c'è una
+barra in alto dove mettere un avatar: è l'unico punto in cui le due superfici divergono di proposito.
+
+**Il pannello di amministrazione c'è su entrambe le superfici.** Fino al 16 dicembre 2026 questo file
+diceva «solo web», e aveva una ragione che non regge più: quando il pannello era una coda sola — le
+proposte di modifica da approvare — si poteva dire che fosse lavoro da scrivania, e il telefono non ci
+perdeva niente. Oggi le code sono due, e la seconda sono le **segnalazioni di prodotto**: arrivano
+mentre qualcuno guarda una scheda, spesso con una scatola in mano, e chiedono di essere prese in carico
+nel momento in cui arrivano. Un pannello che si apre solo alla scrivania trasforma «ci guardo» in «ci
+guardo domani». La stessa cosa vale per il ritiro di un prodotto sbagliato, che è l'azione più urgente
+che abbiamo.
+
+La forma, sul telefono, non è una destinazione: **la via d'ingresso sta dentro la schermata Profilo**,
+come una voce dell'elenco, e si disegna **solo a chi è amministratore** — da chiunque altro non esiste,
+che è la regola delle voci private applicata a una voce di ruolo. Le destinazioni restano quattro, e il
+motivo per cui sono quattro è scritto qui sopra: Amministrazione non è una cosa che si fa ogni giorno, è
+una cosa che si fa quando arriva una notifica.
+
+Conseguenza che vincola il codice: **nessuna decisione di moderazione vive in una schermata.** La coda,
+il filtro per stato, le transizioni, l'approvazione, il rifiuto con la sua motivazione, la conferma di
+un'azione irreversibile e il riversamento degli errori stanno negli hook di `business-logic`; le due
+superfici montano gli stessi hook con componenti diversi. Vale per **entrambe** le code, e le due si
+usano allo stesso modo di proposito: a ogni coda corrisponde un hook di coda per il gesto che non chiede
+parole — approvare, prendere in carico — e un hook di form accanto per la decisione che una motivazione
+la pretende. Un pannello in cui due code si usano in due modi diversi è un pannello che si impara due
+volte. Non è pulizia: da adesso ogni cambiamento al pannello andrebbe fatto due volte, e l'unica cosa
+che impedisce alle due versioni di divergere è che la decisione stia in un posto solo. Una transizione
+di stato scritta dentro un `onPress` farebbe comportare il telefono e il web in modo diverso al primo
+cambiamento, e nessun test se ne accorgerebbe.
+
+Quando una decisione ha bisogno di **confrontare due stati** — la valutazione com'è e come la proposta la
+farebbe diventare — quel confronto è una **funzione pura**, non un hook, e restituisce chiavi stabili e
+numeri, **mai frasi**: è così che il web lo disegna in tabella e il telefono in verticale senza che il
+risultato cambi. Le parole le mette la app, da `@nutrevo/i18n`, come per ogni altra cosa che arriva da un
+contratto.
 
 **Scansiona è disegnata più in grande e rialzata, e sta al centro della barra**: è una via d'ingresso di
 primo livello, non una voce come le altre. Il centro non è negoziabile, quindi **gli slot della barra sono
@@ -358,6 +408,14 @@ gradino 5, per il solo mestiere che gli compete: trasformare testo sporco nel no
 Le regole che tengono la catena in piedi:
 - **Si scende solo quando il gradino non risponde.** Un prodotto a catalogo non interroga nemmeno Open Pet
   Food Facts, e c'è un test con un fornitore che fallisce se invocato.
+- **Il gradino 2 trova anche i ritirati, e lì si ferma.** È la trappola che rende un ritiro un gesto che si
+  disfa da solo: se i dati venivano da Open Pet Food Facts, il prodotto non si trova al 2, si scende al 3,
+  OPFF risponde allegramente e la scansione successiva lo rimette in catalogo. Quindi il 2 chiede anche
+  `retiredByBarcode` e risponde `not_found` invece di scendere — con motivo `no_match`, perché alla persona
+  si deve l'esito, non le nostre decisioni editoriali su una marca. Seconda guardia, strutturale:
+  `upsertByIdentity` rifiuta di scrivere sopra un'identità ritirata, così un settimo gradino scritto fra sei
+  mesi la eredita senza doversene ricordare. C'è il test che ritira un prodotto e lo riscansiona con un OPFF
+  che risponderebbe: l'asserzione è il **conteggio delle chiamate**, zero.
 - **Il gradino 4 e il 5 sono spenti di default** (`NUTREVO_BARCODE_DIRECTORY`, `NUTREVO_SEARCH_PROVIDER`,
   `NUTREVO_AI_PROVIDER`): si accendono quando la catena è provata. I gradini 1, 2, 3 e 6 funzionano sempre,
   e il 3 **dà prodotti veri e attribuiti senza spendere un token**.

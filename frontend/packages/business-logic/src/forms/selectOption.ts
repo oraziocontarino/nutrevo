@@ -14,10 +14,14 @@
 import {
   AdditiveRiskSchema,
   LifeStageSchema,
+  ProductCategorySchema,
+  ProductFormSchema,
   ScoreCriterionSchema,
   SpeciesSchema,
   type AdditiveRisk,
   type LifeStage,
+  type ProductCategory,
+  type ProductForm,
   type ScoreCriterion,
   type Species,
 } from "@nutrevo/contracts";
@@ -34,6 +38,23 @@ export function speciesOf(value: string | null): Species | undefined {
 
 export function lifeStageOf(value: string | null): LifeStage | undefined {
   const parsed = LifeStageSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/**
+ * The two the administration form binds. They give back `undefined` like
+ * `speciesOf`: a `Select` that hands back something the contract does not know
+ * leaves the field as it was rather than writing a value nobody declared.
+ */
+export function productFormOf(value: string | null): ProductForm | undefined {
+  const parsed = ProductFormSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+export function productCategoryOf(
+  value: string | null,
+): ProductCategory | undefined {
+  const parsed = ProductCategorySchema.safeParse(value);
   return parsed.success ? parsed.data : undefined;
 }
 

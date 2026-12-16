@@ -11,6 +11,8 @@ import {
   ADDITIVE_RISK_ORDER,
   INGREDIENT_CATEGORIES,
   LifeStageSchema,
+  ProductCategorySchema,
+  ProductFormSchema,
   ProductTargetSchema,
   SCORE_CRITERIA,
   SpeciesSchema,
@@ -39,6 +41,18 @@ export const PRODUCT_TARGET_ITEMS: readonly OptionItem[] =
   ProductTargetSchema.options.map((id) => ({
     id,
     label: productTargets[id],
+  }));
+
+export const PRODUCT_FORM_ITEMS: readonly OptionItem[] =
+  ProductFormSchema.options.map((id) => ({
+    id,
+    label: translate.productForm(id),
+  }));
+
+export const PRODUCT_CATEGORY_ITEMS: readonly OptionItem[] =
+  ProductCategorySchema.options.map((id) => ({
+    id,
+    label: translate.category(id),
   }));
 
 export const ADDITIVE_RISK_ITEMS: readonly OptionItem[] =

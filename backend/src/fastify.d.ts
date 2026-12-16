@@ -17,6 +17,8 @@ import type { ProductDiscovery } from "./services/discovery/index.js";
 import type { DiscoveryService } from "./services/discoveryService.js";
 import type { LookupService } from "./services/lookupService.js";
 import type { MeService } from "./services/meService.js";
+import type { ProductAdminService } from "./services/productAdminService.js";
+import type { ProductReportService } from "./services/productReportService.js";
 import type { ReviewEditService } from "./services/reviewEditService.js";
 import type { TaskRunner } from "./services/taskRunner.js";
 
@@ -48,6 +50,10 @@ declare module "fastify" {
     readonly lookups: LookupService;
     /** Proposals to change an evaluation, and the administrator's decisions. */
     readonly reviewEdits: ReviewEditService;
+    /** Reports on a product, and the administrator's queue of them. */
+    readonly productReports: ProductReportService;
+    /** Withdrawing and correcting a product, with the trace both leave. */
+    readonly productAdmin: ProductAdminService;
     /** Alternatives and rankings: two reads that sort and do not judge. */
     readonly discovery: DiscoveryService;
     /** Favourites, history and dietary preferences of the signed in user. */

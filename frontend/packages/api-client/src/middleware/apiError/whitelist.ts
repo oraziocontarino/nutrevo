@@ -61,6 +61,11 @@ export const API_ERROR_WHITELIST: readonly ApiErrorWhitelistEntry[] = [
       "submitReviewEdit",
       "createLookup",
       "updateDietaryPreferences",
+      "reportProduct",
+      "setProductReportStatus",
+      "rejectReviewEdit",
+      "retireProduct",
+      "updateProduct",
     ],
     status: 422,
     code: "validation_failed",
@@ -150,6 +155,20 @@ export const API_ERROR_WHITELIST: readonly ApiErrorWhitelistEntry[] = [
     code: "review_edit_not_pending",
     reason:
       "Un altro amministratore ha già deciso quella proposta: `useAdminReviewEditQueue` lascia che la coda si ricarichi e la riga sparisce, che è l'informazione utile",
+  },
+  {
+    endpoint: "setProductReportStatus",
+    status: 409,
+    code: "product_report_not_open",
+    reason:
+      "Un altro amministratore ha già chiuso quella segnalazione: `useAdminProductReportQueue` lascia che la coda si ricarichi e la riga passa fra le chiuse, che è l'informazione utile — esattamente come per le proposte di modifica",
+  },
+  {
+    endpoint: "reportProduct",
+    status: 409,
+    code: "product_report_limit_reached",
+    reason:
+      "Chi segnala ha già una segnalazione aperta su questo prodotto: `useProductReportForm` porta l'esito a `alreadyReported` e il riquadro dice che è già stata ricevuta. Non è un guasto, ed è l'unica cosa che si può dire senza promettere un intervento",
   },
 ];
 

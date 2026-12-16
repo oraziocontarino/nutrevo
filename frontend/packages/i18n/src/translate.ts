@@ -20,7 +20,10 @@ import type {
   MeasureUnit,
   ProblemCode,
   ProductCategory,
+  ProductChangeAction,
   ProductForm,
+  ProductReportStatus,
+  ProductReportTransition,
   ProductTarget,
   ScoreBand,
   ScoreCriterion,
@@ -49,6 +52,11 @@ import {
   additiveRisks,
 } from "./lexicon/additives.js";
 import { alternativeReasons, historySources } from "./lexicon/discovery.js";
+import {
+  productChangeActions,
+  productReportStatuses,
+  productReportTransitions,
+} from "./lexicon/productReports.js";
 import { apiErrors, type ApiErrorMessageKey } from "./lexicon/apiErrors.js";
 
 export const translate = {
@@ -74,6 +82,14 @@ export const translate = {
   alternativeReason: (value: AlternativeReason): string =>
     alternativeReasons[value],
   historySource: (value: HistorySource): string => historySources[value],
+  /** Dove sta una segnalazione: «Da leggere», «In lavorazione», «Risolta»… */
+  productReportStatus: (value: ProductReportStatus): string =>
+    productReportStatuses[value],
+  /** Che cosa fa l'amministratore, non dove finisce: è l'etichetta di un bottone. */
+  productReportTransition: (value: ProductReportTransition): string =>
+    productReportTransitions[value],
+  productChangeAction: (value: ProductChangeAction): string =>
+    productChangeActions[value],
   apiError: (key: ApiErrorMessageKey): string => apiErrors[key],
   problemCode: (code: ProblemCode): string =>
     apiErrors[`apiError.code.${code}`],

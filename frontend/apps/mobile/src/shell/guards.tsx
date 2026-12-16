@@ -1,7 +1,8 @@
 /**
  * The one guard the mobile app needs, reading the one source of truth for the
  * session: `useSession()` of business-logic, which reads the auth slice of
- * api-client. There is no administration panel here to guard — it is web-only.
+ * api-client. `RequireAdmin` below is the same guard with the role added, for
+ * the administration panel.
  *
  * **It sends an anonymous reader to the sign-in screen.** It used to draw the
  * invitation in place instead, and that was right while the private
@@ -30,7 +31,7 @@
  * a reader who is in fact signed in, so the guard waits.
  */
 import { useEffect, type ReactElement } from "react";
-import { Spinner } from "@nutrevo/design-system/mobile";
+import { EmptyState, Spinner } from "@nutrevo/design-system/mobile";
 import { useSession } from "@nutrevo/business-logic";
 import { it } from "../i18n/it";
 import { useAppNavigation } from "./routes";
@@ -58,4 +59,28 @@ export function RequireAuth({ children }: RequireAuthProps) {
     return null;
   }
   return children();
+}
+
+/**
+ * `RequireAuth` plus the role. A signed-in reader who is not an administrator
+ * gets the closed door with its reason written on it, not an invitation to sign
+ * in; `children` is a function for the same reason as above — nothing of the
+ * panel mounts before the role says yes.
+ */
+export function RequireAdmin({ children }: RequireAuthProps) {
+  const { isAdmin } = useSession();
+  return (
+    <RequireAuth>
+      {() =>
+        isAdmin ? (
+          children()
+        ) : (
+          <EmptyState
+            title={it.admin.forbiddenTitle}
+            description={it.admin.forbiddenDescription}
+          />
+        )
+      }
+    </RequireAuth>
+  );
 }

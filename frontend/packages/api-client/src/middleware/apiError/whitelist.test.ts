@@ -315,6 +315,77 @@ describe("the entries the project really has", () => {
     },
   );
 
+  it("lets the report queue reload when a report was already closed", () => {
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "setProductReportStatus",
+          status: 409,
+          code: "product_report_not_open",
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("lets the report dialog say the product was already reported", () => {
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "reportProduct",
+          status: 409,
+          code: "product_report_limit_reached",
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    "reportProduct",
+    "setProductReportStatus",
+    "rejectReviewEdit",
+    "retireProduct",
+    "updateProduct",
+  ])("lets %s put its 422 under the field at fault", (endpoint) => {
+    expect(
+      isWhitelisted(
+        httpError({ endpoint, status: 422, code: "validation_failed" }),
+      ),
+    ).toBe(true);
+  });
+
+  it("does not stretch the report entries to another endpoint or status", () => {
+    // A limit reached somewhere else is nobody's business but the middleware's.
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "submitReviewEdit",
+          status: 409,
+          code: "product_report_limit_reached",
+        }),
+      ),
+    ).toBe(false);
+    // Moving a report that does not exist at all is a real failure.
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "setProductReportStatus",
+          status: 404,
+          code: "product_report_not_found",
+        }),
+      ),
+    ).toBe(false);
+    // Withdrawing a product nobody has is not something a form can answer.
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "retireProduct",
+          status: 404,
+          code: "product_not_found",
+        }),
+      ),
+    ).toBe(false);
+  });
+
   it("lets the sign up form show a taken address under the email field", () => {
     expect(
       isWhitelisted(

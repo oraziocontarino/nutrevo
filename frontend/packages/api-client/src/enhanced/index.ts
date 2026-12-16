@@ -7,6 +7,7 @@ export * from "./auth";
 export * from "./products";
 export * from "./lookups";
 export * from "./reviewEdits";
+export * from "./productReports";
 export * from "./admin";
 export * from "./rankings";
 export * from "./me";

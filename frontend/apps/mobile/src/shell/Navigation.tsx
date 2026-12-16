@@ -70,6 +70,9 @@ import { ApiErrorBridge } from "./ApiErrorBridge";
 import { navigationRef } from "./navigationRef";
 import { useAppNavigation } from "./routes";
 import type { RootStackParamList, TabParamList } from "./routes";
+import { AdminProductScreen } from "../screens/AdminProductScreen";
+import { AdminScreen } from "../screens/AdminScreen";
+import { RequireAdmin } from "./guards";
 import { LoginScreen } from "../screens/LoginScreen";
 import { LookupScreen } from "../screens/LookupScreen";
 import { MethodScreen } from "../screens/MethodScreen";
@@ -158,6 +161,20 @@ function destinationsFor(
 }
 
 /** The push from a product sheet, which is the only way into this screen. */
+function GuardedAdminScreen() {
+  return <RequireAdmin>{() => <AdminScreen />}</RequireAdmin>;
+}
+
+function GuardedAdminProductScreen({
+  route,
+}: NativeStackScreenProps<RootStackParamList, "AdminProduct">) {
+  return (
+    <RequireAdmin>
+      {() => <AdminProductScreen productId={route.params.productId} />}
+    </RequireAdmin>
+  );
+}
+
 function ProductAlternativesScreen({
   route,
 }: NativeStackScreenProps<RootStackParamList, "ProductAlternatives">) {
@@ -402,6 +419,16 @@ export function Navigation() {
           name="Preferences"
           component={PreferencesScreen}
           options={{ title: it.nav.preferences }}
+        />
+        <Stack.Screen
+          name="Admin"
+          component={GuardedAdminScreen}
+          options={{ title: it.nav.admin }}
+        />
+        <Stack.Screen
+          name="AdminProduct"
+          component={GuardedAdminProductScreen}
+          options={{ title: it.adminProduct.title }}
         />
       </Stack.Navigator>
 

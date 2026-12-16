@@ -13,8 +13,8 @@
  *     of «I miei prodotti»;
  *   · preferenze, metodo, tema e sessione si sono raccolti sotto «Profilo».
  *
- * There is no administration panel here, and that is deliberate: approving a
- * proposed change is web-only.
+ * The administration panel is a card on the stack too, not a destination: it is
+ * entered from «Profilo», and only by an administrator.
  *
  * **The filters of a list travel in the route's parameters**, which is what the
  * query string is on the web: a filter that does not survive a remount, and that
@@ -67,6 +67,8 @@ export type RootStackParamList = {
   Login: undefined;
   Register: undefined;
   Preferences: undefined;
+  Admin: undefined;
+  AdminProduct: { productId: string };
 };
 
 export type AppNavigation = NativeStackNavigationProp<RootStackParamList>;

@@ -22,6 +22,7 @@
  */
 import {
   classifyIngredient,
+  isNamedSourceCategory,
   type Product,
   type ProductCandidate,
   type ScoreResult,
@@ -76,7 +77,7 @@ function line(
     name,
     position,
     category,
-    isNamedSource: options.isNamedSource ?? category === "named_meat",
+    isNamedSource: options.isNamedSource ?? isNamedSourceCategory(category),
     ...(options.percentage === undefined
       ? {}
       : { percentage: options.percentage }),
