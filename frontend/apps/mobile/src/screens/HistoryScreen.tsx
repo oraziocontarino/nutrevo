@@ -3,7 +3,7 @@
  * can delete. The history is user data, kept in the RTK Query cache and never
  * copied into a slice.
  *
- * It is one of the two tabs of «I miei prodotti», which a guest cannot reach
+ * It is one of the two tabs of «Raccolta», which a guest cannot reach
  * from the bar at all. `RequireAuth` still wraps the body and **does not mount
  * it** without a session, because `useHistory` asks the server the moment it is
  * mounted and `/api/me/*` without a token is a 401 the reader never asked for;

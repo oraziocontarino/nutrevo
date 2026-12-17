@@ -26,7 +26,7 @@ const SCAN = "Scansiona";
 
 /**
  * Le cinque destinazioni del guscio web, nei due stati della sessione. Cambia solo la
- * quarta: da ospite «I miei prodotti» non si disegna affatto e al suo posto c'è la
+ * quarta: da ospite «Raccolta» non si disegna affatto e al suo posto c'è la
  * via d'ingresso. «Profilo» è la quinta in tutt'e due i casi: cinque, cioè dispari,
  * ed è per questo che il riempimento non serve più.
  */
@@ -42,7 +42,7 @@ const destinations = (isAuthenticated: boolean): readonly TabBarItem[] => [
   isAuthenticated
     ? {
         key: "mine",
-        label: "I miei prodotti",
+        label: "Raccolta",
         icon: "history",
         href: "/i-miei-prodotti",
       }

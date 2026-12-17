@@ -2,7 +2,7 @@
  * Every destination of the mobile application, written once.
  *
  * Two navigators, and the split between them is the architecture's: the **five
- * destinations** (Cerca · Classifiche · Scansiona · I miei prodotti · Profilo)
+ * destinations** (Cerca · Classifiche · Scansiona · Raccolta · Profilo)
  * are the bottom bar, everything else is a card pushed on the stack that holds
  * the bar. The web says the same thing with `paths.ts` and a side rail, and the
  * three decisions behind that list are the same on both sides:
@@ -10,7 +10,7 @@
  *     empty by definition, so it is reached from a product sheet and nowhere
  *     else;
  *   · cronologia and preferiti answer the same question and became the two tabs
- *     of «I miei prodotti»;
+ *     of «Raccolta»;
  *   · preferenze, metodo, tema e sessione si sono raccolti sotto «Profilo».
  *
  * The administration panel is a card on the stack too, not a destination: it is
@@ -37,7 +37,7 @@ import type { ProductCategory, Species } from "@nutrevo/contracts";
  */
 export type FilterRouteParams = Readonly<Record<string, string | undefined>>;
 
-/** Which of the two lists of «I miei prodotti» is open. */
+/** Which of the two lists of «Raccolta» is open. */
 export const MINE_HISTORY = "history";
 export const MINE_FAVORITES = "favorites";
 export type MineTabKey = typeof MINE_HISTORY | typeof MINE_FAVORITES;

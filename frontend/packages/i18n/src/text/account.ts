@@ -1,5 +1,5 @@
 /**
- * Le schermate di accesso e «I miei prodotti», il contenitore del profilo.
+ * Le schermate di accesso e «Raccolta», il contenitore del profilo.
  *
  * Frasi che web e telefono mostrano **con le stesse parole**: stanno qui e non in
  * `apps/*` perché nominano un fatto del prodotto Nutrevo — il nome del
@@ -13,11 +13,11 @@ export const auth = {
   noAccount: "Non hai un account?",
 } as const;
 
-/** «I miei prodotti»: il contenitore di cronologia e preferiti. */
+/** «Raccolta»: il contenitore di cronologia e preferiti. */
 export const mine = {
-  title: "I miei prodotti",
+  title: "Raccolta",
   description: "Quello che hai guardato e quello che hai messo da parte.",
-  tabsLabel: "I miei prodotti",
+  tabsLabel: "Raccolta",
 } as const;
 
 export const profile = {

@@ -20,7 +20,7 @@ export const paths = {
   rankingPattern: "/classifiche/:species/:categoryKey",
 
   /**
-   * «I miei prodotti»: history and favourites are the same question — what have
+   * «Raccolta»: history and favourites are the same question — what have
    * I already looked at — so they share one destination and two tabs. Each tab
    * is a real route: a tab that cannot be sent in a link is not a page.
    */

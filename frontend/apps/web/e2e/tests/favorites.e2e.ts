@@ -41,7 +41,7 @@ test("a product is added to the favourites and removed from the list", async ({
   ).toBeVisible();
 
   // The old address of the favourites, which is in somebody's bookmarks: it must
-  // still land on the tab of «I miei prodotti» that holds them.
+  // still land on the tab of «Raccolta» that holds them.
   await page.goto(paths.legacyFavorites);
   await expect(page).toHaveURL(paths.mineFavorites);
   const saved = page.getByRole("list", { name: words.favorites.listLabel });

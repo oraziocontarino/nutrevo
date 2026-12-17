@@ -22,7 +22,7 @@ import {
 import "./screens.css";
 
 /**
- * Mounted inside the tabs of «I miei prodotti», where the page already has its
+ * Mounted inside the tabs of «Raccolta», where the page already has its
  * own `<h1>`: `showHeader` is how the tab asks for the list without a second
  * heading. On its own the screen keeps its header.
  */

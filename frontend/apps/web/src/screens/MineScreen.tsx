@@ -1,5 +1,5 @@
 /**
- * «I miei prodotti» — history and favourites under one destination.
+ * «Raccolta» — history and favourites under one destination.
  *
  * They used to be two of the five places in the navigation, and they answer the
  * same question: what have I already looked at. Joined here, they free a slot

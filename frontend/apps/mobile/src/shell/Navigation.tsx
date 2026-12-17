@@ -2,11 +2,11 @@
  * The navigation of the mobile application: the bottom bar of the five
  * destinations, and the stack that pushes everything else over it.
  *
- * The five are **Cerca · Classifiche · Scansiona · I miei prodotti · Profilo**,
+ * The five are **Cerca · Classifiche · Scansiona · Raccolta · Profilo**,
  * in that order, and the web shows exactly the same five in its side rail. Three
  * decisions are built into that list and each is written where it happened:
  *   · «Alternative» is no longer a destination (`AlternativesScreen.tsx`);
- *   · cronologia and preferiti are the two tabs of «I miei prodotti»
+ *   · cronologia and preferiti are the two tabs of «Raccolta»
  *     (`MineScreen.tsx`);
  *   · preferenze, metodo, tema e sessione stanno sotto «Profilo»
  *     (`ProfileScreen.tsx`).
@@ -14,7 +14,7 @@
  * is web-only, and leaving it out is the design, not an omission.
  *
  * **The fourth slot depends on the session, and only the fourth.** Signed in it
- * is «I miei prodotti»; signed out it is «Accedi», and the private destination
+ * is «Raccolta»; signed out it is «Accedi», and the private destination
  * is not drawn at all. A door that answers «accedi prima» is a trap: either the
  * entry is there and works, or it is not there. The web rail says the same five
  * words in the same five places.

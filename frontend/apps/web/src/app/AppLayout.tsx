@@ -37,7 +37,7 @@
  * class way in — is the centre of the bar by itself. The filler slot the `TabBar` used
  * to add at four is not removed here: the rule that creates it (`slotsFor`, in the
  * design system) simply has nothing to do at an odd count. The row has the same length
- * in both states of the session — «I miei prodotti» becomes «Accedi» — so Scansiona
+ * in both states of the session — «Raccolta» becomes «Accedi» — so Scansiona
  * never moves under a different thumb between one page and the next.
  */
 import { useState } from "react";
@@ -72,7 +72,7 @@ type Destination = {
 /**
  * The five primary destinations, in the order they are read.
  *
- * Only the fourth slot depends on the session: «I miei prodotti» for whoever is
+ * Only the fourth slot depends on the session: «Raccolta» for whoever is
  * signed in, «Accedi» for whoever is not. A guest is never shown a destination
  * that would answer «accedi prima» — the entry is not drawn at all, and the way
  * in stands in its place. The other four, «Scansiona» third above all, never

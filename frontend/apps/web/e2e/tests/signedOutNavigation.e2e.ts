@@ -2,7 +2,7 @@
  * Da ospite le voci private non esistono: al loro posto c'è la via d'ingresso.
  *
  * La regola di prima era l'opposto — la schermata privata conteneva l'invito ad
- * accedere — e nasceva da un difetto vero: «I miei prodotti» era visibile a
+ * accedere — e nasceva da un difetto vero: «Raccolta» era visibile a
  * tutti, e premerlo sbatteva il lettore su un form senza spiegazioni. Tolta la
  * voce, il difetto non ha più dove accadere, e l'unico modo di chiedere un
  * indirizzo privato da ospite è un segnalibro o un indirizzo scritto a mano.
@@ -47,7 +47,7 @@ async function allHrefs(page: Page): Promise<readonly string[]> {
   );
 }
 
-test("da ospite la navigazione ha cinque voci: l'accesso al posto di «I miei prodotti», poi «Profilo»", async ({
+test("da ospite la navigazione ha cinque voci: l'accesso al posto di «Raccolta», poi «Profilo»", async ({
   page,
   mock,
 }) => {
@@ -139,7 +139,7 @@ test("sul telefono il Drawer di un ospite offre Accedi e Registrati, e nessuna v
   ).toHaveCount(0);
 });
 
-test("da autenticato la navigazione offre «I miei prodotti» e non l'accesso", async ({
+test("da autenticato la navigazione offre «Raccolta» e non l'accesso", async ({
   page,
   mock,
 }) => {

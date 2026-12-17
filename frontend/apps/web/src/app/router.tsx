@@ -1,11 +1,11 @@
 /**
  * The routes of the web application.
  *
- * Five destinations at the top — Cerca, Classifiche, Scansiona, I miei prodotti,
+ * Five destinations at the top — Cerca, Classifiche, Scansiona, Raccolta,
  * Profilo — and everything else hanging off them. Three things moved, and the
  * reasons are written where they happened:
  *   · «Alternative» has no entry without a product (`paths.ts`);
- *   · history and favourites became the two tabs of «I miei prodotti»
+ *   · history and favourites became the two tabs of «Raccolta»
  *     (`MineScreen.tsx`);
  *   · preferences, method, theme and administration gathered under «Profilo»
  *     (`ProfileScreen.tsx`).
@@ -55,7 +55,7 @@ export const router = createBrowserRouter([
       { path: paths.rankings, element: <RankingsScreen /> },
       { path: paths.rankingPattern, element: <RankingScreen /> },
 
-      // «I miei prodotti»: the bare address picks the first tab, so the URL in
+      // «Raccolta»: the bare address picks the first tab, so the URL in
       // the bar always says which of the two lists is on screen. The whole
       // screen is private — both lists are the reader's own — so the guard is
       // here and not inside the tab panels. The bare address is left unguarded

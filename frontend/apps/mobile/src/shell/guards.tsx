@@ -8,7 +8,7 @@
  * invitation in place instead, and that was right while the private
  * destinations were still *visible* to a guest: pressing one and being thrown
  * at a form made the reader lose their place. They are not visible any more —
- * «I miei prodotti» is simply not in the bar without a session
+ * «Raccolta» is simply not in the bar without a session
  * (`Navigation.tsx`) — so the only way to arrive here signed out is a deep link
  * or a link followed on purpose, and landing on the door one has just knocked
  * at is the right answer, not an ambush.

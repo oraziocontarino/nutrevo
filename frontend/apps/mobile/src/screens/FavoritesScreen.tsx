@@ -1,7 +1,7 @@
 /**
  * Preferiti — the products set aside, with the way to take one off again.
  *
- * One of the two tabs of «I miei prodotti», which a guest cannot reach from the
+ * One of the two tabs of «Raccolta», which a guest cannot reach from the
  * bar. `RequireAuth` wraps the body and does not mount it without a session —
  * see the note in `shell/guards.tsx` — and somebody arriving here by deep link
  * is taken to the sign-in screen.

@@ -2,7 +2,7 @@
  * The chrome around every screen, and the names of the destinations.
  *
  * They are the same five on the two platforms — Cerca, Classifiche, Scansiona, then
- * «I miei prodotti» or «Accedi», then «Profilo» — and the words are shared. `nav.profile`
+ * «Raccolta» or «Accedi», then «Profilo» — and the words are shared. `nav.profile`
  * names the destination on both.
  *
  * What is missing here is missing on purpose: the web adds its skip link and its
@@ -27,7 +27,7 @@ export const nav = {
   rankings: "Classifiche",
   search: "Cerca",
   /** The container that holds history and favourites, on both platforms. */
-  mine: "I miei prodotti",
+  mine: "Raccolta",
   /** Account, dietary preferences, method, theme, administration. */
   profile: "Profilo",
   /** The animals of the family: reached from the account, never drawn for a guest. */
