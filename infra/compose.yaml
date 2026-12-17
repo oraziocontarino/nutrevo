@@ -75,6 +75,9 @@ services:
       NUTREVO_AI_BASE_URL: ${NUTREVO_AI_BASE_URL:-}
       NUTREVO_AI_MODEL: ${NUTREVO_AI_MODEL:-}
       NUTREVO_AI_API_KEY: ${NUTREVO_AI_API_KEY:-}
+      # Our own monthly ceiling for the model, in dollars. Empty is off: the admin panel then
+      # shows the spend and no remainder.
+      NUTREVO_AI_MONTHLY_BUDGET_USD: ${NUTREVO_AI_MONTHLY_BUDGET_USD:-}
       # Step 1 of the discovery chain. Empty is a normal state: no cache, every read a miss.
       NUTREVO_REDIS_URL: ${NUTREVO_REDIS_URL:-redis://redis:6379}
       # Steps 4 and 5 of the chain. Both default to off, like the AI: they are switched on once
@@ -82,6 +85,10 @@ services:
       # Facts) already gives real, attributed products without spending a token.
       NUTREVO_SEARCH_PROVIDER: ${NUTREVO_SEARCH_PROVIDER:-none}
       NUTREVO_SEARCH_API_KEY: ${NUTREVO_SEARCH_API_KEY:-}
+      # Exa's monthly credit and our own tariff per search, both in dollars. Exa declares no cost
+      # in its answers, so the ledger estimates with the tariff. Empty is off for both.
+      NUTREVO_SEARCH_MONTHLY_BUDGET_USD: ${NUTREVO_SEARCH_MONTHLY_BUDGET_USD:-}
+      NUTREVO_SEARCH_COST_PER_REQUEST_USD: ${NUTREVO_SEARCH_COST_PER_REQUEST_USD:-}
       NUTREVO_BARCODE_DIRECTORY: ${NUTREVO_BARCODE_DIRECTORY:-none}
       # Password reset: delivery 'none' sends nothing; the URL is the link base put in the reset message.
       NUTREVO_PASSWORD_RESET_DELIVERY: ${NUTREVO_PASSWORD_RESET_DELIVERY:-none}

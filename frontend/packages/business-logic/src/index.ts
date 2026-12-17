@@ -166,6 +166,13 @@ export {
   type AdminProductReportQueueOptions,
 } from "./admin/useAdminProductReportQueue.js";
 export {
+  useAdminProviderUsage,
+  USAGE_POLLING_MS,
+  type AdminProviderUsage,
+  type ProviderUsageView,
+  type UsageAlert,
+} from "./admin/useAdminProviderUsage.js";
+export {
   reviewEditComparison,
   type CriterionScoreComparisonRow,
   type FlagComparisonRow,

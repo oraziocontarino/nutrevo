@@ -12,6 +12,8 @@
 import { Tabs } from "@nutrevo/design-system/mobile";
 import { AdminProductReportQueue } from "../components/AdminProductReportQueue";
 import { AdminReviewEditQueue } from "../components/AdminReviewEditQueue";
+import { AdminUsageAlerts } from "../components/AdminUsageAlerts";
+import { AdminUsagePanel } from "../components/AdminUsagePanel";
 import { Screen, ScreenHeader } from "../components/Screen";
 import { it } from "../i18n/it";
 
@@ -19,6 +21,7 @@ export function AdminScreen() {
   return (
     <Screen>
       <ScreenHeader title={it.admin.title} description={it.admin.description} />
+      <AdminUsageAlerts />
       <Tabs
         label={it.admin.queuesLabel}
         items={[
@@ -31,6 +34,11 @@ export function AdminScreen() {
             id: "reports",
             label: it.adminReports.tabLabel,
             content: <AdminProductReportQueue />,
+          },
+          {
+            id: "usage",
+            label: it.adminUsage.tabLabel,
+            content: <AdminUsagePanel />,
           },
         ]}
       />

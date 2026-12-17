@@ -19,6 +19,7 @@
  * failure is **no results** rather than something a person has to read.
  */
 import { z } from "@nutrevo/contracts";
+import type { CallOutcome } from "../../../repositories/index.js";
 import {
   usableHits,
   type SearchHit,
@@ -53,9 +54,28 @@ export const ExaResponseSchema = z.object({
     .optional(),
 });
 
+/** What one call to Exa came to, for the ledger. Never the answer, never the key. */
+export interface ExaCallReport {
+  readonly durationMs: number;
+  readonly outcome: CallOutcome;
+  /** The status Exa answered, when it answered one and it was not a success. */
+  readonly httpStatus?: number;
+}
+
 /** What the provider needs. The key is held here and nowhere else. */
 export interface ExaSearchOptions {
   readonly apiKey: string;
+  /**
+   * Told how every call went, **whatever it came to**.
+   *
+   * Required, not optional: a search that can be built without a ledger is a search
+   * somebody will one day build without one, and the credit Exa gives us is exactly
+   * the thing the ledger exists to count. A failure of this callback never reaches
+   * the search.
+   */
+  readonly onCall: (report: ExaCallReport) => Promise<void> | void;
+  /** The clock, so a test can hold it still. */
+  readonly now?: () => number;
   /** Overridden by every test: no test of this project reaches the network. */
   readonly fetchImpl?: typeof fetch;
   readonly baseUrl?: string;
@@ -71,11 +91,15 @@ export function createExaSearchProvider(
   const baseUrl = (options.baseUrl ?? EXA_BASE_URL).replace(/\/+$/, "");
   const timeoutMs = options.timeoutMs ?? EXA_TIMEOUT_MS;
   const maxCharacters = options.textMaxCharacters ?? EXA_TEXT_MAX_CHARACTERS;
+  const clock = options.now ?? (() => Date.now());
 
   return {
     name: "exa",
 
     async search(query, limit) {
+      const startedAt = clock();
+      let outcome: CallOutcome = "ok";
+      let httpStatus: number | undefined;
       const controller = new AbortController();
       const timer = setTimeout(() => {
         controller.abort();
@@ -103,12 +127,24 @@ export function createExaSearchProvider(
 
         if (!response.ok) {
           // 401, 402, 429, 5xx — all of them are «nothing found» to the chain. The
-          // body of their error is never read into a message of ours.
+          // body of their error is never read into a message of ours. The status is
+          // kept for the ledger: a 402 is the provider saying the credit is over.
+          outcome = "unavailable";
+          httpStatus = response.status;
           return [];
         }
 
-        const parsed = ExaResponseSchema.safeParse(await response.json());
+        let body: unknown;
+        try {
+          body = await response.json();
+        } catch {
+          outcome = "invalid_response";
+          return [];
+        }
+
+        const parsed = ExaResponseSchema.safeParse(body);
         if (!parsed.success) {
+          outcome = "invalid_response";
           return [];
         }
 
@@ -128,9 +164,21 @@ export function createExaSearchProvider(
 
         return usableHits(hits, []).slice(0, limit);
       } catch {
+        // A network failure, an abort, a body that is not json: no status to read.
+        outcome = "failed";
         return [];
       } finally {
         clearTimeout(timer);
+        try {
+          await options.onCall({
+            durationMs: clock() - startedAt,
+            outcome,
+            ...(httpStatus === undefined ? {} : { httpStatus }),
+          });
+        } catch {
+          // The ledger is never a reason for a search to fail; the callback is the
+          // one that reports its own failure.
+        }
       }
     },
   };

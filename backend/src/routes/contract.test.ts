@@ -7,7 +7,7 @@
  * Fastify, collects what they declared through the `onRoute` hook, and compares.
  *
  * The surface is closed on both sides: the service must declare **exactly** the
- * forty-three operations of the document, no more and no fewer. An endpoint that is
+ * forty-four operations of the document, no more and no fewer. An endpoint that is
  * not in `contracts/src/registry.ts` does not exist, and one that is in it and is
  * not served is a hook the frontend already generated against nothing.
  */
@@ -54,6 +54,7 @@ const IMPLEMENTED_OPERATION_IDS = [
   "setProductReportStatus",
   "retireProduct",
   "updateProduct",
+  "getProviderUsage",
   "listRankingCategories",
   "getRanking",
   "listFavorites",
@@ -89,7 +90,7 @@ const IMPLEMENTED_OPERATION_IDS = [
 const NOT_YET_SERVED: readonly string[] = [];
 
 /** The document describes this many operations. */
-const TOTAL_OPERATIONS = 43;
+const TOTAL_OPERATIONS = 44;
 
 /** One operation as the service declares it. */
 interface DeclaredRoute {

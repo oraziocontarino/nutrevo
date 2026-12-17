@@ -258,6 +258,18 @@ export const INDEX_DECLARATIONS: readonly IndexDeclaration[] = [
     why: "The family is read for one user at a time, the oldest member first.",
   },
   {
+    collection: COLLECTIONS.aiCalls,
+    name: "nv_ai_calls_provider_created",
+    key: { provider: 1, createdAt: -1 },
+    why: "The usage panel adds up one provider over one month, and asks for its newest refusal.",
+  },
+  {
+    collection: COLLECTIONS.searchCalls,
+    name: "nv_search_calls_provider_created",
+    key: { provider: 1, createdAt: -1 },
+    why: "The usage panel adds up one provider over one month, and asks for its newest refusal.",
+  },
+  {
     collection: COLLECTIONS.preferences,
     name: "nv_preferences_user_unique",
     key: { userId: 1 },

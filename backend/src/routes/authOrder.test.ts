@@ -52,7 +52,7 @@ const A_BAD_ID = "not-an-id";
 const A_BAD_BODY = { trespassing: true };
 
 /** The document describes this many operations; none may be skipped in silence. */
-const TOTAL_OPERATIONS = 43;
+const TOTAL_OPERATIONS = 44;
 
 /**
  * The two operations that declare a `401` and are nevertheless **open**, with the
@@ -221,7 +221,7 @@ describe("the protected surface, enumerated from the contract", () => {
     expect(isProtected).toEqual(shouldBeProtected);
     // Twenty-two the day this was written, and the number is here so that a change
     // that emptied both sets at once could not pass by testing nothing.
-    expect(isProtected).toHaveLength(27);
+    expect(isProtected).toHaveLength(28);
   });
 
   it("declares a 401 in the document for everything it protects", () => {

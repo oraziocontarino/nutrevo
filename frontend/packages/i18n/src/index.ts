@@ -27,7 +27,9 @@ export {
   formatDateTime,
   formatInteger,
   formatNumber,
+  formatUsd,
   formatWeight,
+  usageMonthLabel,
 } from "./numbers.js";
 export {
   formatMeasurement,

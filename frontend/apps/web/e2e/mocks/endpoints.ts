@@ -38,6 +38,8 @@ import {
   PasswordResetRequestedSchema,
   ProductChangeSchema,
   ProductReportSchema,
+  ProviderUsageReportSchema,
+  type ProviderUsageReport,
   ProductSchema,
   RankingSchema,
   ReviewEditSchema,
@@ -74,6 +76,7 @@ import {
 import { aProblem, ProblemResponseSchema } from "./factories/problem";
 import { aPet } from "./factories/pets";
 import { aProduct } from "./factories/product";
+import { aProviderUsageReport } from "./factories/providerUsage";
 import { aReviewEdit } from "./factories/reviewEdit";
 import {
   anAdminProductReport,
@@ -656,6 +659,21 @@ export function listReviewEditsMock(
     "/api/admin/review-edits*",
     ListReviewEditsResponseSchema,
     () => ({ items: [...reviewEdits], meta: aPageMeta(reviewEdits.length) }),
+    200,
+    options,
+  );
+}
+
+/** The counter of the month: a quiet one unless a test hands over its own. */
+export function providerUsageMock(
+  report: ProviderUsageReport = aProviderUsageReport(),
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "GET",
+    "/api/admin/usage",
+    ProviderUsageReportSchema,
+    () => report,
     200,
     options,
   );

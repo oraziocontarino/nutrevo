@@ -58,6 +58,7 @@ const ENDPOINTS_BY_TAG = {
     "setProductReportStatus",
     "retireProduct",
     "updateProduct",
+    "getProviderUsage",
   ],
   rankings: ["listRankingCategories", "getRanking"],
   me: [

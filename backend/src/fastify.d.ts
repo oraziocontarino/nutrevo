@@ -20,6 +20,7 @@ import type { MeService } from "./services/meService.js";
 import type { ProductAdminService } from "./services/productAdminService.js";
 import type { ProductReportService } from "./services/productReportService.js";
 import type { ReviewEditService } from "./services/reviewEditService.js";
+import type { UsageReader } from "./services/usageService.js";
 import type { TaskRunner } from "./services/taskRunner.js";
 
 declare module "fastify" {
@@ -54,6 +55,8 @@ declare module "fastify" {
     readonly discovery: DiscoveryService;
     /** Favourites, history and dietary preferences of the signed in user. */
     readonly me: MeService;
+    /** What the outside services cost us this month: the admin panel's counter. */
+    readonly usage: UsageReader;
   }
 
   /**

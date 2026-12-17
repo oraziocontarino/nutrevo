@@ -165,3 +165,37 @@ describe("the discovery chain", () => {
     expect(printed).not.toContain("a-cache-password");
   });
 });
+
+describe("the monthly budgets and the search tariff", () => {
+  it("are off by default: no budget invented, no tariff invented", () => {
+    const config = parseConfig({ ...credentials });
+
+    expect(config.ai.monthlyBudgetUsd).toBeUndefined();
+    expect(config.search.monthlyBudgetUsd).toBeUndefined();
+    expect(config.search.costPerRequestUsd).toBeUndefined();
+  });
+
+  it("reads dollars with decimals", () => {
+    const config = parseConfig({
+      ...credentials,
+      NUTREVO_AI_MONTHLY_BUDGET_USD: "5",
+      NUTREVO_SEARCH_MONTHLY_BUDGET_USD: "10.50",
+      NUTREVO_SEARCH_COST_PER_REQUEST_USD: "0.007",
+    });
+
+    expect(config.ai.monthlyBudgetUsd).toBe(5);
+    expect(config.search.monthlyBudgetUsd).toBe(10.5);
+    expect(config.search.costPerRequestUsd).toBe(0.007);
+  });
+
+  it("dies on an amount that is not a positive number", () => {
+    for (const bad of ["abc", "-1", "0", "1,5"]) {
+      expect(() =>
+        parseConfig({
+          ...credentials,
+          NUTREVO_SEARCH_MONTHLY_BUDGET_USD: bad,
+        }),
+      ).toThrow(ConfigError);
+    }
+  });
+});

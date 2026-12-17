@@ -27,6 +27,7 @@ import {
   ProductPathParamsSchema,
   ProductReportPathParamsSchema,
   ProductReportSchema,
+  ProviderUsageReportSchema,
   RejectReviewEditRequestSchema,
   RetireProductRequestSchema,
   ReviewEditPathParamsSchema,
@@ -228,5 +229,25 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
         request.params.productId,
         request.body,
       ),
+  );
+
+  app.get(
+    "/api/admin/usage",
+    {
+      config: { auth: "admin" },
+      schema: {
+        operationId: "getProviderUsage",
+        tags: ["admin"],
+        summary: "What the outside services have cost us this month",
+        response: {
+          200: ProviderUsageReportSchema,
+          401: ProblemSchema,
+          403: ProblemSchema,
+          500: ProblemSchema,
+        },
+      },
+    },
+    // Our own ledger, not the provider's balance: see `ProviderUsageReport`.
+    async () => app.usage.report(),
   );
 };

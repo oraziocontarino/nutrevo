@@ -175,6 +175,7 @@ import {
   UpdateProductRequestSchema,
   UpdateProductResponseSchema,
 } from "./schemas/productAdmin.js";
+import { ProviderUsageReportSchema } from "./schemas/providerUsage.js";
 
 export const registry = new OpenAPIRegistry();
 
@@ -1149,6 +1150,23 @@ registry.registerPath({
     404: productMissing,
     413: bodyTooLarge,
     422: invalidBody,
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/admin/usage",
+  operationId: "getProviderUsage",
+  tags: ["admin"],
+  summary: "What the outside services have cost us this month",
+  description:
+    "**Our own ledger, not the provider's balance**: neither Cerebras nor Exa publishes one. Counts the calendar month in progress (UTC), keeps the costs the provider declared apart from the ones we estimated, and carries the provider's refusal while it still stands.",
+  security: authenticated,
+  responses: {
+    200: json("The counter of the month", ProviderUsageReportSchema),
+    401: notAuthenticated,
+    403: notAnAdmin,
     500: unexpected,
   },
 });

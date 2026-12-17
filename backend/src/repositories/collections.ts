@@ -25,6 +25,7 @@ export const COLLECTIONS = {
   oauthStates: "nv_oauth_states",
   rateLimits: "nv_rate_limits",
   aiCalls: "nv_ai_calls",
+  searchCalls: "nv_search_calls",
   additives: "nv_additives",
   favorites: "nv_favorites",
   history: "nv_history",

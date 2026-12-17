@@ -80,6 +80,12 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.rejectReviewEditRequest,
       }),
     }),
+    getProviderUsage: build.query<
+      GetProviderUsageApiResponse,
+      GetProviderUsageApiArg
+    >({
+      query: () => ({ url: `/api/admin/usage` }),
+    }),
   }),
   overrideExisting: false,
 });
@@ -142,6 +148,9 @@ export type RejectReviewEditApiArg = {
   /** Why the proposal is rejected */
   rejectReviewEditRequest: RejectReviewEditRequest;
 };
+export type GetProviderUsageApiResponse =
+  /** status 200 The counter of the month */ ProviderUsageReport;
+export type GetProviderUsageApiArg = void;
 export type AnalyticalConstituents = {
   /** Crude ash, the inorganic matter */
   ash?: number;
@@ -638,6 +647,45 @@ export type RejectReviewEditRequest = {
   /** Why it is rejected. It is shown to whoever proposed it. */
   reason: string;
 };
+export type UsageExhaustionKind = "exhausted" | "refused";
+export type UsageExhaustion = {
+  at: IsoDateTime & unknown;
+  /** The status the provider answered, as it answered it */
+  httpStatus: number;
+  kind: UsageExhaustionKind;
+} | null;
+export type UsageService = "ai" | "search";
+export type ProviderUsage = {
+  /** Declared plus estimated, divided by the calls that carry a cost; `null` when none does */
+  averageCostUsd: number | null;
+  /** What the configuration allows for the month; `null` when nobody configured one */
+  budgetUsd: number | null;
+  /** Every call of the month, successful or not */
+  calls: number;
+  /** The sum of the costs the **provider declared** in its own answers */
+  declaredCostUsd: number;
+  /** The sum of the costs **we estimated** from a tariff of the configuration. Never added to the line above */
+  estimatedCostUsd: number;
+  exhaustion: UsageExhaustion;
+  /** The calls that did not end well: a refusal, a bad answer, a timeout */
+  failedCalls: number;
+  lastCallAt: IsoDateTime & (string | null);
+  /** How our ledger names the provider (`http` for the model, `exa` for the search). Never a key */
+  provider: string;
+  /** `budgetUsd` minus the two costs, never below zero; `null` when there is no budget — a percentage is never invented */
+  remainingUsd: number | null;
+  service: UsageService;
+  /** The calls with no cost of either kind: the provider declared none and no tariff is configured. They are in `calls` and in no sum */
+  uncostedCalls: number;
+};
+export type ProviderUsageReport = {
+  ai: ProviderUsage;
+  /** The calendar month counted, in UTC */
+  month: string;
+  periodEnd: IsoDateTime & unknown;
+  periodStart: IsoDateTime & unknown;
+  search: ProviderUsage;
+};
 export const {
   useListProductReportsQuery,
   useLazyListProductReportsQuery,
@@ -648,4 +696,6 @@ export const {
   useLazyListReviewEditsQuery,
   useApproveReviewEditMutation,
   useRejectReviewEditMutation,
+  useGetProviderUsageQuery,
+  useLazyGetProviderUsageQuery,
 } = injectedRtkApi;

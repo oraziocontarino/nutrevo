@@ -18,6 +18,7 @@ import {
   currentUserMock,
   listProductReportsMock,
   listReviewEditsMock,
+  providerUsageMock,
 } from "../endpoints";
 import { anAdmin } from "../factories/auth";
 import { baseScenario } from "./base";
@@ -27,6 +28,9 @@ export const adminScenario: readonly AnyMock[] = [
   ...baseScenario,
   listReviewEditsMock(),
   listProductReportsMock(),
+  // The alerts of the panel read the counter on every tab, so every admin test needs
+  // an answer for it; a test about the counter installs its own after this one.
+  providerUsageMock(),
   // Registered last, so at equal priority it covers the plain user of the base.
   currentUserMock(anAdmin()),
 ];

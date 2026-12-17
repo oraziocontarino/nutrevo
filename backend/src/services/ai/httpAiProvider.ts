@@ -54,6 +54,12 @@ export interface HttpAiProviderOptions {
    * without `AiProvider` growing a fourth member.
    */
   readonly onCost?: (costUsd: number) => void;
+  /**
+   * Told the HTTP status of the call that ended in a refusal, so the ledger can keep
+   * it — a 402 or a 429 is the provider telling us about the quota, and a thrown
+   * `ai_unavailable` does not carry that. Never the body of the refusal.
+   */
+  readonly onHttpStatus?: (status: number) => void;
 }
 
 /**
@@ -192,6 +198,9 @@ export function createHttpAiProvider(
     }
 
     if (!isTransient(first.status)) {
+      if (first.status !== null) {
+        options.onHttpStatus?.(first.status);
+      }
       // The detail names the operation, never the status of a third party and never
       // anything that came back from it.
       throw new AppError("ai_unavailable", {
@@ -205,6 +214,9 @@ export function createHttpAiProvider(
       return reportCost(second.answer);
     }
 
+    if (second.status !== null) {
+      options.onHttpStatus?.(second.status);
+    }
     throw new AppError("ai_unavailable", {
       detail: `The AI provider did not answer the ${schemaName} call`,
     });

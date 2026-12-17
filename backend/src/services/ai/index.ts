@@ -53,6 +53,8 @@ export interface LedgerOptions {
   readonly aiCalls: AiCallRepository;
   /** The cost of the call that just finished, when the API declared one. */
   readonly readCost?: () => number | undefined;
+  /** The HTTP status of the refusal that just ended the call, when there was one. */
+  readonly readHttpStatus?: () => number | undefined;
   /** Where a ledger write that failed is reported. It never fails the call. */
   readonly onLedgerError?: (error: unknown) => void;
   /** The clock, so a test can hold it still. */
@@ -80,6 +82,7 @@ export function withAiCallLedger(
       throw error;
     } finally {
       const costUsd = options.readCost?.();
+      const httpStatus = options.readHttpStatus?.();
 
       try {
         await options.aiCalls.insert({
@@ -88,6 +91,7 @@ export function withAiCallLedger(
           operation,
           durationMs: clock() - startedAt,
           outcome,
+          ...(httpStatus === undefined ? {} : { httpStatus }),
           ...(costUsd === undefined ? {} : { costUsd }),
         });
       } catch (error) {
@@ -123,6 +127,7 @@ export function createAiProvider(
   config: AppConfig,
   aiCalls: AiCallRepository,
   onLedgerError?: (error: unknown) => void,
+  fetchImpl?: typeof fetch,
 ): AiProvider {
   if (config.ai.provider === "none" || config.ai.provider === "fake") {
     const provider =
@@ -146,13 +151,18 @@ export function createAiProvider(
   // The cost travels in a closure rather than on the interface: `AiProvider` has
   // three operations and nothing else, and the ledger still gets its number.
   let lastCostUsd: number | undefined;
+  let lastHttpStatus: number | undefined;
 
   const provider = createHttpAiProvider({
     baseUrl,
     model,
     apiKey,
+    ...(fetchImpl === undefined ? {} : { fetchImpl }),
     onCost: (costUsd) => {
       lastCostUsd = costUsd;
+    },
+    onHttpStatus: (status) => {
+      lastHttpStatus = status;
     },
   });
 
@@ -162,6 +172,11 @@ export function createAiProvider(
       const cost = lastCostUsd;
       lastCostUsd = undefined;
       return cost;
+    },
+    readHttpStatus: () => {
+      const status = lastHttpStatus;
+      lastHttpStatus = undefined;
+      return status;
     },
     ...(onLedgerError === undefined ? {} : { onLedgerError }),
   });

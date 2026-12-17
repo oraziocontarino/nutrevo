@@ -32,6 +32,7 @@ import { createMeService } from "../services/meService.js";
 import { createProductAdminService } from "../services/productAdminService.js";
 import { createProductReportService } from "../services/productReportService.js";
 import { createReviewEditService } from "../services/reviewEditService.js";
+import { createUsageService } from "../services/usageService.js";
 import {
   deferredTaskRunner,
   inlineTaskRunner,
@@ -77,12 +78,18 @@ export function registerServices(
 ): void {
   const { config, repositories } = options;
 
+  /** The ledger failing must not fail a lookup; it must still be visible. */
+  const onLedgerError = (error: unknown): void => {
+    app.log.warn({ err: error }, "a call could not be recorded in the ledger");
+  };
+
+  const fetchImpl =
+    options.fetchImpl ??
+    (config.nodeEnv === "test" ? refusingFetch() : undefined);
+
   const ai =
     options.ai ??
-    createAiProvider(config, repositories.aiCalls, (error: unknown) => {
-      // The ledger failing must not fail a lookup; it must still be visible.
-      app.log.warn({ err: error }, "the AI call could not be recorded");
-    });
+    createAiProvider(config, repositories.aiCalls, onLedgerError, fetchImpl);
 
   const reportFailure = (error: unknown): void => {
     app.log.error({ err: error }, "background work failed");
@@ -109,16 +116,15 @@ export function registerServices(
           })),
   );
 
-  const fetchImpl =
-    options.fetchImpl ??
-    (config.nodeEnv === "test" ? refusingFetch() : undefined);
-
   const productDiscovery =
     options.productDiscovery ??
     createDiscoveryChain({
       config,
       cache,
       misses: repositories.lookupMisses,
+      aiCalls: repositories.aiCalls,
+      searchCalls: repositories.searchCalls,
+      onLedgerError,
       ...(fetchImpl === undefined ? {} : { fetchImpl }),
       // `info`, not `debug`: the logger runs at `info`, and a chain nobody can read
       // is how a scan that found nothing took a session of reading Mongo to explain.
@@ -177,4 +183,5 @@ export function registerServices(
   );
   app.decorate("discovery", createDiscoveryService(repositories));
   app.decorate("me", createMeService(repositories));
+  app.decorate("usage", createUsageService({ repositories, config }));
 }

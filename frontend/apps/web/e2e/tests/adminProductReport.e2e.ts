@@ -102,8 +102,12 @@ test("prendere in carico una segnalazione non chiede nessuna nota", async ({
     .click();
 
   // La riga resta, nel suo stato nuovo, e la nota non è stata chiesta.
+  // Dentro la coda: il filtro per stato ha una voce con la stessa parola, e senza
+  // questo perimetro il test passava o falliva secondo se la coda si era già riletta.
   await expect(
-    page.getByText(translate.productReportStatus("in_review")),
+    page
+      .getByRole("list", { name: words.adminReports.queueLabel })
+      .getByText(translate.productReportStatus("in_review")),
   ).toBeVisible();
   expect(sent).toEqual([{ status: "in_review" }]);
 });

@@ -152,6 +152,29 @@ function optionalCount(label: string) {
     .transform((value) => (value === undefined ? undefined : Number(value)));
 }
 
+/** An amount of dollars arriving as text: a number above zero, with a dot for decimals. */
+function optionalAmount(label: string) {
+  return optionalText()
+    .superRefine((value, context) => {
+      if (value === undefined) {
+        return;
+      }
+
+      const amount = Number(value);
+      if (
+        !/^\d+(\.\d+)?$/.test(value) ||
+        !Number.isFinite(amount) ||
+        amount <= 0
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: `${label} must be an amount in dollars above zero, such as 10 or 0.007`,
+        });
+      }
+    })
+    .transform((value) => (value === undefined ? undefined : Number(value)));
+}
+
 /** A port number arriving as text. */
 function optionalPort(label: string) {
   return optionalText()
@@ -201,11 +224,20 @@ const EnvSchema = z.object({
   NUTREVO_AI_BASE_URL: optionalText(),
   NUTREVO_AI_MODEL: optionalText(),
   NUTREVO_AI_API_KEY: optionalText(),
+  NUTREVO_AI_MONTHLY_BUDGET_USD: optionalAmount(
+    "NUTREVO_AI_MONTHLY_BUDGET_USD",
+  ),
 
   NUTREVO_SEARCH_PROVIDER: optionalText().pipe(
     z.enum(SEARCH_PROVIDERS).optional(),
   ),
   NUTREVO_SEARCH_API_KEY: optionalText(),
+  NUTREVO_SEARCH_MONTHLY_BUDGET_USD: optionalAmount(
+    "NUTREVO_SEARCH_MONTHLY_BUDGET_USD",
+  ),
+  NUTREVO_SEARCH_COST_PER_REQUEST_USD: optionalAmount(
+    "NUTREVO_SEARCH_COST_PER_REQUEST_USD",
+  ),
   NUTREVO_BARCODE_DIRECTORY: optionalText().pipe(
     z.enum(BARCODE_DIRECTORIES).optional(),
   ),
@@ -266,6 +298,11 @@ export interface AiConfig {
   readonly model: string | undefined;
   /** Never logged, never echoed, never part of a problem detail. */
   readonly apiKey: string | undefined;
+  /**
+   * What we allow ourselves to spend on the model in a calendar month, in dollars.
+   * Off by default: the panel then shows the spend and invents no percentage.
+   */
+  readonly monthlyBudgetUsd: number | undefined;
 }
 
 /** How the web search of step 5 is configured. */
@@ -273,6 +310,14 @@ export interface SearchConfig {
   readonly provider: (typeof SEARCH_PROVIDERS)[number];
   /** Only `exa` needs one. Never logged, never echoed, never part of a problem. */
   readonly apiKey: string | undefined;
+  /** The credit the provider gives us each month, in dollars. Off by default. */
+  readonly monthlyBudgetUsd: number | undefined;
+  /**
+   * What one search costs us, in dollars. **Ours, not the provider's**: Exa does not
+   * declare a cost in its answer, so the ledger multiplies by this tariff and keeps
+   * the result apart from the costs a provider declared. Unset means «unknown».
+   */
+  readonly costPerRequestUsd: number | undefined;
 }
 
 /** The keys of Google, when there are any. */
@@ -517,6 +562,7 @@ export function parseConfig(source: NodeJS.ProcessEnv): AppConfig {
     baseUrl: env.NUTREVO_AI_BASE_URL,
     model: env.NUTREVO_AI_MODEL,
     apiKey: env.NUTREVO_AI_API_KEY,
+    monthlyBudgetUsd: env.NUTREVO_AI_MONTHLY_BUDGET_USD,
   };
 
   if (ai.provider === "http" && ai.apiKey === undefined) {
@@ -529,6 +575,8 @@ export function parseConfig(source: NodeJS.ProcessEnv): AppConfig {
   const search: SearchConfig = {
     provider: env.NUTREVO_SEARCH_PROVIDER ?? "none",
     apiKey: env.NUTREVO_SEARCH_API_KEY,
+    monthlyBudgetUsd: env.NUTREVO_SEARCH_MONTHLY_BUDGET_USD,
+    costPerRequestUsd: env.NUTREVO_SEARCH_COST_PER_REQUEST_USD,
   };
 
   // Refused rather than quietly downgraded: somebody who wrote `exa` meant to switch
@@ -590,10 +638,13 @@ export function redactConfig(config: AppConfig): Record<string, unknown> {
       baseUrl: config.ai.baseUrl ?? "unset",
       model: config.ai.model ?? "unset",
       apiKey: hidden(config.ai.apiKey),
+      monthlyBudgetUsd: config.ai.monthlyBudgetUsd ?? "unset",
     },
     search: {
       provider: config.search.provider,
       apiKey: hidden(config.search.apiKey),
+      monthlyBudgetUsd: config.search.monthlyBudgetUsd ?? "unset",
+      costPerRequestUsd: config.search.costPerRequestUsd ?? "unset",
     },
     barcodeDirectory: config.barcodeDirectory,
     // Only whether there is one. The URL may carry a password.

@@ -9,7 +9,11 @@
  * without spending a token.
  */
 import type { AppConfig } from "../../config.js";
-import type { LookupMissRepository } from "../../repositories/index.js";
+import type {
+  AiCallRepository,
+  LookupMissRepository,
+  SearchCallRepository,
+} from "../../repositories/index.js";
 import type { CacheStore } from "../cache/index.js";
 import {
   createNoBarcodeDirectory,
@@ -94,6 +98,15 @@ export interface DiscoveryChainOptions {
   readonly cache: CacheStore;
   readonly misses: LookupMissRepository;
   /**
+   * The two ledgers every paid call of the chain is written to. **Required**, so a
+   * chain built without them does not compile: the search and the page extractor are
+   * where the spend is, and a spend nobody can see is not a spend anybody can limit.
+   */
+  readonly aiCalls: AiCallRepository;
+  readonly searchCalls: SearchCallRepository;
+  /** Where a ledger write that failed is reported. It never fails a lookup. */
+  readonly onLedgerError?: (error: unknown) => void;
+  /**
    * The one `fetch` every outside step of the chain goes through.
    *
    * Injected so a test can hand over one that refuses, which is how «a product
@@ -132,7 +145,10 @@ export function createPageExtractor(
   options: {
     readonly fetchImpl?: typeof fetch;
     readonly onCost?: (costUsd: number) => void;
-  } = {},
+    /** The ledger of the model. Required: see `DiscoveryChainOptions`. */
+    readonly aiCalls: AiCallRepository;
+    readonly onLedgerError?: (error: unknown) => void;
+  },
 ): RecipeFromPage | null {
   const { baseUrl, model, apiKey } = config.ai;
   if (
@@ -148,6 +164,23 @@ export function createPageExtractor(
     baseUrl,
     model,
     apiKey,
+    onCall: async (report) => {
+      try {
+        await options.aiCalls.insert({
+          provider: "http",
+          model,
+          operation: "extractRecipe",
+          durationMs: report.durationMs,
+          outcome: report.outcome,
+          ...(report.httpStatus === undefined
+            ? {}
+            : { httpStatus: report.httpStatus }),
+          ...(report.costUsd === undefined ? {} : { costUsd: report.costUsd }),
+        });
+      } catch (error) {
+        options.onLedgerError?.(error);
+      }
+    },
     ...(options.fetchImpl === undefined
       ? {}
       : { fetchImpl: options.fetchImpl }),
@@ -168,10 +201,16 @@ export function createDiscoveryChain(
 ): ProductDiscovery {
   const { config, cache, misses, fetchImpl } = options;
 
-  const search: SearchProvider | null = createSearchProvider(
-    config,
-    fetchImpl === undefined ? {} : { fetchImpl },
-  );
+  const ledgerError =
+    options.onLedgerError === undefined
+      ? {}
+      : { onLedgerError: options.onLedgerError };
+
+  const search: SearchProvider | null = createSearchProvider(config, {
+    searchCalls: options.searchCalls,
+    ...(fetchImpl === undefined ? {} : { fetchImpl }),
+    ...ledgerError,
+  });
 
   return createProductDiscovery({
     cache,
@@ -180,6 +219,8 @@ export function createDiscoveryChain(
     barcodeDirectory: createBarcodeDirectory(config, fetchImpl),
     search,
     extractor: createPageExtractor(config, {
+      aiCalls: options.aiCalls,
+      ...ledgerError,
       ...(fetchImpl === undefined ? {} : { fetchImpl }),
       ...(options.onCost === undefined ? {} : { onCost: options.onCost }),
     }),

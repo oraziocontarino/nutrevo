@@ -2518,6 +2518,145 @@
         "example": "neutered",
         "type": "string"
       },
+      "ProviderUsage": {
+        "properties": {
+          "averageCostUsd": {
+            "description": "Declared plus estimated, divided by the calls that carry a cost; `null` when none does",
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "budgetUsd": {
+            "description": "What the configuration allows for the month; `null` when nobody configured one",
+            "exclusiveMinimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "calls": {
+            "description": "Every call of the month, successful or not",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "declaredCostUsd": {
+            "description": "The sum of the costs the **provider declared** in its own answers",
+            "minimum": 0,
+            "type": "number"
+          },
+          "estimatedCostUsd": {
+            "description": "The sum of the costs **we estimated** from a tariff of the configuration. Never added to the line above",
+            "minimum": 0,
+            "type": "number"
+          },
+          "exhaustion": {
+            "$ref": "#/components/schemas/UsageExhaustion"
+          },
+          "failedCalls": {
+            "description": "The calls that did not end well: a refusal, a bad answer, a timeout",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lastCallAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IsoDateTime"
+              },
+              {
+                "description": "When the newest call of the month was made",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            ]
+          },
+          "provider": {
+            "description": "How our ledger names the provider (`http` for the model, `exa` for the search). Never a key",
+            "example": "exa",
+            "minLength": 1,
+            "type": "string"
+          },
+          "remainingUsd": {
+            "description": "`budgetUsd` minus the two costs, never below zero; `null` when there is no budget — a percentage is never invented",
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "service": {
+            "$ref": "#/components/schemas/UsageService"
+          },
+          "uncostedCalls": {
+            "description": "The calls with no cost of either kind: the provider declared none and no tariff is configured. They are in `calls` and in no sum",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "service",
+          "provider",
+          "calls",
+          "failedCalls",
+          "declaredCostUsd",
+          "estimatedCostUsd",
+          "uncostedCalls",
+          "averageCostUsd",
+          "budgetUsd",
+          "remainingUsd",
+          "lastCallAt",
+          "exhaustion"
+        ],
+        "type": "object"
+      },
+      "ProviderUsageReport": {
+        "description": "Our own ledger, month in progress. **Not the provider's balance**: it starts from zero when the database is cleaned",
+        "properties": {
+          "ai": {
+            "$ref": "#/components/schemas/ProviderUsage"
+          },
+          "month": {
+            "description": "The calendar month counted, in UTC",
+            "example": "2026-12",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "type": "string"
+          },
+          "periodEnd": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IsoDateTime"
+              },
+              {
+                "description": "The first instant of the next month, exclusive"
+              }
+            ]
+          },
+          "periodStart": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IsoDateTime"
+              },
+              {
+                "description": "The first instant of the month, inclusive"
+              }
+            ]
+          },
+          "search": {
+            "$ref": "#/components/schemas/ProviderUsage"
+          }
+        },
+        "required": [
+          "month",
+          "periodStart",
+          "periodEnd",
+          "ai",
+          "search"
+        ],
+        "type": "object"
+      },
       "Ranking": {
         "properties": {
           "category": {
@@ -3347,6 +3486,56 @@
         ],
         "type": "object"
       },
+      "UsageExhaustion": {
+        "description": "The provider's refusal, while it still stands",
+        "properties": {
+          "at": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IsoDateTime"
+              },
+              {
+                "description": "When the provider refused the last call"
+              }
+            ]
+          },
+          "httpStatus": {
+            "description": "The status the provider answered, as it answered it",
+            "example": 402,
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/UsageExhaustionKind"
+          }
+        },
+        "required": [
+          "kind",
+          "httpStatus",
+          "at"
+        ],
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "UsageExhaustionKind": {
+        "description": "`exhausted`: the provider said the credit is over (Exa answers 402). `refused`: the provider turned us away for a quota or a payment, and we do not know which — the status is the only thing it told us",
+        "enum": [
+          "exhausted",
+          "refused"
+        ],
+        "example": "exhausted",
+        "type": "string"
+      },
+      "UsageService": {
+        "description": "`ai` is the language model, `search` is the web search. Both are paid per call",
+        "enum": [
+          "ai",
+          "search"
+        ],
+        "example": "ai",
+        "type": "string"
+      },
       "ValidationIssue": {
         "properties": {
           "code": {
@@ -4151,6 +4340,63 @@
           }
         ],
         "summary": "Reject a proposal",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/usage": {
+      "get": {
+        "description": "**Our own ledger, not the provider's balance**: neither Cerebras nor Exa publishes one. Counts the calendar month in progress (UTC), keeps the costs the provider declared apart from the ones we estimated, and carries the provider's refusal while it still stands.",
+        "operationId": "getProviderUsage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderUsageReport"
+                }
+              }
+            },
+            "description": "The counter of the month"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No token, or a token that is no longer accepted (`unauthorized`)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The session is good but the user is not an administrator (`forbidden`)"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The service failed in a way it did not foresee (`internal_error`)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "What the outside services have cost us this month",
         "tags": [
           "admin"
         ]

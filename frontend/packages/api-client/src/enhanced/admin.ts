@@ -155,4 +155,5 @@ export const {
   useSetProductReportStatusMutation,
   useRetireProductMutation,
   useUpdateProductMutation,
+  useGetProviderUsageQuery,
 } = adminApi;

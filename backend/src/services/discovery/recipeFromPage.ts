@@ -64,7 +64,7 @@ import {
   type ProductForm,
   type Species,
 } from "@nutrevo/contracts";
-import type { NewProduct } from "../../repositories/index.js";
+import type { CallOutcome, NewProduct } from "../../repositories/index.js";
 
 /** How long the one call may take before it is given up on. */
 export const EXTRACTION_TIMEOUT_MS = 30_000;
@@ -267,6 +267,16 @@ const ChatCompletionSchema = z.object({
   usage: z.object({ total_cost: z.number().min(0).optional() }).optional(),
 });
 
+/** What one call of the extractor came to, for the ledger. Never the page, never the key. */
+export interface ExtractionCallReport {
+  readonly durationMs: number;
+  readonly outcome: CallOutcome;
+  /** The status the model's API answered, when it answered one and it was not a success. */
+  readonly httpStatus?: number;
+  /** The cost the API declared, when it did. */
+  readonly costUsd?: number;
+}
+
 /** What the extractor needs. The key is held here and nowhere else. */
 export interface RecipeFromPageOptions {
   readonly baseUrl: string;
@@ -277,6 +287,12 @@ export interface RecipeFromPageOptions {
   readonly timeoutMs?: number;
   /** Told the cost of the call when the API declares one. */
   readonly onCost?: (costUsd: number) => void;
+  /**
+   * Told how every call went, **whatever it came to**. Required: step 5 is where most
+   * of the tokens are spent, and an extractor that can be built without a ledger is
+   * one whose spend nobody can see. A failure of this callback never reaches the call.
+   */
+  readonly onCall: (report: ExtractionCallReport) => Promise<void> | void;
   /** The clock, so `retrievedAt` is a fact a test can assert on. */
   readonly now?: () => Date;
 }
@@ -412,6 +428,10 @@ export function createRecipeFromPage(
 
   return {
     async extract({ pageUrl, pageTitle, croppedText }) {
+      const startedAt = Date.now();
+      let outcome: CallOutcome = "ok";
+      let httpStatus: number | undefined;
+      let declaredCost: number | undefined;
       const controller = new AbortController();
       const timer = setTimeout(() => {
         controller.abort();
@@ -453,6 +473,8 @@ export function createRecipeFromPage(
         });
 
         if (!response.ok) {
+          outcome = "unavailable";
+          httpStatus = response.status;
           return null;
         }
 
@@ -460,21 +482,33 @@ export function createRecipeFromPage(
           await response.json(),
         );
         if (!completion.success) {
+          outcome = "invalid_response";
           return null;
         }
 
         const cost = completion.data.usage?.total_cost;
         if (cost !== undefined) {
+          declaredCost = cost;
           options.onCost?.(cost);
         }
 
         const content = completion.data.choices[0]?.message.content;
         if (content === undefined) {
+          outcome = "invalid_response";
           return null;
         }
 
-        const extraction = PageExtractionSchema.safeParse(JSON.parse(content));
+        let reading: unknown;
+        try {
+          reading = JSON.parse(content);
+        } catch {
+          outcome = "invalid_response";
+          return null;
+        }
+
+        const extraction = PageExtractionSchema.safeParse(reading);
         if (!extraction.success) {
+          outcome = "invalid_response";
           // Thrown away whole, never patched. A half-read label becomes a product
           // somebody is shown as a fact.
           return null;
@@ -494,9 +528,20 @@ export function createRecipeFromPage(
           retrievedAt: clock(),
         });
       } catch {
+        outcome = "failed";
         return null;
       } finally {
         clearTimeout(timer);
+        try {
+          await options.onCall({
+            durationMs: Date.now() - startedAt,
+            outcome,
+            ...(httpStatus === undefined ? {} : { httpStatus }),
+            ...(declaredCost === undefined ? {} : { costUsd: declaredCost }),
+          });
+        } catch {
+          // The ledger is never a reason for a lookup to fail.
+        }
       }
     },
   };

@@ -13,6 +13,10 @@ import {
   type AiCallRepository,
 } from "./aiCallRepository.js";
 import {
+  createSearchCallRepository,
+  type SearchCallRepository,
+} from "./searchCallRepository.js";
+import {
   createEvaluationRepository,
   type EvaluationRepository,
 } from "./evaluationRepository.js";
@@ -76,6 +80,18 @@ import {
 import { createUserRepository, type UserRepository } from "./userRepository.js";
 
 export type { AdditiveRepository } from "./additiveRepository.js";
+export type {
+  CallLedger,
+  CallOutcome,
+  CallSummary,
+  Refusal,
+  UsageWindow,
+} from "./callLedger.js";
+export type {
+  NewSearchCall,
+  SearchCall,
+  SearchCallRepository,
+} from "./searchCallRepository.js";
 export type {
   AiCall,
   AiCallRepository,
@@ -194,6 +210,8 @@ export interface Repositories {
   /** The animals of each user's family. Always asked with the owner. */
   readonly pets: PetRepository;
   readonly aiCalls: AiCallRepository;
+  /** The twin of `aiCalls` for the web search. */
+  readonly searchCalls: SearchCallRepository;
 }
 
 /** Builds them all on one database. */
@@ -218,5 +236,6 @@ export function createRepositories(db: Db): Repositories {
     preferences: createPreferencesRepository(db),
     pets: createPetRepository(db),
     aiCalls: createAiCallRepository(db),
+    searchCalls: createSearchCallRepository(db),
   };
 }

@@ -11,3 +11,4 @@ export * from "./productAdmin.js";
 export * from "./discovery.js";
 export * from "./me.js";
 export * from "./pet.js";
+export * from "./providerUsage.js";
