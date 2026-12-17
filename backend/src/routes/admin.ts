@@ -18,6 +18,11 @@
  * even validated, so an anonymous caller is told `401` and nothing about the form.
  */
 import {
+  CreateProductRequestSchema,
+  CreateProductResponseSchema,
+  DuplicateProductProblemSchema,
+  ExtractProductRequestSchema,
+  ExtractProductResponseSchema,
   ListProductReportsQuerySchema,
   ListProductReportsResponseSchema,
   ListReviewEditsQuerySchema,
@@ -169,6 +174,60 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
         request.params.reportId,
         request.body,
       ),
+  );
+
+  app.post(
+    "/api/admin/products",
+    {
+      config: { auth: "admin" },
+      schema: {
+        operationId: "createProduct",
+        tags: ["admin"],
+        summary: "Catalogue a product by hand",
+        body: CreateProductRequestSchema,
+        response: {
+          201: CreateProductResponseSchema,
+          401: ProblemSchema,
+          403: ProblemSchema,
+          409: DuplicateProductProblemSchema,
+          413: ProblemSchema,
+          422: ValidationProblemSchema,
+          500: ProblemSchema,
+        },
+      },
+    },
+    // The gate, the duplicate check, the first evaluation and the cache are all in
+    // the service: a second caller of it inherits them.
+    async (request, reply) => {
+      const created = await app.productAdmin.create(
+        userOf(request),
+        request.body,
+      );
+      return reply.status(201).send(created);
+    },
+  );
+
+  app.post(
+    "/api/admin/products/extract",
+    {
+      config: { auth: "admin" },
+      schema: {
+        operationId: "extractProduct",
+        tags: ["admin"],
+        summary: "Read a product page into a draft",
+        body: ExtractProductRequestSchema,
+        response: {
+          200: ExtractProductResponseSchema,
+          401: ProblemSchema,
+          403: ProblemSchema,
+          422: ValidationProblemSchema,
+          500: ProblemSchema,
+          503: ProblemSchema,
+        },
+      },
+    },
+    // A draft and nothing else: the person reads it and saves it with the route above.
+    async (request) => app.productAdmin.extract(request.body.url),
   );
 
   app.post(

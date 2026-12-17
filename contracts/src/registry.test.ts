@@ -115,8 +115,8 @@ describe("the OpenAPI document", () => {
     ]);
   });
 
-  it("describes the forty-four operations of Nutrevo", () => {
-    expect(operations).toHaveLength(44);
+  it("describes the forty-six operations of Nutrevo", () => {
+    expect(operations).toHaveLength(46);
   });
 
   it("resolves every $ref it holds", () => {

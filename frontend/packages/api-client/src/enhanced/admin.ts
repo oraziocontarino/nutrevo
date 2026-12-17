@@ -121,6 +121,16 @@ export const adminApi = generatedAdminApi.enhanceEndpoints({
      * corrected or taken down is the answer to the reports about it, and the queue
      * has to be read again whatever the administrator does with them next.
      */
+    // A new product changes every list it may now be part of — the catalogue, the
+    // rankings, the alternatives of everything in its category — and any lookup that
+    // was answering «not found» for its barcode. Read off the answer, because the id
+    // does not exist until the server gives it.
+    createProduct: {
+      invalidatesTags: (result) =>
+        // A refused creation changed nothing: there is nothing to read again.
+        result === undefined ? [] : tagsAfterProductChanged(result.product.id),
+    },
+
     retireProduct: {
       invalidatesTags: (_result, _error, arg) => [
         ...tagsAfterProductChanged(arg.productId),
@@ -153,6 +163,8 @@ export const {
   useListProductReportsQuery,
   useLazyListProductReportsQuery,
   useSetProductReportStatusMutation,
+  useCreateProductMutation,
+  useExtractProductMutation,
   useRetireProductMutation,
   useUpdateProductMutation,
   useGetProviderUsageQuery,

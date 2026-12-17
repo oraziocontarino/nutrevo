@@ -29,6 +29,7 @@ import { registerAuth } from "./plugins/auth.js";
 import { registerErrorHandler } from "./plugins/errorHandler.js";
 import { registerMongo, type MongoConnection } from "./plugins/mongo.js";
 import { registerServices } from "./plugins/services.js";
+import type { RecipeFromPage } from "./services/discovery/index.js";
 import { adminRoutes } from "./routes/admin.js";
 import { authRoutes } from "./routes/auth.js";
 import { healthRoutes } from "./routes/health.js";
@@ -99,6 +100,12 @@ export interface BuildAppOptions {
    * network by forgetting to inject one.
    */
   readonly fetchImpl?: typeof fetch;
+  /**
+   * The reader of a product page, for the panel's «start from an address». Absent
+   * means the one the configuration builds, which is `null` — and the panel then says
+   * so — when no model is configured. A test hands over a finto.
+   */
+  readonly pageExtractor?: RecipeFromPage | null;
   /**
    * Where a password reset link goes. Nowhere by default — there is no mailer in
    * this project yet — and a recorder in the tests, which is how the token they
@@ -218,6 +225,9 @@ export async function buildApp(
     ...(overrides.fetchImpl === undefined
       ? {}
       : { fetchImpl: overrides.fetchImpl }),
+    ...(overrides.pageExtractor === undefined
+      ? {}
+      : { pageExtractor: overrides.pageExtractor }),
   });
 
   await app.register(healthRoutes);

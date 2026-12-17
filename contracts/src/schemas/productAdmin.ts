@@ -11,8 +11,10 @@
  * they typed. Today the administrator is one person; a panel that removes data
  * without saying who did it is a panel nobody can audit tomorrow.
  */
+import { isReadableBarcode } from "../domain/gtin.js";
 import { IdSchema, IsoDateTimeSchema, z } from "./common.js";
 import { EvaluationSchema } from "./evaluation.js";
+import { ProblemSchema } from "./problem.js";
 import { ProductSchema } from "./product.js";
 
 /** The least an administrator must write to justify what they did. */
@@ -23,7 +25,7 @@ export const MAX_PRODUCT_CHANGE_REASON_LENGTH = 1000;
 
 /** What was done to the product. */
 export const ProductChangeActionSchema = z
-  .enum(["retired", "updated"])
+  .enum(["created", "retired", "updated"])
   .openapi("ProductChangeAction", {
     description: "What the administrator did",
     example: "retired",
@@ -100,6 +102,152 @@ export const ProductEditSchema = ProductSchema.pick({
   .openapi("ProductEdit");
 
 export type ProductEdit = z.infer<typeof ProductEditSchema>;
+
+/**
+ * The fields of a product somebody writes down by hand, in a shop or from a page.
+ *
+ * **The barcode is judged by its check digit here, in the contract.** Somebody typing
+ * thirteen digits with a thumb gets one wrong far more often than a camera does, and
+ * this is where the check is worth most. Being in the schema, the form that uses
+ * `zodResolver` and the server that validates the body say the same thing in the
+ * same words, and the message says what to do rather than that something is wrong.
+ *
+ * **`sources` is mandatory and has at least one entry.** Whoever catalogues by hand
+ * declares where the data came from: the shop's page, or the name of the shop and
+ * the day. In six months nobody else can tell whether that recipe was true.
+ */
+const CataloguingFieldsSchema = ProductSchema.pick({
+  brand: true,
+  name: true,
+  species: true,
+  form: true,
+  lifeStage: true,
+  category: true,
+  targets: true,
+  imageUrl: true,
+  recipe: true,
+  analyticalConstituents: true,
+  sources: true,
+}).extend({
+  barcode: ProductSchema.shape.barcode.refine(
+    (code) => code === undefined || isReadableBarcode(code),
+    {
+      error:
+        "The last digit does not match the others: check the number printed under the barcode and type it again",
+    },
+  ),
+});
+
+/** What an administrator sends to catalogue a product that is not in the catalogue yet. */
+export const CreateProductRequestSchema = CataloguingFieldsSchema.extend({
+  sources: CataloguingFieldsSchema.shape.sources
+    .min(
+      1,
+      "Say where the data comes from: a page address, or the shop and the day",
+    )
+    .openapi({
+      description:
+        "Where the data was read from. At least one: the page of the online shop, or the physical shop with the day.",
+    }),
+}).openapi("CreateProductRequest");
+
+export type CreateProductRequest = z.infer<typeof CreateProductRequestSchema>;
+
+/**
+ * What cataloguing answers with: the product, **its first evaluation**, and the trace.
+ *
+ * Version 1, and the grade is the engine's: `rationaleSource` says who wrote the
+ * sentence, and it is never `ai` unless a model really did.
+ */
+export const CreateProductResponseSchema = z
+  .object({
+    product: ProductSchema,
+    evaluation: EvaluationSchema.openapi({
+      description: "The first version of the evaluation",
+    }),
+    change: ProductChangeSchema,
+  })
+  .openapi("CreateProductResponse");
+
+export type CreateProductResponse = z.infer<typeof CreateProductResponseSchema>;
+
+/** The page an administrator pastes to start from. */
+export const ExtractProductRequestSchema = z
+  .object({
+    url: z
+      .url({
+        protocol: /^https?$/,
+        error:
+          "Paste the address of the product page, starting with http or https",
+      })
+      .openapi({
+        description:
+          "Address of the page of the product, in an online shop or on a maker's site",
+        example: "https://shop.example.com/adult-chicken",
+      }),
+  })
+  .openapi("ExtractProductRequest");
+
+export type ExtractProductRequest = z.infer<typeof ExtractProductRequestSchema>;
+
+/**
+ * What was read from the page: **a draft, never a product.**
+ *
+ * It has the shape of the form so the form can be filled with it, and nobody saves
+ * it: the administrator reads it, corrects it and sends it with `createProduct`,
+ * which runs every check again. `barcode` is left out when the page printed one whose
+ * check digit does not hold.
+ */
+export const ProductDraftSchema = ProductSchema.pick({
+  brand: true,
+  name: true,
+  species: true,
+  form: true,
+  lifeStage: true,
+  category: true,
+  targets: true,
+  barcode: true,
+  recipe: true,
+  analyticalConstituents: true,
+  sources: true,
+}).openapi("ProductDraft");
+
+export type ProductDraft = z.infer<typeof ProductDraftSchema>;
+
+/** The answer to a page: the draft, and nothing saved. */
+export const ExtractProductResponseSchema = z
+  .object({ draft: ProductDraftSchema })
+  .openapi("ExtractProductResponse");
+
+export type ExtractProductResponse = z.infer<
+  typeof ExtractProductResponseSchema
+>;
+
+/**
+ * The `409` of cataloguing a product that is already there.
+ *
+ * It names the product, because the person who typed fifteen lines does not need
+ * «conflict»: they need to be shown which product it is and offered to open it.
+ */
+export const DuplicateProductProblemSchema = ProblemSchema.extend({
+  code: z.literal("duplicate_product"),
+  existing: z
+    .object({
+      id: IdSchema,
+      brand: z.string().min(1),
+      name: z.string().min(1),
+      barcode: ProductSchema.shape.barcode,
+      matchedBy: z.enum(["barcode", "name"]).openapi({
+        description:
+          "What made it the same product: its barcode, or brand and name",
+      }),
+    })
+    .openapi({ description: "The product that is already in the catalogue" }),
+}).openapi("DuplicateProductProblem");
+
+export type DuplicateProductProblem = z.infer<
+  typeof DuplicateProductProblemSchema
+>;
 
 /** What an administrator sends to correct a product. */
 export const UpdateProductRequestSchema = z

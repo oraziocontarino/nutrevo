@@ -38,6 +38,7 @@ export const productReportTransitions: Readonly<
 export const productChangeActions: Readonly<
   Record<ProductChangeAction, string>
 > = {
+  created: "Censito a mano",
   retired: "Ritirato dal catalogo",
   updated: "Corretto",
 };

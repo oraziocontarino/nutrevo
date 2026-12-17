@@ -25,7 +25,9 @@ import {
 import { createDiscoveryService } from "../services/discoveryService.js";
 import {
   createDiscoveryChain,
+  createPageExtractor,
   type ProductDiscovery,
+  type RecipeFromPage,
 } from "../services/discovery/index.js";
 import { createLookupService } from "../services/lookupService.js";
 import { createMeService } from "../services/meService.js";
@@ -56,6 +58,8 @@ export interface ServicesOptions {
    * — so no test of this project can reach the network by forgetting to inject one.
    */
   readonly fetchImpl?: typeof fetch;
+  /** The reader of a product page; `null` is «no model configured». */
+  readonly pageExtractor?: RecipeFromPage | null;
 }
 
 /**
@@ -176,6 +180,21 @@ export function registerServices(
     createProductAdminService({
       repositories,
       ai,
+      // The same reader step 5 uses, built from the same configuration and written to
+      // the same ledger of the model: a page an administrator pastes costs what a
+      // page the chain found costs, and shows up in the same place.
+      pageExtractor:
+        options.pageExtractor !== undefined
+          ? options.pageExtractor
+          : createPageExtractor(config, {
+              aiCalls: repositories.aiCalls,
+              onLedgerError,
+              ...(fetchImpl === undefined ? {} : { fetchImpl }),
+              log: (message, detail) => {
+                app.log.info(detail ?? {}, message);
+              },
+            }),
+      ...(fetchImpl === undefined ? {} : { fetchImpl }),
       // Same hook, for the same reason: withdrawing a product and correcting one
       // both make every cached answer about its barcode a lie.
       onProductChanged,

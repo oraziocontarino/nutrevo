@@ -44,6 +44,7 @@ export type TestAppOptions = Pick<
   | "cache"
   | "productDiscovery"
   | "fetchImpl"
+  | "pageExtractor"
 > & {
   /** A configuration of its own, for the tests of the cost guard. */
   readonly config?: AppConfig;
@@ -80,6 +81,9 @@ export async function startTestApp(
     ...(overrides.fetchImpl === undefined
       ? {}
       : { fetchImpl: overrides.fetchImpl }),
+    ...(overrides.pageExtractor === undefined
+      ? {}
+      : { pageExtractor: overrides.pageExtractor }),
   });
 
   return {

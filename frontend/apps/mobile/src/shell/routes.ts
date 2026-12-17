@@ -71,6 +71,8 @@ export type RootStackParamList = {
   Pets: undefined;
   Admin: undefined;
   AdminProduct: { productId: string };
+  // Cataloguing a product by hand: no parameter, the draft is the form's own.
+  AdminProductCreate: undefined;
 };
 
 export type AppNavigation = NativeStackNavigationProp<RootStackParamList>;

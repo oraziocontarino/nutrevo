@@ -21,6 +21,7 @@ export {
   adminReports,
   productReport,
 } from "./text/productReport.js";
+export { adminProductCreate } from "./text/adminProductCreate.js";
 export { scanInsecureContext, scanUnreadable } from "./text/scan.js";
 export { translate } from "./translate.js";
 export {

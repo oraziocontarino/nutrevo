@@ -33,6 +33,12 @@
  * user per window, counted on `nv_lookups`. It is the one operation with a marginal
  * cost; leaving it open means paying for everybody's searches.
  */
+import {
+  bestMatches,
+  candidateOf,
+  catalogueProductId,
+  isUnequivocal,
+} from "./catalogueSearch.js";
 import { isReadableBarcode, petFoodEvidence } from "@nutrevo/contracts";
 import type {
   CandidateChoice,
@@ -63,6 +69,9 @@ import type { TaskRunner } from "./taskRunner.js";
  * user is asked instead of being guessed at.
  */
 export const EXACT_MATCH_CONFIDENCE = 0.8;
+
+/** How many text matches are read before the best three are picked. */
+const SEARCH_WINDOW = 12;
 
 /** A product and the judgement that goes with it. */
 interface Resolved {
@@ -261,6 +270,7 @@ export function createLookupService(
   type CatalogueAnswer =
     | { readonly kind: "product"; readonly product: Product }
     | { readonly kind: "retired" }
+    | { readonly kind: "candidates"; readonly products: readonly Product[] }
     | { readonly kind: "miss" };
 
   /** The product the catalogue already knows, by barcode first and then by text. */
@@ -301,17 +311,29 @@ export function createLookupService(
       return { kind: "miss" };
     }
 
+    // A text search is a question, not an answer: see `catalogueSearch.ts` for the
+    // one case that resolves. A wider page than three, so the best three are chosen
+    // among more than the first arrivals.
     const page = await repositories.products.list({
       page: 1,
-      pageSize: 1,
+      pageSize: SEARCH_WINDOW,
       search: request.query,
       ...(request.species === undefined ? {} : { species: request.species }),
     });
 
-    const first = page.items[0];
-    return first === undefined
-      ? { kind: "miss" }
-      : { kind: "product", product: first };
+    const [first] = page.items;
+    if (first === undefined) {
+      return { kind: "miss" };
+    }
+
+    if (isUnequivocal(request.query, page.items, page.meta.total)) {
+      return { kind: "product", product: first };
+    }
+
+    return {
+      kind: "candidates",
+      products: bestMatches(request.query, page.items),
+    };
   }
 
   /**
@@ -721,6 +743,31 @@ export function createLookupService(
         }
       }
 
+      // The catalogue found something, but not **the** thing: the person is asked.
+      // Nothing is registered, judged, remembered or paid for — the row below is the
+      // only write, and it is what the choice will be made against.
+      if (known.kind === "candidates") {
+        const query = request.query ?? "";
+        const asked = await repositories.lookups.insert(
+          {
+            userId: user.id,
+            status: "pending",
+            request,
+            expiresAt: expiryFrom(now),
+          },
+          now,
+        );
+        const settled = await repositories.lookups.settle(asked.lookup.id, {
+          status: "candidates",
+          candidates: known.products.map((product) =>
+            candidateOf(query, product),
+          ),
+        });
+        return settled === null
+          ? { status: "pending", lookupId: asked.lookup.id }
+          : resultOf(settled);
+      }
+
       const owned = await repositories.lookups.insert(
         {
           userId: user.id,
@@ -785,6 +832,25 @@ export function createLookupService(
       // one that is not in this list names nothing that exists.
       if (candidate === undefined) {
         throw new AppError("lookup_not_found");
+      }
+
+      // A candidate the catalogue itself proposed is a product we already have: it
+      // goes to its sheet, with no extraction and no AI.
+      const catalogueId = catalogueProductId(candidate.candidateId);
+      if (catalogueId !== null) {
+        const product = await repositories.products.byId(catalogueId);
+        if (product === null) {
+          throw new AppError("lookup_not_found");
+        }
+        const resolved = await evaluate(product);
+        const settled = await repositories.lookups.settle(lookupId, {
+          status: "resolved",
+          productId: resolved.product.id,
+          evaluationId: resolved.evaluation.id,
+        });
+        return settled === null
+          ? { status: "resolved", lookupId, ...resolved }
+          : resultOf(settled);
       }
 
       try {

@@ -21,6 +21,7 @@ import {
   adminReports,
   productReport,
 } from "./text/productReport.js";
+import { adminProductCreate } from "./text/adminProductCreate.js";
 import { adminUsage } from "./text/adminUsage.js";
 import { method } from "./text/method.js";
 import { alternatives, rankings } from "./text/discovery.js";
@@ -63,6 +64,7 @@ export const it = {
   admin,
   adminReports,
   adminProduct,
+  adminProductCreate,
   adminUsage,
   auth,
   mine,

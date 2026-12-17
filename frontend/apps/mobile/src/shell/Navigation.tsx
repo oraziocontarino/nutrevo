@@ -70,6 +70,7 @@ import { ApiErrorBridge } from "./ApiErrorBridge";
 import { navigationRef } from "./navigationRef";
 import { useAppNavigation } from "./routes";
 import type { RootStackParamList, TabParamList } from "./routes";
+import { AdminProductCreateScreen } from "../screens/AdminProductCreateScreen";
 import { AdminProductScreen } from "../screens/AdminProductScreen";
 import { AdminScreen } from "../screens/AdminScreen";
 import { RequireAdmin } from "./guards";
@@ -174,6 +175,10 @@ function GuardedAdminProductScreen({
       {() => <AdminProductScreen productId={route.params.productId} />}
     </RequireAdmin>
   );
+}
+
+function GuardedAdminProductCreateScreen() {
+  return <RequireAdmin>{() => <AdminProductCreateScreen />}</RequireAdmin>;
 }
 
 function ProductAlternativesScreen({
@@ -430,6 +435,11 @@ export function Navigation() {
           name="Admin"
           component={GuardedAdminScreen}
           options={{ title: it.nav.admin }}
+        />
+        <Stack.Screen
+          name="AdminProductCreate"
+          component={GuardedAdminProductCreateScreen}
+          options={{ title: it.adminProductCreate.title }}
         />
         <Stack.Screen
           name="AdminProduct"

@@ -168,8 +168,14 @@ import {
   UpdatePetRequestSchema,
 } from "./schemas/pet.js";
 import {
+  CreateProductRequestSchema,
+  CreateProductResponseSchema,
+  DuplicateProductProblemSchema,
+  ExtractProductRequestSchema,
+  ExtractProductResponseSchema,
   ProductChangeActionSchema,
   ProductChangeSchema,
+  ProductDraftSchema,
   ProductEditSchema,
   RetireProductRequestSchema,
   UpdateProductRequestSchema,
@@ -446,6 +452,12 @@ registry.register("ProductChangeAction", ProductChangeActionSchema);
 registry.register("ProductChange", ProductChangeSchema);
 registry.register("RetireProductRequest", RetireProductRequestSchema);
 registry.register("ProductEdit", ProductEditSchema);
+registry.register("CreateProductRequest", CreateProductRequestSchema);
+registry.register("CreateProductResponse", CreateProductResponseSchema);
+registry.register("ExtractProductRequest", ExtractProductRequestSchema);
+registry.register("ProductDraft", ProductDraftSchema);
+registry.register("ExtractProductResponse", ExtractProductResponseSchema);
+registry.register("DuplicateProductProblem", DuplicateProductProblemSchema);
 registry.register("UpdateProductRequest", UpdateProductRequestSchema);
 registry.register("UpdateProductResponse", UpdateProductResponseSchema);
 
@@ -1089,6 +1101,73 @@ registry.registerPath({
     409: reportDecided,
     422: invalidBody,
     500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/admin/products",
+  operationId: "createProduct",
+  tags: ["admin"],
+  summary: "Catalogue a product by hand",
+  description:
+    "For whoever goes round the shops and writes the products down. The product passes **the same gate as everything that enters the catalogue** (`petFoodEvidence`): if it is refused, the `422` says what is missing and nothing is written. The barcode is judged by its check digit, and `sources` is mandatory. It is born with its first evaluation, version 1, computed by the engine; the barcode is never left cached as a miss. A product already in the catalogue — by barcode, or by brand and name — answers `409` and **names the product**, so the client can offer to open it.",
+  security: authenticated,
+  request: {
+    body: {
+      description: "The product, as written down",
+      required: true,
+      content: {
+        "application/json": { schema: CreateProductRequestSchema },
+      },
+    },
+  },
+  responses: {
+    201: json(
+      "The product, its first evaluation and the trace",
+      CreateProductResponseSchema,
+    ),
+    401: notAuthenticated,
+    403: notAnAdmin,
+    409: problem(
+      "duplicate_product",
+      "The catalogue already holds this product; the body says which",
+      DuplicateProductProblemSchema,
+    ),
+    413: bodyTooLarge,
+    422: invalidBody,
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/admin/products/extract",
+  operationId: "extractProduct",
+  tags: ["admin"],
+  summary: "Read a product page into a draft",
+  description:
+    "The shortcut for whoever has the page of an online shop in front of them: the page is read, cropped and extracted with the same pieces step 5 of the chain uses, and the answer is **a draft the form is filled with — nothing is saved**. The source is already the address that was pasted. `422` on `url` when the page cannot be read or is not about food for a dog or a cat; `503` when this deployment has no model configured.",
+  security: authenticated,
+  request: {
+    body: {
+      description: "The address of the page",
+      required: true,
+      content: {
+        "application/json": { schema: ExtractProductRequestSchema },
+      },
+    },
+  },
+  responses: {
+    200: json("The draft, to be reviewed", ExtractProductResponseSchema),
+    401: notAuthenticated,
+    403: notAnAdmin,
+    422: invalidBody,
+    500: unexpected,
+    503: problem(
+      "ai_unavailable",
+      "No model is configured, or it cannot be reached",
+    ),
   },
 });
 

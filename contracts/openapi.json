@@ -372,6 +372,109 @@
         ],
         "type": "object"
       },
+      "CreateProductRequest": {
+        "properties": {
+          "analyticalConstituents": {
+            "$ref": "#/components/schemas/AnalyticalConstituents"
+          },
+          "barcode": {
+            "description": "EAN or UPC, digits only",
+            "example": "8012345678907",
+            "maxLength": 14,
+            "minLength": 8,
+            "pattern": "^[0-9]+$",
+            "type": "string"
+          },
+          "brand": {
+            "example": "Buona Crocchetta",
+            "minLength": 1,
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ProductCategory"
+          },
+          "form": {
+            "$ref": "#/components/schemas/ProductForm"
+          },
+          "imageUrl": {
+            "description": "Picture of the package, when a source has one",
+            "format": "uri",
+            "type": "string"
+          },
+          "lifeStage": {
+            "$ref": "#/components/schemas/LifeStage"
+          },
+          "name": {
+            "example": "Adult Chicken & Rice",
+            "minLength": 1,
+            "type": "string"
+          },
+          "recipe": {
+            "$ref": "#/components/schemas/Recipe"
+          },
+          "sources": {
+            "description": "Where the data was read from. At least one: the page of the online shop, or the physical shop with the day.",
+            "items": {
+              "$ref": "#/components/schemas/SourceRef"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "species": {
+            "$ref": "#/components/schemas/Species"
+          },
+          "targets": {
+            "description": "The claims the label makes about who the food is for. Always present: an empty array means the label declares none. It is never `undefined`, so no client has to tell «missing» from «none».",
+            "example": [
+              "neutered",
+              "indoor"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ProductTarget"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "brand",
+          "name",
+          "species",
+          "form",
+          "lifeStage",
+          "category",
+          "targets",
+          "recipe",
+          "analyticalConstituents",
+          "sources"
+        ],
+        "type": "object"
+      },
+      "CreateProductResponse": {
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/ProductChange"
+          },
+          "evaluation": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Evaluation"
+              },
+              {
+                "description": "The first version of the evaluation"
+              }
+            ]
+          },
+          "product": {
+            "$ref": "#/components/schemas/Product"
+          }
+        },
+        "required": [
+          "product",
+          "evaluation",
+          "change"
+        ],
+        "type": "object"
+      },
       "CriterionDirection": {
         "description": "`positive` is something the food brings, `negative` something to keep low. It decides the section of the sheet.",
         "enum": [
@@ -646,6 +749,66 @@
         ],
         "type": "object"
       },
+      "DuplicateProductProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "duplicate_product"
+                ],
+                "type": "string"
+              },
+              "existing": {
+                "description": "The product that is already in the catalogue",
+                "properties": {
+                  "barcode": {
+                    "description": "EAN or UPC, digits only",
+                    "example": "8012345678907",
+                    "maxLength": 14,
+                    "minLength": 8,
+                    "pattern": "^[0-9]+$",
+                    "type": "string"
+                  },
+                  "brand": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "id": {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  "matchedBy": {
+                    "description": "What made it the same product: its barcode, or brand and name",
+                    "enum": [
+                      "barcode",
+                      "name"
+                    ],
+                    "type": "string"
+                  },
+                  "name": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "brand",
+                  "name",
+                  "matchedBy"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "existing"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Evaluation": {
         "properties": {
           "additives": {
@@ -771,6 +934,31 @@
         },
         "required": [
           "evaluationId"
+        ],
+        "type": "object"
+      },
+      "ExtractProductRequest": {
+        "properties": {
+          "url": {
+            "description": "Address of the page of the product, in an online shop or on a maker's site",
+            "example": "https://shop.example.com/adult-chicken",
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "ExtractProductResponse": {
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/ProductDraft"
+          }
+        },
+        "required": [
+          "draft"
         ],
         "type": "object"
       },
@@ -2321,11 +2509,83 @@
       "ProductChangeAction": {
         "description": "What the administrator did",
         "enum": [
+          "created",
           "retired",
           "updated"
         ],
         "example": "retired",
         "type": "string"
+      },
+      "ProductDraft": {
+        "properties": {
+          "analyticalConstituents": {
+            "$ref": "#/components/schemas/AnalyticalConstituents"
+          },
+          "barcode": {
+            "description": "EAN or UPC, digits only",
+            "example": "8012345678907",
+            "maxLength": 14,
+            "minLength": 8,
+            "pattern": "^[0-9]+$",
+            "type": "string"
+          },
+          "brand": {
+            "example": "Buona Crocchetta",
+            "minLength": 1,
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ProductCategory"
+          },
+          "form": {
+            "$ref": "#/components/schemas/ProductForm"
+          },
+          "lifeStage": {
+            "$ref": "#/components/schemas/LifeStage"
+          },
+          "name": {
+            "example": "Adult Chicken & Rice",
+            "minLength": 1,
+            "type": "string"
+          },
+          "recipe": {
+            "$ref": "#/components/schemas/Recipe"
+          },
+          "sources": {
+            "description": "Where the product was read from",
+            "items": {
+              "$ref": "#/components/schemas/SourceRef"
+            },
+            "type": "array"
+          },
+          "species": {
+            "$ref": "#/components/schemas/Species"
+          },
+          "targets": {
+            "description": "The claims the label makes about who the food is for. Always present: an empty array means the label declares none. It is never `undefined`, so no client has to tell «missing» from «none».",
+            "example": [
+              "neutered",
+              "indoor"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ProductTarget"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "brand",
+          "name",
+          "species",
+          "form",
+          "lifeStage",
+          "category",
+          "targets",
+          "recipe",
+          "analyticalConstituents",
+          "sources"
+        ],
+        "type": "object"
       },
       "ProductEdit": {
         "properties": {
@@ -3826,6 +4086,192 @@
           }
         ],
         "summary": "Move a report",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/products": {
+      "post": {
+        "description": "For whoever goes round the shops and writes the products down. The product passes **the same gate as everything that enters the catalogue** (`petFoodEvidence`): if it is refused, the `422` says what is missing and nothing is written. The barcode is judged by its check digit, and `sources` is mandatory. It is born with its first evaluation, version 1, computed by the engine; the barcode is never left cached as a miss. A product already in the catalogue — by barcode, or by brand and name — answers `409` and **names the product**, so the client can offer to open it.",
+        "operationId": "createProduct",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProductRequest"
+              }
+            }
+          },
+          "description": "The product, as written down",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateProductResponse"
+                }
+              }
+            },
+            "description": "The product, its first evaluation and the trace"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No token, or a token that is no longer accepted (`unauthorized`)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The session is good but the user is not an administrator (`forbidden`)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateProductProblem"
+                }
+              }
+            },
+            "description": "The catalogue already holds this product; the body says which (`duplicate_product`)"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The body is past the limit. nginx answers this one at the edge, before the backend is reached. (`payload_too_large`)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "The request does not pass validation (`validation_failed`)"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The service failed in a way it did not foresee (`internal_error`)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Catalogue a product by hand",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/products/extract": {
+      "post": {
+        "description": "The shortcut for whoever has the page of an online shop in front of them: the page is read, cropped and extracted with the same pieces step 5 of the chain uses, and the answer is **a draft the form is filled with — nothing is saved**. The source is already the address that was pasted. `422` on `url` when the page cannot be read or is not about food for a dog or a cat; `503` when this deployment has no model configured.",
+        "operationId": "extractProduct",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractProductRequest"
+              }
+            }
+          },
+          "description": "The address of the page",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractProductResponse"
+                }
+              }
+            },
+            "description": "The draft, to be reviewed"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No token, or a token that is no longer accepted (`unauthorized`)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The session is good but the user is not an administrator (`forbidden`)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "The request does not pass validation (`validation_failed`)"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The service failed in a way it did not foresee (`internal_error`)"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No model is configured, or it cannot be reached (`ai_unavailable`)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Read a product page into a draft",
         "tags": [
           "admin"
         ]

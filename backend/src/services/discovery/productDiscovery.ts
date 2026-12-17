@@ -70,11 +70,8 @@ import {
   type BarcodeName,
 } from "./barcodeDirectory.js";
 import type { OpenPetFoodFacts } from "./openPetFoodFacts.js";
-import {
-  cropAroundKeywords,
-  fetchPageText,
-  petFoodPageEvidence,
-} from "./pageText.js";
+import { fetchPageText } from "./pageText.js";
+import { readProductPage } from "./pageReading.js";
 import type { RecipeFromPage } from "./recipeFromPage.js";
 import { MAX_SEARCH_RESULTS, type SearchProvider } from "./search/index.js";
 import type { NewProduct } from "../../repositories/index.js";
@@ -302,44 +299,42 @@ export function createProductDiscovery(
       }
 
       read += 1;
-      const cropped = cropAroundKeywords(text);
-      if (cropped === null) {
-        // No composition anywhere on this page. **The model is not called**: a call
-        // that cannot succeed is pure cost.
-        log("step 5: no composition on the page, not calling the model", {
-          url: pageOf(hit.url),
-        });
-        continue;
-      }
 
-      // A composition is not the same thing as a composition of pet food: a page of
-      // biscuits has a perfect one. Without evidence that this page is about food for
-      // a dog or a cat, **the model is not called** either — the schema would force
-      // it to answer `species: "dog"` about a tin of tuna, and that answer would be
-      // registered as a fact.
-      const evidence = petFoodPageEvidence(text);
-      if (!evidence.looksLikePetFood) {
-        log("step 5: the page is not about pet food, not calling the model", {
-          url: pageOf(hit.url),
-          matched: evidence.matched,
-        });
-        continue;
-      }
-
-      const product = await extractor.extract({
+      // The crop, the page gate and the one call are `readProductPage`: the same
+      // sequence the administration panel runs on a page somebody pasted. Each of the
+      // first two saves the call whole, and says so here in the log.
+      const reading = await readProductPage({
+        extractor,
         pageUrl: hit.url,
         pageTitle: hit.title,
-        croppedText: cropped,
+        text,
       });
 
-      if (product !== null) {
-        log("step 5: the model read the label", { url: pageOf(hit.url) });
-        return product;
+      switch (reading.kind) {
+        case "no_composition":
+          // No composition anywhere on this page. **The model is not called**: a
+          // call that cannot succeed is pure cost.
+          log("step 5: no composition on the page, not calling the model", {
+            url: pageOf(hit.url),
+          });
+          break;
+        case "not_pet_food":
+          // A composition is not the same thing as a composition of pet food: a
+          // page of biscuits has a perfect one. **The model is not called** either.
+          log("step 5: the page is not about pet food, not calling the model", {
+            url: pageOf(hit.url),
+            matched: reading.matched,
+          });
+          break;
+        case "no_product":
+          log("step 5: the model did not give a product for the page", {
+            url: pageOf(hit.url),
+          });
+          break;
+        case "product":
+          log("step 5: the model read the label", { url: pageOf(hit.url) });
+          return reading.product;
       }
-
-      log("step 5: the model did not give a product for the page", {
-        url: pageOf(hit.url),
-      });
     }
 
     if (hits.length > 0) {

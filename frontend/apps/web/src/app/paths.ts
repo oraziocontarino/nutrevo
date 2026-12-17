@@ -43,6 +43,11 @@ export const paths = {
    * hold; and an administrator who has read a report wants to send the address
    * of the product they are fixing to the colleague who reported it.
    */
+  /**
+   * Cataloguing a product by hand. Declared before the pattern below on purpose:
+   * `nuovo` is a literal and `:productId` is not, and the literal has to win.
+   */
+  adminProductNew: "/amministrazione/prodotti/nuovo",
   adminProduct: (productId: string): string =>
     `/amministrazione/prodotti/${productId}`,
   adminProductPattern: "/amministrazione/prodotti/:productId",

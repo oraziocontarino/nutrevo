@@ -369,6 +369,8 @@ describe("the entries the project really has", () => {
     "rejectReviewEdit",
     "retireProduct",
     "updateProduct",
+    "createProduct",
+    "extractProduct",
   ])("lets %s put its 422 under the field at fault", (endpoint) => {
     expect(
       isWhitelisted(
@@ -405,6 +407,28 @@ describe("the entries the project really has", () => {
           endpoint: "retireProduct",
           status: 404,
           code: "product_not_found",
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("lets the cataloguing form say which product is already there", () => {
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "createProduct",
+          status: 409,
+          code: "duplicate_product",
+        }),
+      ),
+    ).toBe(true);
+    // The same code from anywhere else is not an answer a form is waiting for.
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "updateProduct",
+          status: 409,
+          code: "duplicate_product",
         }),
       ),
     ).toBe(false);

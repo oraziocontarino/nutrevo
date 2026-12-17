@@ -186,6 +186,30 @@ export class ValidationError extends AppError {
   }
 }
 
+/** The product a `409 duplicate_product` points at. */
+export interface ExistingProduct {
+  readonly id: string;
+  readonly brand: string;
+  readonly name: string;
+  readonly barcode?: string | undefined;
+  readonly matchedBy: "barcode" | "name";
+}
+
+/**
+ * The `409` of cataloguing a product the catalogue already holds.
+ *
+ * It carries **which product**, because the person who typed fifteen lines is owed
+ * more than «conflict»: the client shows the product and offers to open it.
+ */
+export class DuplicateProductError extends AppError {
+  public readonly existing: ExistingProduct;
+
+  constructor(existing: ExistingProduct, options: AppErrorOptions = {}) {
+    super("duplicate_product", options);
+    this.existing = existing;
+  }
+}
+
 /** Whether a value is one of those. */
 export function isValidationError(value: unknown): value is ValidationError {
   return value instanceof ValidationError;
@@ -271,7 +295,7 @@ function codeForFastifyError(value: unknown): ProblemCode | null {
 /** The `Problem` and the status a thrown value becomes. */
 interface ProblemAnswer {
   readonly status: number;
-  readonly body: Problem;
+  readonly body: Problem & { readonly existing?: ExistingProduct };
   /** What goes to the log and nowhere else. */
   readonly logDetail: string | undefined;
   /** Seconds for a `Retry-After` header, when the answer carries one. */
@@ -316,6 +340,24 @@ export function toProblemAnswer(
       status: 422,
       body: validationProblemBody(request, traceId, [...error.issues]),
       logDetail: undefined,
+    };
+  }
+
+  if (error instanceof DuplicateProductError) {
+    return {
+      status: error.status,
+      body: {
+        ...problemBody(
+          error.code,
+          error.status,
+          request,
+          traceId,
+          error.detail,
+        ),
+        code: "duplicate_product",
+        existing: error.existing,
+      },
+      logDetail: error.message,
     };
   }
 

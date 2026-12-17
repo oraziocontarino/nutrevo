@@ -52,6 +52,8 @@ const IMPLEMENTED_OPERATION_IDS = [
   "reportProduct",
   "listProductReports",
   "setProductReportStatus",
+  "createProduct",
+  "extractProduct",
   "retireProduct",
   "updateProduct",
   "getProviderUsage",
@@ -90,7 +92,7 @@ const IMPLEMENTED_OPERATION_IDS = [
 const NOT_YET_SERVED: readonly string[] = [];
 
 /** The document describes this many operations. */
-const TOTAL_OPERATIONS = 44;
+const TOTAL_OPERATIONS = 46;
 
 /** One operation as the service declares it. */
 interface DeclaredRoute {

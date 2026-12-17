@@ -214,6 +214,30 @@ export {
   type ProductEditFormOptions,
 } from "./admin/useProductEditForm.js";
 
+export {
+  decimalFromInput,
+  decimalToInput,
+  draftFromExtraction,
+  emptyProductDraft,
+  isBlankDraft,
+  parseStoredDraft,
+  previewDraftScore,
+  readyDraft,
+  serializeDraft,
+  shopSourceUrl,
+  type ProductDraftStorage,
+  type ProductDraftValues,
+} from "./admin/productCreate.js";
+export {
+  useProductCreateForm,
+  type BarcodeFieldCheck,
+  type ExistingProduct,
+  type ExtractionFailure,
+  type ExtractionState,
+  type ProductCreateFormOptions,
+  type SourceMode,
+} from "./admin/useProductCreateForm.js";
+
 /* product reports */
 export {
   useProductReportForm,

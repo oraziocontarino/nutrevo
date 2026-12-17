@@ -28,6 +28,26 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.updateProductReportStatusRequest,
       }),
     }),
+    createProduct: build.mutation<
+      CreateProductApiResponse,
+      CreateProductApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/admin/products`,
+        method: "POST",
+        body: queryArg.createProductRequest,
+      }),
+    }),
+    extractProduct: build.mutation<
+      ExtractProductApiResponse,
+      ExtractProductApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/admin/products/extract`,
+        method: "POST",
+        body: queryArg.extractProductRequest,
+      }),
+    }),
     updateProduct: build.mutation<
       UpdateProductApiResponse,
       UpdateProductApiArg
@@ -107,6 +127,18 @@ export type SetProductReportStatusApiArg = {
   reportId: Id;
   /** Where the report goes, and why */
   updateProductReportStatusRequest: UpdateProductReportStatusRequest;
+};
+export type CreateProductApiResponse =
+  /** status 201 The product, its first evaluation and the trace */ CreateProductResponse;
+export type CreateProductApiArg = {
+  /** The product, as written down */
+  createProductRequest: CreateProductRequest;
+};
+export type ExtractProductApiResponse =
+  /** status 200 The draft, to be reviewed */ ExtractProductResponse;
+export type ExtractProductApiArg = {
+  /** The address of the page */
+  extractProductRequest: ExtractProductRequest;
 };
 export type UpdateProductApiResponse =
   /** status 200 The corrected product, its new evaluation and the trace */ UpdateProductResponse;
@@ -358,7 +390,7 @@ export type UpdateProductReportStatusRequest = {
   note?: string;
   status: ProductReportTransition;
 };
-export type ProductChangeAction = "retired" | "updated";
+export type ProductChangeAction = "created" | "retired" | "updated";
 export type ProductChange = {
   action: ProductChangeAction;
   actorId: Id & unknown;
@@ -556,6 +588,65 @@ export type Evaluation = {
   /** 1 for the first evaluation, then one more at every approved edit */
   version: number;
 };
+export type CreateProductResponse = {
+  change: ProductChange;
+  evaluation: Evaluation & unknown;
+  product: Product;
+};
+export type DuplicateProductProblem = Problem & {
+  code?: "duplicate_product";
+  /** The product that is already in the catalogue */
+  existing: {
+    /** EAN or UPC, digits only */
+    barcode?: string;
+    brand: string;
+    id: Id;
+    /** What made it the same product: its barcode, or brand and name */
+    matchedBy: "barcode" | "name";
+    name: string;
+  };
+};
+export type CreateProductRequest = {
+  analyticalConstituents: AnalyticalConstituents;
+  /** EAN or UPC, digits only */
+  barcode?: string;
+  brand: string;
+  category: ProductCategory;
+  form: ProductForm;
+  /** Picture of the package, when a source has one */
+  imageUrl?: string;
+  lifeStage: LifeStage;
+  name: string;
+  recipe: Recipe;
+  /** Where the data was read from. At least one: the page of the online shop, or the physical shop with the day. */
+  sources: SourceRef[];
+  species: Species;
+  /** The claims the label makes about who the food is for. Always present: an empty array means the label declares none. It is never `undefined`, so no client has to tell «missing» from «none». */
+  targets: ProductTarget[];
+};
+export type ProductDraft = {
+  analyticalConstituents: AnalyticalConstituents;
+  /** EAN or UPC, digits only */
+  barcode?: string;
+  brand: string;
+  category: ProductCategory;
+  form: ProductForm;
+  lifeStage: LifeStage;
+  name: string;
+  recipe: Recipe;
+  /** Where the product was read from */
+  sources: SourceRef[];
+  species: Species;
+  /** The claims the label makes about who the food is for. Always present: an empty array means the label declares none. It is never `undefined`, so no client has to tell «missing» from «none». */
+  targets: ProductTarget[];
+};
+export type ExtractProductResponse = {
+  draft: ProductDraft;
+};
+export type ExtractProductRequest = {
+  /** Address of the page of the product, in an online shop or on a maker's site */
+  url: string;
+};
 export type UpdateProductResponse = {
   change: ProductChange;
   evaluation: Evaluation & unknown;
@@ -690,6 +781,8 @@ export const {
   useListProductReportsQuery,
   useLazyListProductReportsQuery,
   useSetProductReportStatusMutation,
+  useCreateProductMutation,
+  useExtractProductMutation,
   useUpdateProductMutation,
   useRetireProductMutation,
   useListReviewEditsQuery,

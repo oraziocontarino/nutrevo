@@ -66,6 +66,8 @@ export const API_ERROR_WHITELIST: readonly ApiErrorWhitelistEntry[] = [
       "rejectReviewEdit",
       "retireProduct",
       "updateProduct",
+      "createProduct",
+      "extractProduct",
       "createPet",
       "updatePet",
     ],
@@ -73,6 +75,13 @@ export const API_ERROR_WHITELIST: readonly ApiErrorWhitelistEntry[] = [
     code: "validation_failed",
     reason:
       "Un 422 porta `ValidationProblem.issues` con il `path` puntato di ogni campo: il form li riversa uno per uno con `setError`, sotto il campo che li riguarda",
+  },
+  {
+    endpoint: "createProduct",
+    status: 409,
+    code: "duplicate_product",
+    reason:
+      "`useProductCreateForm` (`duplicate`) mostra quale prodotto c'è già e offre di aprirlo: chi censisce a mano incontra di continuo prodotti già a catalogo, e un avviso di sistema gli farebbe perdere ciò che ha appena digitato",
   },
   {
     endpoint: "register",

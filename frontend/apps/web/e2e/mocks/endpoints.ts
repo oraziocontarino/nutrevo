@@ -19,7 +19,10 @@
  */
 import {
   AuthProvidersSchema,
+  CreateProductResponseSchema,
   DietaryPreferencesSchema,
+  DuplicateProductProblemSchema,
+  ExtractProductResponseSchema,
   EvaluationSchema,
   FavoriteSchema,
   HistoryEntrySchema,
@@ -64,6 +67,9 @@ import {
   type RankingEntry,
   type ReviewEdit,
   type SessionUser,
+  type CreateProductResponse,
+  type DuplicateProductProblem,
+  type ExtractProductResponse,
   type UpdateProductResponse,
 } from "@nutrevo/contracts";
 import { aPageMeta, aRankingCategory } from "./factories/discovery";
@@ -918,6 +924,102 @@ export function updateProductMock(
     "PATCH",
     "/api/admin/products/:productId",
     UpdateProductResponseSchema,
+    () => result,
+    200,
+    { priority: PRIORITY.TEST, ...options },
+  );
+}
+
+/**
+ * Cataloguing by hand: the product, its **first** evaluation and the trace, `201`.
+ *
+ * The product is the catalogue's own `aProduct`, so a test that follows the link to
+ * its sheet finds the sheet mocked by the base scenario.
+ */
+export function createProductMock(
+  result: CreateProductResponse = {
+    product: aProduct(),
+    evaluation: anEvaluation(),
+    change: {
+      id: "chg-3",
+      productId: aProduct().id,
+      action: "created",
+      actorId: "usr-admin",
+      reason: "Catalogued by hand from shop.example.com",
+      createdAt: "2026-03-15T12:00:00.000Z",
+      evaluationId: anEvaluation().id,
+    },
+  },
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "POST",
+    "/api/admin/products",
+    CreateProductResponseSchema,
+    () => result,
+    201,
+    { priority: PRIORITY.TEST, ...options },
+  );
+}
+
+/** Cataloguing a product the catalogue already holds: the `409` names it. */
+export function duplicateProductMock(
+  existing: DuplicateProductProblem["existing"] = {
+    id: aProduct().id,
+    brand: aProduct().brand,
+    name: aProduct().name,
+    matchedBy: "name",
+  },
+  options: MockOptions = {},
+): AnyMock {
+  const body: DuplicateProductProblem = {
+    ...aProblem({ code: "duplicate_product", status: 409 }),
+    code: "duplicate_product",
+    existing,
+  };
+  return {
+    method: "POST",
+    matchUrl: "/api/admin/products",
+    priority: options.priority ?? PRIORITY.TEST,
+    ...(options.delay === undefined ? {} : { delay: options.delay }),
+    status: () => Promise.resolve(409),
+    buildResponseBody: () => Promise.resolve(body),
+    responseSchema: DuplicateProductProblemSchema,
+  };
+}
+
+/**
+ * Reading a product page: **a draft, and nothing saved**. The default is the page of
+ * the product every test starts from, so the form comes back filled with the recipe
+ * the rest of the suite already knows.
+ */
+export function extractProductMock(
+  result: ExtractProductResponse = {
+    draft: {
+      brand: aProduct().brand,
+      name: aProduct().name,
+      species: aProduct().species,
+      form: aProduct().form,
+      lifeStage: aProduct().lifeStage,
+      category: aProduct().category,
+      targets: [],
+      recipe: aProduct().recipe,
+      analyticalConstituents: aProduct().analyticalConstituents,
+      sources: [
+        {
+          url: "https://shop.example.com/adult-chicken",
+          retrievedAt: "2026-03-15T12:00:00.000Z",
+          kind: "other",
+        },
+      ],
+    },
+  },
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "POST",
+    "/api/admin/products/extract",
+    ExtractProductResponseSchema,
     () => result,
     200,
     { priority: PRIORITY.TEST, ...options },

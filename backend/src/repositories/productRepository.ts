@@ -88,6 +88,11 @@ function live(extra: Filter<ProductDocument> = {}): Filter<ProductDocument> {
   return { ...extra, retiredAt: { $exists: false } };
 }
 
+/** A string, as a pattern that matches only itself. */
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 /** What an administrator writes when they withdraw a product. */
 export interface Retirement {
   readonly actorId: string;
@@ -208,6 +213,15 @@ export interface ProductRepository {
    * chain ignores is not a decision.
    */
   retiredByBarcode(barcode: string): Promise<boolean>;
+  /**
+   * The product in force with this brand and this name, spelled the same way up to
+   * case and surrounding spaces.
+   *
+   * What cataloguing by hand asks when there is no barcode to ask about: the same
+   * identity `upsertByIdentity` uses for a product without one, only less literal,
+   * because a person types «buona crocchetta» where a source printed «Buona Crocchetta».
+   */
+  byBrandAndName(brand: string, name: string): Promise<Product | null>;
   /** The products with these identifiers, keyed by identifier. */
   byIds(ids: readonly string[]): Promise<Map<string, Product>>;
   /**
@@ -287,6 +301,15 @@ export function createProductRepository(db: Db): ProductRepository {
 
     async byBarcode(barcode) {
       return byFilter(live({ barcode }));
+    },
+
+    async byBrandAndName(brand, name) {
+      return byFilter(
+        live({
+          brand: new RegExp(`^${escapeRegExp(brand.trim())}$`, "i"),
+          name: new RegExp(`^${escapeRegExp(name.trim())}$`, "i"),
+        }),
+      );
     },
 
     async retiredByBarcode(barcode) {

@@ -12,19 +12,28 @@
  * rifiuto con la sua motivazione, il confronto fra attuale e proposto — e questo
  * file monta soltanto.
  */
+import { Link } from "react-router-dom";
 import { Tabs } from "@nutrevo/design-system/web";
 import { it } from "../i18n/it";
+import { paths } from "../app/paths";
 import { AdminProductReportQueue } from "../components/AdminProductReportQueue";
 import { AdminReviewEditQueue } from "../components/AdminReviewEditQueue";
 import { AdminUsageAlerts } from "../components/AdminUsageAlerts";
 import { AdminUsagePanel } from "../components/AdminUsagePanel";
 import { ScreenHeader } from "../components/ProductCard";
 import "./screens.css";
+import "./ProductScreen.css";
 
 export function AdminScreen() {
   return (
     <>
       <ScreenHeader title={it.admin.title} description={it.admin.description} />
+      <p className="nvw-Screen-text">
+        <Link className="nvw-Product-link" to={paths.adminProductNew}>
+          {it.adminProductCreate.entry}
+        </Link>
+        {` — ${it.adminProductCreate.entryDescription}`}
+      </p>
       <AdminUsageAlerts />
       <Tabs
         label={it.admin.queuesLabel}

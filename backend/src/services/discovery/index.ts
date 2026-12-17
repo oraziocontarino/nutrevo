@@ -67,6 +67,10 @@ export {
   type PetFoodPageEvidence,
 } from "./pageText.js";
 export {
+  readProductPage,
+  type PageReading,
+} from "./pageReading.js";
+export {
   MAX_PAGES_READ,
   createProductDiscovery,
   searchQueryOf,

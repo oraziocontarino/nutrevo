@@ -56,6 +56,8 @@ const ENDPOINTS_BY_TAG = {
     "rejectReviewEdit",
     "listProductReports",
     "setProductReportStatus",
+    "createProduct",
+    "extractProduct",
     "retireProduct",
     "updateProduct",
     "getProviderUsage",
