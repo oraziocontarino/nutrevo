@@ -287,7 +287,7 @@
         "properties": {
           "barcode": {
             "description": "EAN or UPC read from the package",
-            "example": "8012345678903",
+            "example": "8012345678907",
             "maxLength": 14,
             "minLength": 8,
             "pattern": "^[0-9]+$",
@@ -1616,10 +1616,12 @@
         "type": "object"
       },
       "LookupNotFoundReason": {
-        "description": "Why nothing is shown, as a stable key the interface translates: nothing matched, or what was found is not pet food",
+        "description": "Why nothing is shown, as a stable key the interface translates: nothing matched, what was found is not pet food, the barcode was misread, or the barcode is unknown and the name is needed to search",
         "enum": [
           "no_match",
-          "not_pet_food"
+          "not_pet_food",
+          "invalid_barcode",
+          "name_needed"
         ],
         "example": "no_match",
         "type": "string"
@@ -2101,7 +2103,7 @@
           },
           "barcode": {
             "description": "EAN or UPC, digits only",
-            "example": "8012345678903",
+            "example": "8012345678907",
             "maxLength": 14,
             "minLength": 8,
             "pattern": "^[0-9]+$",

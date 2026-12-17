@@ -98,7 +98,7 @@ function source(url: string, title: string) {
 const CATALOGUE: readonly FakeEntry[] = [
   {
     triggers: ["buona crocchetta", "adult chicken", "pollo e riso"],
-    barcode: "8012345678903",
+    barcode: "8012345678907",
     candidate: {
       brand: "Buona Crocchetta",
       name: "Adult Chicken & Rice",
@@ -115,7 +115,7 @@ const CATALOGUE: readonly FakeEntry[] = [
       form: "dry",
       lifeStage: "adult",
       category: "dry_complete",
-      barcode: "8012345678903",
+      barcode: "8012345678907",
       recipe: {
         ingredients: [
           line("Carne fresca di pollo", 1, { percentage: 32 }),
@@ -146,7 +146,7 @@ const CATALOGUE: readonly FakeEntry[] = [
   },
   {
     triggers: ["casa felina", "sterilised tonno"],
-    barcode: "8034567890136",
+    barcode: "8034567890134",
     candidate: {
       brand: "Casa Felina",
       name: "Sterilised Tonno",
@@ -163,7 +163,7 @@ const CATALOGUE: readonly FakeEntry[] = [
       form: "dry",
       lifeStage: "adult",
       category: "dry_complete",
-      barcode: "8034567890136",
+      barcode: "8034567890134",
       recipe: {
         ingredients: [
           line("Tonno", 1, { percentage: 30 }),
@@ -192,7 +192,7 @@ const CATALOGUE: readonly FakeEntry[] = [
   },
   {
     triggers: [FAKE_INVALID_ANSWER_QUERY],
-    barcode: "8099999999999",
+    barcode: "8099999999992",
     candidate: {
       brand: "Marca Dubbia",
       name: "Qualcosa",

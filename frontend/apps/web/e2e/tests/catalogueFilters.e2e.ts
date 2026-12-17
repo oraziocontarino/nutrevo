@@ -26,7 +26,7 @@ const cat = aProduct({
   brand: "Micio Felice",
   name: "Sterilised Chicken",
   species: "cat",
-  barcode: "8012345678927",
+  barcode: "8012345678921",
 });
 
 const dogTitle = productTitle(dog.brand, dog.name);

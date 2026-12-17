@@ -167,7 +167,7 @@ describe("createOpenPetFoodFacts", () => {
         ),
     });
 
-    expect(await client.byBarcode("4056489123456")).toBeNull();
+    expect(await client.byBarcode("4056489123453")).toBeNull();
   });
 
   it("treats a network that never answers as nothing found", async () => {

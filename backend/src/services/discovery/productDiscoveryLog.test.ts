@@ -46,12 +46,58 @@ describe("a scan that finds nothing", () => {
       log,
     });
 
-    expect(await chain.find({ barcode: "4056489123456" })).toBeNull();
+    expect(
+      await chain.find({ barcode: "4056489123453", query: "Marca Prodotto" }),
+    ).toBeNull();
 
     const text = lines.join("\n");
     expect(text).toContain("step 3: Open Pet Food Facts had nothing");
     expect(text).toContain("step 4: the directory did not know the barcode");
     expect(text).toContain("step 5: the search found no page");
+  });
+
+  it("does not search the bare number, and says the name is what is missing", async () => {
+    const { lines, log } = recorder();
+    let searched = 0;
+    const chain = createProductDiscovery({
+      cache: createNullCacheStore(),
+      misses,
+      openPetFoodFacts: { byBarcode: async () => null },
+      barcodeDirectory: { name: "dir", byBarcode: async () => null },
+      search: {
+        name: "search",
+        search: async () => {
+          searched += 1;
+          return [];
+        },
+      },
+      extractor: { extract: async () => null },
+      log,
+    });
+
+    const request = { barcode: "4056489123453" };
+    expect(await chain.find(request)).toBeNull();
+    expect(await chain.needsName(request)).toBe(true);
+    // A typed name is something to search with, and a name from the directory too.
+    expect(await chain.needsName({ ...request, query: "Marca Prodotto" })).toBe(
+      false,
+    );
+
+    expect(searched).toBe(0);
+    expect(lines.join("\n")).toContain("step 5: nothing to search for");
+  });
+
+  it("does not ask for a name when step 5 is off: nothing could use it", async () => {
+    const chain = createProductDiscovery({
+      cache: createNullCacheStore(),
+      misses,
+      openPetFoodFacts: { byBarcode: async () => null },
+      barcodeDirectory: { name: "dir", byBarcode: async () => null },
+      search: null,
+      extractor: null,
+    });
+
+    expect(await chain.needsName({ barcode: "4056489123453" })).toBe(false);
   });
 
   it("says that step 5 is off, instead of staying silent", async () => {
@@ -66,7 +112,7 @@ describe("a scan that finds nothing", () => {
       log,
     });
 
-    expect(await chain.find({ barcode: "4056489123456" })).toBeNull();
+    expect(await chain.find({ barcode: "4056489123453" })).toBeNull();
 
     const text = lines.join("\n");
     expect(text).toContain("step 3: Open Pet Food Facts had nothing");
@@ -94,7 +140,7 @@ describe("a scan that finds nothing", () => {
       log,
     });
 
-    await chain.find({ barcode: "4056489123456" });
+    await chain.find({ barcode: "4056489123453" });
 
     expect(lines.join("\n")).not.toContain("SECRET");
   });

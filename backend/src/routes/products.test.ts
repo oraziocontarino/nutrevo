@@ -38,7 +38,7 @@ async function seedThree(): Promise<void> {
       brand: "Casa Felina",
       name: "Sterilised Tonno",
       species: "cat",
-      barcode: "8034567890136",
+      barcode: "8034567890134",
     }),
   );
   await products.insert(

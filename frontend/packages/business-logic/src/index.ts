@@ -274,6 +274,10 @@ export {
 } from "./forms/useChangePasswordForm.js";
 export { useProductLookupForm } from "./forms/useProductLookupForm.js";
 export {
+  useLookupNameForm,
+  type LookupNameFormValues,
+} from "./forms/useLookupNameForm.js";
+export {
   useDietaryPreferencesForm,
   type DietaryPreferencesFormOptions,
 } from "./forms/useDietaryPreferencesForm.js";

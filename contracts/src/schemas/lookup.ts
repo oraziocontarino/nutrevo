@@ -55,7 +55,7 @@ export const CreateLookupRequestSchema = z
       .optional()
       .openapi({
         description: "EAN or UPC read from the package",
-        example: "8012345678903",
+        example: "8012345678907",
       }),
     species: SpeciesSchema.optional().openapi({
       description: "Narrows the search when the user knows the animal",
@@ -154,10 +154,19 @@ export const LookupCandidatesSchema = z
 /**
  * Why a search ended with nothing to show.
  *
- * Two ways, and they are not the same thing to the person waiting. `no_match` is the
+ * Four ways, and they are not the same thing to the person waiting. `no_match` is the
  * plain one: we looked and there is no such product. `not_pet_food` is the one the
  * catalogue gate raises — something was found, and it did not look like food for a
  * dog or a cat, so it was not registered and not judged.
+ *
+ * The other two are not «we looked and found nothing»: they are requests, and the
+ * interface answers each with something to do. `invalid_barcode` says the reading
+ * went wrong — the last digit of the code does not match the others, so it cannot be
+ * a real code — and the person frames the box again. `name_needed` says the code is a
+ * real one that nobody we can ask knows, and that a search by number cannot work: the
+ * person writes brand and name as printed on the box, and the search starts again by
+ * name, **keeping the code**. Neither is a hole in the catalogue, and neither is
+ * remembered as one.
  *
  * The key exists so the interface can say a different sentence, and for nothing else:
  * no text travels in a contract. It is **required** on purpose. An optional reason
@@ -165,10 +174,10 @@ export const LookupCandidatesSchema = z
  * quietly collapse back into «not found» for good.
  */
 export const LookupNotFoundReasonSchema = z
-  .enum(["no_match", "not_pet_food"])
+  .enum(["no_match", "not_pet_food", "invalid_barcode", "name_needed"])
   .openapi("LookupNotFoundReason", {
     description:
-      "Why nothing is shown, as a stable key the interface translates: nothing matched, or what was found is not pet food",
+      "Why nothing is shown, as a stable key the interface translates: nothing matched, what was found is not pet food, the barcode was misread, or the barcode is unknown and the name is needed to search",
     example: "no_match",
   });
 

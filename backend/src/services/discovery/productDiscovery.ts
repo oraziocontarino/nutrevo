@@ -120,16 +120,28 @@ export interface ProductDiscovery {
   rememberMiss(barcode: string): Promise<void>;
   /** Steps 3 to 5. `null` is «nothing found», never a failure to report. */
   find(request: CreateLookupRequest): Promise<NewProduct | null>;
+  /**
+   * Whether a search for this request cannot work **because there is nothing to
+   * search for**: a barcode and no name, neither typed nor given by step 4, while step
+   * 5 is on. The answer is a request to the person, not a hole in the catalogue.
+   *
+   * `false` when step 5 is off: asking for a name that nothing could then search with
+   * is a promise nobody keeps.
+   */
+  needsName(request: CreateLookupRequest): Promise<boolean>;
   /** Drops every cached entry of a barcode, because something about it changed. */
   forget(barcode: string): Promise<void>;
 }
 
 /**
- * The query step 5 searches for.
+ * The query step 5 searches for, or `null` when there is nothing worth searching.
  *
- * With a name from step 4 it reads like a person would type it; without one it is the
- * bare number, which is a worse search and still a search. The words that are added
- * are the ones that pull a label page ahead of a price comparison.
+ * With a name — from step 4, or typed by the person — it reads like a person would
+ * type it; the words that are added are the ones that pull a label page ahead of a
+ * price comparison. **Never the bare number**: a semantic search engine given thirteen
+ * digits answers a connector, a cosmetics shop and a CD, and a paid search that cannot
+ * find the product is only a cost. With no name the answer is `null`, and the caller
+ * asks the person for one.
  */
 export function searchQueryOf(
   request: CreateLookupRequest,
@@ -141,10 +153,6 @@ export function searchQueryOf(
 
   if (request.query !== undefined && request.query.trim() !== "") {
     return `${request.query.trim()} ingredienti composizione`;
-  }
-
-  if (request.barcode !== undefined) {
-    return `${request.barcode} ingredienti composizione`;
   }
 
   return null;
@@ -403,6 +411,19 @@ export function createProductDiscovery(
       }
 
       return fromWeb(request);
+    },
+
+    async needsName(request) {
+      if (
+        search === null ||
+        extractor === null ||
+        request.barcode === undefined
+      ) {
+        return false;
+      }
+
+      const name = await nameOf(request.barcode);
+      return searchQueryOf(request, name) === null;
     },
 
     async forget(barcode) {

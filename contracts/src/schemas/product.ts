@@ -251,7 +251,7 @@ export const ProductSchema = z
       .optional()
       .openapi({
         description: "EAN or UPC, digits only",
-        example: "8012345678903",
+        example: "8012345678907",
       }),
     targets: z.array(ProductTargetSchema).openapi({
       description:

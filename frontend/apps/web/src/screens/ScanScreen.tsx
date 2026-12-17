@@ -72,6 +72,7 @@ export function ScanScreen() {
     lookup,
     start,
     onDetected,
+    retryWithName,
     onFailed,
     onPermissionDenied,
     reset,
@@ -221,7 +222,12 @@ export function ScanScreen() {
 
       <div className="nvw-Screen-section">
         {isSearchingFromCode ? null : (
-          <LookupPanel state={lookup} onReset={startOver} origin="scan" />
+          <LookupPanel
+            state={lookup}
+            onReset={startOver}
+            origin="scan"
+            onName={retryWithName}
+          />
         )}
       </div>
 

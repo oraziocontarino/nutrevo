@@ -11,7 +11,7 @@
  * builds its own `Record<ScanErrorReason, string>` around this line.
  */
 export const scanUnreadable =
-  "Non si legge nessun codice: riprova inquadrando meglio.";
+  "La lettura non è riuscita: succede. Inquadra di nuovo il codice, con la confezione ferma e ben illuminata.";
 
 /**
  * La connessione non è sicura, quindi la fotocamera non esiste: non è un guasto, è

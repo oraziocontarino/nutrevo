@@ -37,7 +37,7 @@ import { startTestApp, testConfig, type TestApp } from "../test/app.js";
 const KNOWN_BARCODE = "0064992280543";
 
 /** A real barcode nobody in this chain knows. */
-const UNKNOWN_BARCODE = "4056489123456";
+const UNKNOWN_BARCODE = "4056489123453";
 
 /** What Open Pet Food Facts answers for the one it knows. */
 const OPFF_ANSWER = {
@@ -360,8 +360,11 @@ describe("step 6 — the memory of the holes", () => {
     recorder = recordingFetch({
       openpetfoodfacts: () =>
         new Response(JSON.stringify({ status: "failure" }), { status: 404 }),
-      upcitemdb: () =>
-        new Response(JSON.stringify({ code: "OK", total: 0, items: [] })),
+      // The directory names the box, so the search runs — and finds no page. That
+      // is the hole worth remembering: a search by name was made and came up empty.
+      // (A box nobody can name is a request for the name, not a hole: see
+      // `lookupsBarcodeCheck.test.ts`.)
+      upcitemdb: () => new Response(JSON.stringify(UPC_ANSWER)),
       "duckduckgo.com": () => new Response(""),
     });
 
@@ -541,9 +544,9 @@ describe("step 5 — switched off", () => {
     expect(callsTo(recorder, "chat/completions")).toBe(0);
   });
 
-  it("searches the bare number when the directory is off, and still works", async () => {
-    // Not a dependency, an improvement: with no directory the chain goes on, it
-    // simply has a worse query to search with.
+  it("asks for the name instead of searching the bare number when the directory is off", async () => {
+    // A semantic search engine given thirteen digits answers a CD of Nick Cave: that
+    // search cannot succeed, so it is not paid for and the person is asked.
     const withSearch = recordingFetch({
       openpetfoodfacts: () =>
         new Response(JSON.stringify({ status: "failure" }), { status: 404 }),
@@ -563,19 +566,20 @@ describe("step 5 — switched off", () => {
         NUTREVO_AI_API_KEY: "not-a-real-key",
         NUTREVO_SEARCH_PROVIDER: "duckduckgo",
       }),
-      ai: aiThatMustNotBeAsked(),
+      ai: aiThatFindsNothing(),
       fetchImpl: withSearch.fetchImpl,
       cache: createMemoryCacheStore(),
     });
 
     try {
       await ensureIndexes(noDirectory.mongo.db);
-      const result = await lookUp(noDirectory, KNOWN_BARCODE);
-      expect(result.status).toBe("resolved");
-
-      const search = withSearch.bodies.find((body) => body.includes("q="));
-      const query = new URLSearchParams(search ?? "").get("q") ?? "";
-      expect(query).toContain(KNOWN_BARCODE);
+      const result = await lookUp(noDirectory, UNKNOWN_BARCODE);
+      expect(result).toMatchObject({
+        status: "not_found",
+        reason: "name_needed",
+      });
+      expect(callsTo(withSearch, "duckduckgo")).toBe(0);
+      expect(callsTo(withSearch, "chat/completions")).toBe(0);
       expect(callsTo(withSearch, "upcitemdb")).toBe(0);
     } finally {
       await noDirectory.stop();
@@ -624,13 +628,13 @@ describe("step 1 — the cache", () => {
 
   it("still serves a catalogued product when the cache fails", async () => {
     const product = await harness.app.repositories.products.insert(
-      aProduct({ barcode: "8012345678903" }),
+      aProduct({ barcode: "8012345678907" }),
     );
     await harness.app.repositories.evaluations.insert(
       anEvaluation(product.id, product),
     );
 
-    const result = await lookUp(harness, "8012345678903");
+    const result = await lookUp(harness, "8012345678907");
     expect(result.status).toBe("resolved");
   });
 });
@@ -659,14 +663,14 @@ describe("the cache and an approved proposal", () => {
 
   it("serves the new version after an administrator approves a change", async () => {
     const product = await harness.app.repositories.products.insert(
-      aProduct({ barcode: "8012345678903" }),
+      aProduct({ barcode: "8012345678907" }),
     );
     const first = await harness.app.repositories.evaluations.insert(
       anEvaluation(product.id, product),
     );
 
     // Served once, so everything there is to cache about it is cached.
-    const before = await lookUp(harness, "8012345678903");
+    const before = await lookUp(harness, "8012345678907");
     expect(before.status).toBe("resolved");
 
     const admin = await signIn(harness.app, {
@@ -679,7 +683,7 @@ describe("the cache and an approved proposal", () => {
     });
     await harness.app.reviewEdits.approve(admin.user, edit.id);
 
-    const after = await lookUp(harness, "8012345678903");
+    const after = await lookUp(harness, "8012345678907");
     expect(after.status).toBe("resolved");
     if (after.status !== "resolved") {
       return;
@@ -695,14 +699,14 @@ describe("the cache and an approved proposal", () => {
 
   it("drops what it remembered about the product at the moment of approval", async () => {
     const product = await harness.app.repositories.products.insert(
-      aProduct({ barcode: "8012345678903" }),
+      aProduct({ barcode: "8012345678907" }),
     );
     const first = await harness.app.repositories.evaluations.insert(
       anEvaluation(product.id, product),
     );
 
-    await lookUp(harness, "8012345678903");
-    expect(await cache.get("nv:lookup:barcode:8012345678903")).not.toBeNull();
+    await lookUp(harness, "8012345678907");
+    expect(await cache.get("nv:lookup:barcode:8012345678907")).not.toBeNull();
 
     const admin = await signIn(harness.app, {
       email: "admin@example.com",
@@ -716,7 +720,7 @@ describe("the cache and an approved proposal", () => {
 
     // The exact point of invalidation: the keys of that product are gone the moment
     // the new version of the evaluation is written.
-    expect(await cache.get("nv:lookup:barcode:8012345678903")).toBeNull();
+    expect(await cache.get("nv:lookup:barcode:8012345678907")).toBeNull();
   });
 });
 

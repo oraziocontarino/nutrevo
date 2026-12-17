@@ -20,6 +20,7 @@ import { createFakeAiProvider } from "./fakeAiProvider.js";
 import { createHttpAiProvider } from "./httpAiProvider.js";
 import { createNoneAiProvider } from "./noneAiProvider.js";
 import type { AiProvider } from "./aiProvider.js";
+import { rejectedFieldsOf } from "./issues.js";
 
 export type {
   AiCandidate,
@@ -28,6 +29,7 @@ export type {
   AiSearchQuery,
 } from "./aiProvider.js";
 export { parseAiAnswer, toCandidates } from "./aiProvider.js";
+export { rejectedFieldsOf } from "./issues.js";
 export { createFakeAiProvider } from "./fakeAiProvider.js";
 export { createHttpAiProvider } from "./httpAiProvider.js";
 export { createNoneAiProvider, engineRationale } from "./noneAiProvider.js";
@@ -74,11 +76,13 @@ export function withAiCallLedger(
   ): Promise<Answer> {
     const startedAt = clock();
     let outcome: AiOutcome = "ok";
+    let rejectedFields: string[] | undefined;
 
     try {
       return await run();
     } catch (error) {
       outcome = outcomeOf(error);
+      rejectedFields = rejectedFieldsOf(error);
       throw error;
     } finally {
       const costUsd = options.readCost?.();
@@ -92,6 +96,7 @@ export function withAiCallLedger(
           durationMs: clock() - startedAt,
           outcome,
           ...(httpStatus === undefined ? {} : { httpStatus }),
+          ...(rejectedFields === undefined ? {} : { rejectedFields }),
           ...(costUsd === undefined ? {} : { costUsd }),
         });
       } catch (error) {

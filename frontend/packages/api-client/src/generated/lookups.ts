@@ -80,7 +80,8 @@ export type LookupFailed = {
   lookupId: Id;
   status: "failed";
 };
-export type LookupNotFoundReason = "no_match" | "not_pet_food";
+export type LookupNotFoundReason =
+  "no_match" | "not_pet_food" | "invalid_barcode" | "name_needed";
 export type LookupNotFound = {
   lookupId: Id;
   reason: LookupNotFoundReason;

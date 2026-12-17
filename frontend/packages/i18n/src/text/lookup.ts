@@ -76,6 +76,38 @@ export const lookup = {
       scanDescription:
         "Il codice a barre l'abbiamo letto, ma quello che abbiamo trovato non ci sembra cibo per animali, quindi preferiamo non dargli un voto piuttosto che valutare il prodotto sbagliato. Può darsi che ci stiamo sbagliando: prova a cercarlo a catalogo per marca e nome.",
     },
+    /**
+     * `invalid_barcode` — il codice letto non torna: l'ultima cifra di un codice a
+     * barre si calcola dalle altre, e qui non corrisponde, quindi la fotocamera ha
+     * letto male. Non è un buco del catalogo e non è colpa di chi ha inquadrato:
+     * la frase lo dice in parole semplici e dice cosa fare, che è inquadrare di
+     * nuovo. Nessuna parola su «controlli» o «cifre».
+     *
+     * `name_needed` — il codice è un codice vero ma non ci dice niente, e cercare un
+     * numero non serve a nulla. È una domanda, non un fallimento: la frase chiede
+     * il nome e dice a cosa serve la risposta, senza promettere dove andremo a
+     * guardare. Sotto la frase sta il campo (vedi `nameNeeded`).
+     */
+    invalid_barcode: {
+      title: "Non siamo riusciti a leggere il codice",
+      description:
+        "La lettura del codice a barre non è andata a buon fine. Succede, e non hai sbagliato niente: riprova inquadrandolo di nuovo.",
+      scanDescription:
+        "La lettura del codice a barre non è andata a buon fine. Succede, e non hai sbagliato niente: riprova inquadrandolo di nuovo, con la confezione ferma e ben illuminata.",
+    },
+    name_needed: {
+      title: "Questo codice non ci dice niente",
+      description:
+        "Il codice non è tra quelli che conosciamo. Come si chiama il prodotto? Scrivi la marca e il nome come sono stampati sulla confezione e lo cerchiamo da lì.",
+      scanDescription:
+        "Il codice l'abbiamo letto bene, ma non è tra quelli che conosciamo. Come si chiama il prodotto? Scrivi la marca e il nome come sono stampati sulla confezione e lo cerchiamo da lì: il codice lo teniamo noi.",
+    },
+  },
+  /** Il campo che segue `name_needed`: una sola domanda, un solo gesto. */
+  nameNeeded: {
+    fieldLabel: "Marca e nome del prodotto",
+    fieldPlaceholder: "Per esempio: marca, nome e gusto",
+    submit: "Cerca per nome",
   },
   retry: "Riprova con un'altra descrizione",
   backToSearch: "Torna alla ricerca",

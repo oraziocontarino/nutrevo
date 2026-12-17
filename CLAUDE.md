@@ -415,6 +415,7 @@ del progetto in cui si interroga ripetutamente il server, e si ferma da solo.
 Il disegno sopra dice *cosa* succede; questa è la catena che lo realizza, ed è fatta per **non spendere**.
 
 ```
+0. cifra di controllo     un codice che non torna non esiste     zero (e si ferma qui)
 1. cache Redis            esito già noto per questo codice      zero
 2. nv_products            il nostro catalogo, per codice         zero
 3. Open Pet Food Facts    database aperto, dà gli ingredienti    zero
@@ -422,6 +423,22 @@ Il disegno sopra dice *cosa* succede; questa è la catena che lo realizza, ed è
 5. ricerca + UNA chiamata al modello sul testo ritagliato        ~3k token
 6. niente → not_found, e lo si ricorda                           zero
 ```
+
+**Davanti a tutto c'è un controllo che può fermare la catena** (`checkBarcode`, pura, in
+`contracts/src/domain/gtin.ts`, usata dal client **e** dal server). L'ultima cifra di un EAN/UPC si calcola
+dalle altre: un codice che non torna è una lettura sbagliata e **non si cerca, non si paga e non si ricorda
+come buco**; l'esito è `not_found` con motivo `invalid_barcode`, che l'interfaccia dice come «la lettura non è
+riuscita, inquadra di nuovo» (chi ha inquadrato male non ha sbagliato niente). Si giudica solo la famiglia
+GTIN (8, 12, 13, 14 cifre): su una lunghezza che non le appartiene — un `code_128`, nove cifre — la cifra non
+prova niente, e il codice passa come prima.
+
+**Mai cercare un numero nudo.** Un motore semantico a cui si danno tredici cifre risponde un connettore MCP, un
+negozio di cosmetici o un CD: la ricerca non può riuscire, quindi non si fa. Se il gradino 4 non dà marca e
+nome e non c'è testo di ricerca, l'esito è `not_found` con motivo `name_needed` (un motivo, **non** un quarto
+stato): l'interfaccia chiede a chi ha la scatola in mano marca e nome, e la ricerca per nome riparte **tenendo
+il codice letto**, così il prodotto nasce con il suo codice a barre e la prossima scansione lo trova al
+gradino 2. Né `invalid_barcode` né `name_needed` si ricordano come buco, e una ricerca per nome non consulta né
+scrive la memoria dei buchi.
 
 **Non è un agente, ed è deliberato.** Un agente è un ciclo che rimanda l'intera conversazione al modello a
 ogni passo, e il costo cresce con il quadrato dei passi. Qui il modello compare **una volta sola**, al

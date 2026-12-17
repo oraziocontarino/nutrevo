@@ -35,7 +35,7 @@ describe("searchProduct", () => {
   });
 
   it("finds one confident candidate for a barcode it knows", async () => {
-    const found = await provider.searchProduct({ barcode: "8012345678903" });
+    const found = await provider.searchProduct({ barcode: "8012345678907" });
 
     expect(found).toHaveLength(1);
     expect(found[0]?.brand).toBe("Buona Crocchetta");

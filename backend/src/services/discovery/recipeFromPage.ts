@@ -65,6 +65,7 @@ import {
   type Species,
 } from "@nutrevo/contracts";
 import type { CallOutcome, NewProduct } from "../../repositories/index.js";
+import { compactIssues } from "../ai/issues.js";
 
 /** How long the one call may take before it is given up on. */
 export const EXTRACTION_TIMEOUT_MS = 30_000;
@@ -275,6 +276,8 @@ export interface ExtractionCallReport {
   readonly httpStatus?: number;
   /** The cost the API declared, when it did. */
   readonly costUsd?: number;
+  /** `path:code` of what the answer got wrong, when a schema refused it. */
+  readonly rejectedFields?: readonly string[];
 }
 
 /** What the extractor needs. The key is held here and nowhere else. */
@@ -293,6 +296,11 @@ export interface RecipeFromPageOptions {
    * one whose spend nobody can see. A failure of this callback never reaches the call.
    */
   readonly onCall: (report: ExtractionCallReport) => Promise<void> | void;
+  /** Where a refused answer is reported: the fields it got wrong, never its words. */
+  readonly log?: (
+    message: string,
+    detail?: Readonly<Record<string, unknown>>,
+  ) => void;
   /** The clock, so `retrievedAt` is a fact a test can assert on. */
   readonly now?: () => Date;
 }
@@ -432,6 +440,7 @@ export function createRecipeFromPage(
       let outcome: CallOutcome = "ok";
       let httpStatus: number | undefined;
       let declaredCost: number | undefined;
+      let rejectedFields: string[] | undefined;
       const controller = new AbortController();
       const timer = setTimeout(() => {
         controller.abort();
@@ -483,6 +492,7 @@ export function createRecipeFromPage(
         );
         if (!completion.success) {
           outcome = "invalid_response";
+          rejectedFields = compactIssues(completion.error);
           return null;
         }
 
@@ -509,6 +519,7 @@ export function createRecipeFromPage(
         const extraction = PageExtractionSchema.safeParse(reading);
         if (!extraction.success) {
           outcome = "invalid_response";
+          rejectedFields = compactIssues(extraction.error);
           // Thrown away whole, never patched. A half-read label becomes a product
           // somebody is shown as a fact.
           return null;
@@ -532,11 +543,20 @@ export function createRecipeFromPage(
         return null;
       } finally {
         clearTimeout(timer);
+        if (rejectedFields !== undefined) {
+          options.log?.(
+            "step 5: the model's answer was refused by the schema",
+            {
+              rejectedFields,
+            },
+          );
+        }
         try {
           await options.onCall({
             durationMs: Date.now() - startedAt,
             outcome,
             ...(httpStatus === undefined ? {} : { httpStatus }),
+            ...(rejectedFields === undefined ? {} : { rejectedFields }),
             ...(declaredCost === undefined ? {} : { costUsd: declaredCost }),
           });
         } catch {

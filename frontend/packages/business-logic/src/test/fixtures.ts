@@ -138,7 +138,7 @@ export function aProduct(overrides: Partial<Product> = {}): Product {
     form: "dry",
     lifeStage: "adult",
     category: "dry_complete",
-    barcode: "8012345678903",
+    barcode: "8012345678907",
     targets: [],
     recipe: {
       ingredients: [

@@ -6,11 +6,17 @@
  * `expo-camera` on the phone, `BarcodeDetector` in the browser. The component hands
  * the digits over; this hook decides what they are worth and starts the search.
  *
- * The code is checked against the contract's own schema before anything is sent: a
- * misread that is too short is the scanner's business, not a request.
+ * The code is checked before anything is sent, in two ways and both from the contracts:
+ * its shape against the request schema (a misread that is too short), and its last
+ * digit against the others (`isReadableBarcode`: a GTIN whose check digit does not
+ * match was misread by the camera and cannot exist). The server checks again, because
+ * it never trusts a client, but saying «frame it again» here costs no request at all.
  */
 import { useCallback, useState } from "react";
-import { CreateLookupRequestSchema } from "@nutrevo/contracts";
+import {
+  CreateLookupRequestSchema,
+  isReadableBarcode,
+} from "@nutrevo/contracts";
 import type { Species } from "@nutrevo/contracts";
 import {
   useProductLookup,
@@ -44,6 +50,11 @@ export interface BarcodeScan {
   start: () => void;
   /** The scanner read a code. */
   onDetected: (barcode: string) => void;
+  /**
+   * The server did not know the code and asked for a name: search again by that name,
+   * **keeping the code that was read**, so the product is filed under it.
+   */
+  retryWithName: (query: string) => void;
   /** The scanner could not read anything, for a reason it knows and this hook does not. */
   onFailed: (reason: ScanErrorReason) => void;
   onPermissionDenied: () => void;
@@ -66,7 +77,7 @@ export function useBarcodeScan(species?: Species): BarcodeScan {
     (barcode: string) => {
       const request = { barcode, ...(species !== undefined && { species }) };
       const parsed = CreateLookupRequestSchema.safeParse(request);
-      if (!parsed.success) {
+      if (!parsed.success || !isReadableBarcode(barcode)) {
         setState({ status: "error", reason: "unreadable" });
         return;
       }
@@ -74,6 +85,23 @@ export function useBarcodeScan(species?: Species): BarcodeScan {
       submit(parsed.data);
     },
     [species, submit],
+  );
+
+  const retryWithName = useCallback(
+    (query: string) => {
+      if (state.status !== "detected") {
+        return;
+      }
+      const parsed = CreateLookupRequestSchema.safeParse({
+        barcode: state.barcode,
+        query,
+        ...(species !== undefined && { species }),
+      });
+      if (parsed.success) {
+        submit(parsed.data);
+      }
+    },
+    [species, state, submit],
   );
 
   const onFailed = useCallback((reason: ScanErrorReason) => {
@@ -94,6 +122,7 @@ export function useBarcodeScan(species?: Species): BarcodeScan {
     lookup,
     start,
     onDetected,
+    retryWithName,
     onFailed,
     onPermissionDenied,
     reset,

@@ -81,9 +81,9 @@ describe("ensureIndexes", () => {
     const products = mongo.db.collection(COLLECTIONS.products);
     await products.deleteMany({});
 
-    await products.insertOne({ barcode: "8012345678903", brand: "A" });
+    await products.insertOne({ barcode: "8012345678907", brand: "A" });
     await expect(
-      products.insertOne({ barcode: "8012345678903", brand: "B" }),
+      products.insertOne({ barcode: "8012345678907", brand: "B" }),
     ).rejects.toThrow();
 
     await products.deleteMany({});

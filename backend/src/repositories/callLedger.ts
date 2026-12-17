@@ -43,6 +43,11 @@ interface CallDocument<Operation extends string> {
   outcome: CallOutcome;
   /** The status the service answered, when it answered one and it was not a success. */
   httpStatus?: number;
+  /**
+   * `path:code` of what a refused answer got wrong, when it was refused by a schema.
+   * Where it was wrong and never what it said: see `services/ai/issues.ts`.
+   */
+  rejectedFields?: string[];
   /** Only when the API declares one. Never guessed. */
   costUsd?: number;
   /** Only when we worked it out from a tariff. Never mixed with `costUsd`. */
@@ -58,6 +63,7 @@ export interface NewCall<Operation extends string> {
   readonly durationMs: number;
   readonly outcome: CallOutcome;
   readonly httpStatus?: number;
+  readonly rejectedFields?: readonly string[];
   readonly costUsd?: number;
   readonly estimatedCostUsd?: number;
 }
@@ -130,6 +136,9 @@ function toCall<Operation extends string>(
     ...(document.httpStatus === undefined
       ? {}
       : { httpStatus: document.httpStatus }),
+    ...(document.rejectedFields === undefined
+      ? {}
+      : { rejectedFields: document.rejectedFields }),
     ...(document.costUsd === undefined ? {} : { costUsd: document.costUsd }),
     ...(document.estimatedCostUsd === undefined
       ? {}
@@ -157,6 +166,9 @@ export function createCallLedger<Operation extends string>(
         ...(call.httpStatus === undefined
           ? {}
           : { httpStatus: call.httpStatus }),
+        ...(call.rejectedFields === undefined
+          ? {}
+          : { rejectedFields: [...call.rejectedFields] }),
         ...(call.costUsd === undefined ? {} : { costUsd: call.costUsd }),
         ...(call.estimatedCostUsd === undefined
           ? {}

@@ -33,7 +33,7 @@
  * user per window, counted on `nv_lookups`. It is the one operation with a marginal
  * cost; leaving it open means paying for everybody's searches.
  */
-import { petFoodEvidence } from "@nutrevo/contracts";
+import { isReadableBarcode, petFoodEvidence } from "@nutrevo/contracts";
 import type {
   CandidateChoice,
   CreateLookupRequest,
@@ -53,6 +53,7 @@ import type {
   Repositories,
 } from "../repositories/index.js";
 import { fromScoreResult, scoreProduct } from "../domain/evaluationBuilder.js";
+import { rejectedFieldsOf } from "./ai/index.js";
 import type { AiExtraction, AiProvider } from "./ai/index.js";
 import type { ProductDiscovery } from "./discovery/index.js";
 import type { TaskRunner } from "./taskRunner.js";
@@ -174,6 +175,27 @@ function toNewProduct(extraction: AiExtraction): NewProduct {
       ? {}
       : { imageUrl: extraction.imageUrl }),
   };
+}
+
+/**
+ * The product, filed under the barcode that was scanned.
+ *
+ * The box is in the person's hand, and what a page printed — or the model read off it,
+ * or nothing — is a worse witness. This is what makes the next scan of the same box a
+ * catalogue hit at step 2, for nothing.
+ */
+function underScannedBarcode(
+  product: NewProduct,
+  request: CreateLookupRequest,
+): NewProduct {
+  return request.barcode === undefined
+    ? product
+    : { ...product, barcode: request.barcode };
+}
+
+/** Whether the request carries a name to search with. */
+function hasName(request: CreateLookupRequest): boolean {
+  return request.query !== undefined && request.query.trim() !== "";
 }
 
 /** Builds the service. */
@@ -327,9 +349,15 @@ export function createLookupService(
     return { product, evaluation };
   }
 
-  /** Step 6, written: this barcode cost a search and gave nothing. */
+  /**
+   * Step 6, written: this barcode cost a search and gave nothing.
+   *
+   * Only when the search was **by the barcode**. A search by a name somebody typed
+   * says that the name found nothing, not that the box is unknowable: remembering the
+   * hole would turn the next, better name away at the door.
+   */
   async function rememberMissOf(request: CreateLookupRequest): Promise<void> {
-    if (request.barcode !== undefined) {
+    if (request.barcode !== undefined && !hasName(request)) {
       await discovery.rememberMiss(request.barcode);
     }
   }
@@ -377,9 +405,10 @@ export function createLookupService(
   /** Extracts one candidate, registers it and judges it. */
   async function registerCandidate(
     candidate: ProductCandidate,
+    request: CreateLookupRequest,
   ): Promise<Registration> {
     const extraction = await ai.extractRecipe(candidate);
-    return register(toNewProduct(extraction));
+    return register(underScannedBarcode(toNewProduct(extraction), request));
   }
 
   /** The `LookupResult` a stored row corresponds to. */
@@ -499,12 +528,20 @@ export function createLookupService(
 
       // Step 6, read first. A barcode we already came up empty on is answered
       // straight away: without this, turning the same unknown box over twice costs
-      // two complete searches, the call to the model included.
+      // two complete searches, the call to the model included. **Not when the person
+      // typed a name**: that is a different search, and the one that can succeed.
       if (
         request.barcode !== undefined &&
+        !hasName(request) &&
         (await discovery.isKnownMiss(request.barcode))
       ) {
-        await settleNotFound(lookupId, request, "no_match");
+        // A hole remembered from before the chain asked for names is a box nobody
+        // could name, and the honest answer to that is still the request.
+        await settleNotFound(
+          lookupId,
+          request,
+          (await discovery.needsName(request)) ? "name_needed" : "no_match",
+        );
         return;
       }
 
@@ -513,7 +550,9 @@ export function createLookupService(
       // the first two cost nothing at all.
       const found = await discovery.find(request);
       if (found !== null) {
-        const registration = await register(found);
+        const registration = await register(
+          underScannedBarcode(found, request),
+        );
 
         // Refused: either what the chain read is not food for a dog or a cat, or
         // the identity belongs to a product that was withdrawn. Nothing was
@@ -553,6 +592,14 @@ export function createLookupService(
       }
 
       if (candidates.length === 0) {
+        // A real code, nobody knows it, and nothing to search with: step 5 could not
+        // run, so nothing was looked for and nothing is remembered. The person is
+        // asked for the name, and the search by name is the one that works.
+        if (!hasName(request) && (await discovery.needsName(request))) {
+          await settleNotFound(lookupId, request, "name_needed");
+          return;
+        }
+
         // Step 6, written. Nothing anywhere: remember it, so the next scan of the
         // same box is free.
         await rememberMissOf(request);
@@ -566,14 +613,18 @@ export function createLookupService(
         try {
           extraction = await ai.extractRecipe(only);
         } catch (error) {
+          const rejectedFields = rejectedFieldsOf(error);
           log("the AI could not read the candidate, so nothing was found", {
             reason: failureReasonOf(error),
+            ...(rejectedFields === undefined ? {} : { rejectedFields }),
           });
           await settleNotFound(lookupId, request, "no_match");
           return;
         }
 
-        const registration = await register(toNewProduct(extraction));
+        const registration = await register(
+          underScannedBarcode(toNewProduct(extraction), request),
+        );
 
         if (registration.kind === "refused") {
           await rememberMissOf(request);
@@ -609,6 +660,32 @@ export function createLookupService(
   return {
     async createLookup(user, request, now = new Date()) {
       await guardCost(user.id, now);
+
+      // Before every step, the catalogue and the cache included. The last digit of a
+      // GTIN is computed from the others, so a code that does not match was misread
+      // and cannot be anywhere: it is not looked up, not paid for and **not
+      // remembered as a hole**, because the box has told us nothing yet. Codes that
+      // are not GTINs — a `code_128`, nine digits — cannot be judged and go on.
+      if (
+        request.barcode !== undefined &&
+        !isReadableBarcode(request.barcode)
+      ) {
+        const refused = await repositories.lookups.insert(
+          {
+            userId: user.id,
+            status: "pending",
+            request,
+            expiresAt: expiryFrom(now),
+          },
+          now,
+        );
+        await settleNotFound(refused.lookup.id, request, "invalid_barcode");
+        return {
+          status: "not_found",
+          lookupId: refused.lookup.id,
+          reason: "invalid_barcode",
+        };
+      }
 
       const known = await fromCatalogue(request);
       if (known.kind === "product") {
@@ -711,7 +788,10 @@ export function createLookupService(
       }
 
       try {
-        const registration = await registerCandidate(candidate);
+        const registration = await registerCandidate(
+          candidate,
+          owned.lookup.request,
+        );
 
         // Chosen by a person, and still refused. The row says why, and the
         // catalogue stays clean: a choice is not a licence to register anything.

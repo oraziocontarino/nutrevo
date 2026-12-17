@@ -188,11 +188,11 @@ describe("the redis cache, when redis answers", () => {
     const fake = await startFakeRedis(memoryHandler());
     const cache = createRedisCacheStore({ url: fake.url });
 
-    await cache.set("lookup:barcode:8012345678903", "product-1", 604_800);
-    expect(await cache.get("lookup:barcode:8012345678903")).toBe("product-1");
+    await cache.set("lookup:barcode:8012345678907", "product-1", 604_800);
+    expect(await cache.get("lookup:barcode:8012345678907")).toBe("product-1");
 
-    await cache.delete(["lookup:barcode:8012345678903"]);
-    expect(await cache.get("lookup:barcode:8012345678903")).toBeNull();
+    await cache.delete(["lookup:barcode:8012345678907"]);
+    expect(await cache.get("lookup:barcode:8012345678907")).toBeNull();
 
     await cache.close();
   });
@@ -201,12 +201,12 @@ describe("the redis cache, when redis answers", () => {
     const fake = await startFakeRedis(memoryHandler());
     const cache = createRedisCacheStore({ url: fake.url });
 
-    await cache.set("opff:8012345678903", "{}", 604_800);
+    await cache.set("opff:8012345678907", "{}", 604_800);
     await cache.close();
 
     expect(cacheCommands(fake)[0]).toEqual([
       "SET",
-      "opff:8012345678903",
+      "opff:8012345678907",
       "{}",
       "EX",
       "604800",
@@ -230,10 +230,10 @@ describe("the redis cache, when redis answers", () => {
       createCacheStore(testConfig({ NUTREVO_REDIS_URL: fake.url })),
     );
 
-    await cache.set("opff:8012345678903", "{}", 604_800);
+    await cache.set("opff:8012345678907", "{}", 604_800);
     await cache.close();
 
-    expect(cacheCommands(fake)[0]?.[1]).toBe("nv:opff:8012345678903");
+    expect(cacheCommands(fake)[0]?.[1]).toBe("nv:opff:8012345678907");
   });
 });
 
@@ -252,9 +252,9 @@ describe("the redis cache, when redis does not", () => {
 
     const cache = createRedisCacheStore({ url: fake.url });
 
-    await expect(cache.get("lookup:barcode:8012345678903")).resolves.toBeNull();
+    await expect(cache.get("lookup:barcode:8012345678907")).resolves.toBeNull();
     // And the one after it, which meets a store that already knows it is down.
-    await expect(cache.get("opff:8012345678903")).resolves.toBeNull();
+    await expect(cache.get("opff:8012345678907")).resolves.toBeNull();
 
     await cache.close();
   });
@@ -271,7 +271,7 @@ describe("the redis cache, when redis does not", () => {
     const cache = createRedisCacheStore({ url: fake.url });
 
     await expect(
-      cache.set("opff:8012345678903", "{}", 604_800),
+      cache.set("opff:8012345678907", "{}", 604_800),
     ).resolves.toBeUndefined();
 
     await cache.close();
@@ -286,11 +286,11 @@ describe("the redis cache, when redis does not", () => {
 
     const cache = createRedisCacheStore({ url, connectTimeoutMs: 200 });
 
-    expect(await cache.get("opff:8012345678903")).toBeNull();
+    expect(await cache.get("opff:8012345678907")).toBeNull();
     await expect(
-      cache.set("opff:8012345678903", "{}", 60),
+      cache.set("opff:8012345678907", "{}", 60),
     ).resolves.toBeUndefined();
-    await expect(cache.delete(["opff:8012345678903"])).resolves.toBeUndefined();
+    await expect(cache.delete(["opff:8012345678907"])).resolves.toBeUndefined();
 
     await cache.close();
   });
@@ -298,7 +298,7 @@ describe("the redis cache, when redis does not", () => {
   it("is a miss, and not a failed boot, when the url is nonsense", async () => {
     const cache = createRedisCacheStore({ url: "this is not a url" });
 
-    expect(await cache.get("opff:8012345678903")).toBeNull();
+    expect(await cache.get("opff:8012345678907")).toBeNull();
     await cache.close();
   });
 
@@ -324,9 +324,9 @@ describe("the redis cache, when redis does not", () => {
       onStateChange: (message) => said.push(message),
     });
 
-    expect(await cache.get("opff:8012345678903")).toBeNull();
-    await cache.set("opff:8012345678903", "{}", 60);
-    expect(await cache.get("opff:8012345678903")).toBe("{}");
+    expect(await cache.get("opff:8012345678907")).toBeNull();
+    await cache.set("opff:8012345678907", "{}", 60);
+    expect(await cache.get("opff:8012345678907")).toBe("{}");
 
     expect(said).toHaveLength(2);
     expect(said[0]).toContain("miss");
@@ -342,7 +342,7 @@ describe("the redis cache, when redis does not", () => {
     const fake = await startFakeRedis(memoryHandler());
     const cache = createRedisCacheStore({ url: fake.url });
 
-    await cache.get("opff:8012345678903");
+    await cache.get("opff:8012345678907");
     await cache.close();
     await expect(cache.close()).resolves.toBeUndefined();
   });

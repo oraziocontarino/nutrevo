@@ -82,7 +82,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     lifeStage: "adult",
     category: "dry_complete",
     targets: [],
-    barcode: "8012345678903",
+    barcode: "8012345678907",
     sourceUrl: "https://example.com/buona-crocchetta/adult-chicken-rice",
     ingredients: [
       { name: "Carne fresca di pollo", percentage: 32 },
@@ -114,7 +114,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     lifeStage: "puppy_kitten",
     category: "dry_complete",
     targets: [],
-    barcode: "8012345678910",
+    barcode: "8012345678914",
     sourceUrl: "https://example.com/buona-crocchetta/puppy-agnello-avena",
     ingredients: [
       { name: "Agnello fresco", percentage: 30 },
@@ -146,7 +146,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     lifeStage: "senior",
     category: "dry_complete",
     targets: ["joint_support"],
-    barcode: "8023456789014",
+    barcode: "8023456789017",
     sourceUrl: "https://example.com/valle-verde/senior-salmone-patate",
     ingredients: [
       { name: "Salmone fresco", percentage: 26 },
@@ -178,7 +178,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     lifeStage: "adult",
     category: "wet_complete",
     targets: ["sensitive_digestion"],
-    barcode: "8023456789021",
+    barcode: "8023456789024",
     sourceUrl: "https://example.com/valle-verde/adult-manzo-in-salsa",
     ingredients: [
       { name: "Manzo", percentage: 45 },
@@ -208,7 +208,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     lifeStage: "adult",
     category: "wet_complete",
     targets: ["neutered", "indoor"],
-    barcode: "8034567890129",
+    barcode: "8034567890127",
     sourceUrl: "https://example.com/casa-felina/adult-pollo-tacchino",
     ingredients: [
       { name: "Pollo", percentage: 40 },
@@ -239,7 +239,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     lifeStage: "adult",
     category: "dry_complete",
     targets: ["neutered", "weight_control", "hairball"],
-    barcode: "8034567890136",
+    barcode: "8034567890134",
     sourceUrl: "https://example.com/casa-felina/sterilised-tonno-riso",
     ingredients: [
       { name: "Farina di pesce", percentage: 24 },
@@ -270,7 +270,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     lifeStage: "all",
     category: "dry_complete",
     targets: [],
-    barcode: "8045678901233",
+    barcode: "8045678901237",
     sourceUrl: "https://example.com/primo-morso/crocchette-classiche-cane",
     ingredients: [
       { name: "Cereali" },
@@ -299,7 +299,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     lifeStage: "adult",
     category: "dry_complete",
     targets: ["indoor"],
-    barcode: "8045678901240",
+    barcode: "8045678901244",
     sourceUrl: "https://example.com/primo-morso/crocchette-classiche-gatto",
     ingredients: [
       { name: "Mais" },
@@ -327,7 +327,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     lifeStage: "adult",
     category: "dry_complete",
     targets: ["hypoallergenic", "sensitive_digestion"],
-    barcode: "8056789012342",
+    barcode: "8056789012347",
     sourceUrl: "https://example.com/fonte-alpina/grain-free-anatra-piselli",
     ingredients: [
       { name: "Anatra fresca", percentage: 30 },
@@ -359,7 +359,7 @@ const SEED_PRODUCTS: readonly SeedProduct[] = [
     lifeStage: "puppy_kitten",
     category: "wet_complete",
     targets: [],
-    barcode: "8056789012359",
+    barcode: "8056789012354",
     sourceUrl: "https://example.com/fonte-alpina/kitten-pollo-uovo",
     ingredients: [
       { name: "Pollo", percentage: 48 },

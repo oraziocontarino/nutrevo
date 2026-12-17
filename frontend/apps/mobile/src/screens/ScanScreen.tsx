@@ -44,6 +44,7 @@ export function ScanScreen() {
     lookup,
     start,
     onDetected,
+    retryWithName,
     onFailed,
     onPermissionDenied,
     reset,
@@ -145,7 +146,12 @@ export function ScanScreen() {
       */}
       <Section>
         {isSearchingFromCode ? null : (
-          <LookupPanel state={lookup} onReset={startOver} origin="scan" />
+          <LookupPanel
+            state={lookup}
+            onReset={startOver}
+            origin="scan"
+            onName={retryWithName}
+          />
         )}
       </Section>
 

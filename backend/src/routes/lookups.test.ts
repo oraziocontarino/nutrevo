@@ -47,7 +47,7 @@ describe("createLookup: the catalogue is asked first", () => {
   it("resolves a product that is already stored", async () => {
     const caller = await signIn(harness.app);
     const product = await harness.app.repositories.products.insert(
-      aProduct({ barcode: "8012345678903" }),
+      aProduct({ barcode: "8012345678907" }),
     );
     await harness.app.repositories.evaluations.insert(
       anEvaluation(product.id, product),
@@ -57,7 +57,7 @@ describe("createLookup: the catalogue is asked first", () => {
       method: "POST",
       url: "/api/lookups",
       headers: caller.headers,
-      payload: { barcode: "8012345678903" },
+      payload: { barcode: "8012345678907" },
     });
 
     expect(response.statusCode).toBe(201);
@@ -92,7 +92,7 @@ describe("createLookup: the catalogue is asked first", () => {
       await ensureIndexes(guarded.mongo.db);
       const caller = await signIn(guarded.app);
       const product = await guarded.app.repositories.products.insert(
-        aProduct({ barcode: "8012345678903" }),
+        aProduct({ barcode: "8012345678907" }),
       );
       await guarded.app.repositories.evaluations.insert(
         anEvaluation(product.id, product),
@@ -102,7 +102,7 @@ describe("createLookup: the catalogue is asked first", () => {
         method: "POST",
         url: "/api/lookups",
         headers: caller.headers,
-        payload: { barcode: "8012345678903" },
+        payload: { barcode: "8012345678907" },
       });
 
       expect(response.statusCode).toBe(201);

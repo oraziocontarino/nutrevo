@@ -18,16 +18,19 @@
  *   what happened, inviting a retry only where retrying can change the answer.
  */
 import { Linking, StyleSheet, View } from "react-native";
+import { Controller } from "react-hook-form";
 import {
   Button,
   Card,
   EmptyState,
   Spinner,
+  TextField,
 } from "@nutrevo/design-system/mobile";
 import { spacing } from "@nutrevo/design-system/tokens";
 import {
   lookupFailureView,
   useLookupCandidateSelection,
+  useLookupNameForm,
   useOnLookupResolved,
 } from "@nutrevo/business-logic";
 import type { LookupOrigin, LookupState } from "@nutrevo/business-logic";
@@ -42,6 +45,12 @@ export type LookupPanelProps = {
   readonly onReset: () => void;
   /** Da dove veniva la ricerca; per difetto una descrizione scritta. */
   readonly origin?: LookupOrigin;
+  /**
+   * Cosa fa chi scrive il nome quando il codice non ci dice niente (`name_needed`):
+   * la ricerca riparte per nome tenendo il codice. Senza, il motivo si dice a parole
+   * e basta: solo la schermata che ha un codice da tenere può rispondere alla domanda.
+   */
+  readonly onName?: (query: string) => void;
 };
 
 type FailedCopy = {
@@ -68,6 +77,7 @@ export function LookupPanel({
   state,
   onReset,
   origin = "query",
+  onName,
 }: LookupPanelProps) {
   const navigation = useAppNavigation();
   const retryLabel = origin === "scan" ? it.scan.reset : it.lookup.retry;
@@ -140,6 +150,20 @@ export function LookupPanel({
       // trovato» non è «non ci sembra cibo per animali».
       const copy = it.lookup.notFound[state.reason];
 
+      if (state.reason === "name_needed" && onName !== undefined) {
+        return (
+          <NameNeeded
+            title={copy.title}
+            description={
+              origin === "scan" ? copy.scanDescription : copy.description
+            }
+            onName={onName}
+            onReset={onReset}
+            retryLabel={retryLabel}
+          />
+        );
+      }
+
       return (
         <EmptyState
           title={copy.title}
@@ -164,6 +188,66 @@ export function LookupPanel({
         />
       );
   }
+}
+
+/**
+ * «Come si chiama?» — la domanda che segue un codice vero che nessuno conosce.
+ *
+ * Un campo solo e un gesto solo. Chi non vuole scrivere ha comunque l'uscita di
+ * sempre: scansionare un altro prodotto.
+ */
+function NameNeeded({
+  title,
+  description,
+  onName,
+  onReset,
+  retryLabel,
+}: {
+  readonly title: string;
+  readonly description: string;
+  readonly onName: (query: string) => void;
+  readonly onReset: () => void;
+  readonly retryLabel: string;
+}) {
+  const { control, onSubmit } = useLookupNameForm(onName);
+
+  return (
+    <EmptyState
+      title={title}
+      description={description}
+      action={
+        <View style={styles.nameForm}>
+          <Controller
+            control={control}
+            name="query"
+            render={({ field, fieldState }) => (
+              <TextField
+                label={it.lookup.nameNeeded.fieldLabel}
+                placeholder={it.lookup.nameNeeded.fieldPlaceholder}
+                value={field.value}
+                onChange={field.onChange}
+                isInvalid={fieldState.invalid}
+                {...(fieldState.error?.message === undefined
+                  ? {}
+                  : { errorMessage: fieldState.error.message })}
+              />
+            )}
+          />
+          <Button
+            variant="primary"
+            onPress={() => {
+              void onSubmit();
+            }}
+          >
+            {it.lookup.nameNeeded.submit}
+          </Button>
+          <Button variant="secondary" onPress={onReset}>
+            {retryLabel}
+          </Button>
+        </View>
+      }
+    />
+  );
 }
 
 /**
@@ -311,4 +395,5 @@ const styles = StyleSheet.create({
   waiting: { gap: spacing.md, alignItems: "center" },
   list: { gap: spacing.sm },
   candidate: { gap: spacing.sm },
+  nameForm: { gap: spacing.md, alignSelf: "stretch" },
 });

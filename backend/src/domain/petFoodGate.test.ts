@@ -27,7 +27,7 @@ const OPFF_ANSWERS = {
   "composizione in italiano, pannello completo": {
     status: "success",
     product: {
-      code: "8012345678903",
+      code: "8012345678907",
       product_name: "Adult Chicken & Rice",
       brands: "Buona Crocchetta",
       categories_tags: ["en:dog-food", "en:dry-dog-food"],

@@ -19,7 +19,7 @@ import type {
 export const A_PRODUCT_ID = "prd-buona-crocchetta-adult";
 
 /** The barcode printed on its package: the one the scanner reads. */
-export const A_BARCODE = "8012345678903";
+export const A_BARCODE = "8012345678907";
 
 const MANUFACTURER_SOURCE: SourceRef = {
   url: "https://buonacrocchetta.example/adult-chicken-rice",
@@ -98,7 +98,7 @@ export function aBetterProduct(overrides: Partial<Product> = {}): Product {
     id: A_BETTER_PRODUCT_ID,
     brand: "Ottima Crocchetta",
     name: "Adult Salmon",
-    barcode: "8012345678910",
+    barcode: "8012345678914",
     ...overrides,
   });
 }

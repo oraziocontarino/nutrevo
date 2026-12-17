@@ -19,7 +19,7 @@ import { signIn } from "../test/auth.js";
 import { startTestApp, type TestApp } from "../test/app.js";
 
 /** A barcode of a real box that this project has never heard of. */
-const UNKNOWN_BARCODE = "4056489123456";
+const UNKNOWN_BARCODE = "4056489123453";
 
 let harness: TestApp;
 
@@ -58,7 +58,7 @@ describe("createLookup without an AI provider", () => {
   it("still serves a catalogued product with its own evaluation", async () => {
     const caller = await signIn(harness.app);
     const product = await harness.app.repositories.products.insert(
-      aProduct({ barcode: "8012345678903" }),
+      aProduct({ barcode: "8012345678907" }),
     );
     const stored = await harness.app.repositories.evaluations.insert(
       anEvaluation(product.id, product),
@@ -68,7 +68,7 @@ describe("createLookup without an AI provider", () => {
       method: "POST",
       url: "/api/lookups",
       headers: caller.headers,
-      payload: { barcode: "8012345678903" },
+      payload: { barcode: "8012345678907" },
     });
 
     expect(response.statusCode).toBe(201);
@@ -86,14 +86,14 @@ describe("createLookup without an AI provider", () => {
     // A product in the catalogue that has never been judged: the one place where
     // `writeRationale` is reachable without the AI having searched anything.
     const product = await harness.app.repositories.products.insert(
-      aProduct({ barcode: "8012345678903" }),
+      aProduct({ barcode: "8012345678907" }),
     );
 
     const response = await harness.app.inject({
       method: "POST",
       url: "/api/lookups",
       headers: caller.headers,
-      payload: { barcode: "8012345678903" },
+      payload: { barcode: "8012345678907" },
     });
 
     expect(response.statusCode).toBe(201);

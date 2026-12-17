@@ -62,7 +62,7 @@ describe("the border between _id and id", () => {
 
 describe("upsertByIdentity", () => {
   it("writes one product however many times it is run", async () => {
-    const product = aProduct({ barcode: "8012345678903" });
+    const product = aProduct({ barcode: "8012345678907" });
 
     const first = await products.upsertByIdentity(product);
     const second = await products.upsertByIdentity(product);
@@ -137,10 +137,10 @@ describe("list", () => {
 describe("byBarcode", () => {
   it("finds the product a scan landed on", async () => {
     const stored = await products.insert(
-      aProduct({ barcode: "8012345678903" }),
+      aProduct({ barcode: "8012345678907" }),
     );
 
-    await expect(products.byBarcode("8012345678903")).resolves.toMatchObject({
+    await expect(products.byBarcode("8012345678907")).resolves.toMatchObject({
       id: stored.id,
     });
     await expect(products.byBarcode("0000000000000")).resolves.toBeNull();

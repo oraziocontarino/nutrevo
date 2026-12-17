@@ -237,7 +237,7 @@ describe("the log of a scan", () => {
       });
 
       const result = await service.createLookup(caller.user, {
-        barcode: "4056489123456",
+        barcode: "4056489123453",
       });
       expect(result.status).toBe("not_found");
 

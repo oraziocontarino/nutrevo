@@ -148,6 +148,10 @@ export function createPageExtractor(
     /** The ledger of the model. Required: see `DiscoveryChainOptions`. */
     readonly aiCalls: AiCallRepository;
     readonly onLedgerError?: (error: unknown) => void;
+    readonly log?: (
+      message: string,
+      detail?: Readonly<Record<string, unknown>>,
+    ) => void;
   },
 ): RecipeFromPage | null {
   const { baseUrl, model, apiKey } = config.ai;
@@ -175,6 +179,9 @@ export function createPageExtractor(
           ...(report.httpStatus === undefined
             ? {}
             : { httpStatus: report.httpStatus }),
+          ...(report.rejectedFields === undefined
+            ? {}
+            : { rejectedFields: report.rejectedFields }),
           ...(report.costUsd === undefined ? {} : { costUsd: report.costUsd }),
         });
       } catch (error) {
@@ -185,6 +192,7 @@ export function createPageExtractor(
       ? {}
       : { fetchImpl: options.fetchImpl }),
     ...(options.onCost === undefined ? {} : { onCost: options.onCost }),
+    ...(options.log === undefined ? {} : { log: options.log }),
   });
 }
 
@@ -223,6 +231,7 @@ export function createDiscoveryChain(
       ...ledgerError,
       ...(fetchImpl === undefined ? {} : { fetchImpl }),
       ...(options.onCost === undefined ? {} : { onCost: options.onCost }),
+      ...(options.log === undefined ? {} : { log: options.log }),
     }),
     ...(fetchImpl === undefined ? {} : { fetchImpl }),
     ...(options.log === undefined ? {} : { log: options.log }),
