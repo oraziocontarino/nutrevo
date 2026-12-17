@@ -372,11 +372,18 @@ export type Problem = {
   /** URI reference that identifies the problem type */
   type: string;
 };
+export type ValidationMessageParams = {
+  maximum?: number;
+  minimum?: number;
+};
 export type ValidationIssue = {
   /** Machine readable reason: the Zod issue code or a domain rule */
   code: string;
-  /** Message to show next to the field */
-  message: string;
+  /** English, written by Zod, for a log and for a developer. NEVER shown to a person: the sentence comes from `key` through the dictionary of the client. */
+  debugMessage: string;
+  /** Stable key of the message to show under the field, from `VALIDATION_MESSAGE_KEYS`. The sentence is the client's. A key the client does not know becomes a generic one. */
+  key: string;
+  params: ValidationMessageParams;
   /** Dotted path of the field at fault, empty when the whole body is at fault. This is what a form passes to `setError`. */
   path: string;
 };

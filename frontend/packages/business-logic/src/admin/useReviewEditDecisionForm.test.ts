@@ -117,7 +117,10 @@ describe("useReviewEditDecisionForm", () => {
               {
                 path: "reason",
                 code: "too_small",
-                message: "Scrivi il motivo in almeno 10 caratteri",
+                key: "string.tooShort",
+                params: { minimum: 10 },
+                debugMessage:
+                  "Too small: expected string to have >=10 characters",
               },
             ],
           })
@@ -138,7 +141,7 @@ describe("useReviewEditDecisionForm", () => {
 
     await waitFor(() => {
       expect(result.current.form.formState.errors.reason?.message).toBe(
-        "Scrivi il motivo in almeno 10 caratteri",
+        "string.tooShort|minimum=10",
       );
     });
     // A refused rejection is not a done one: the dialog has to stay open.

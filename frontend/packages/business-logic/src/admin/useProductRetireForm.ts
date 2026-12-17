@@ -11,7 +11,6 @@
  * two; it is the other hook's state, untouched.
  */
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   RetireProductRequestSchema,
   type RetireProductRequest,
@@ -22,6 +21,7 @@ import {
   type ProductRetirement,
   type ProductRetirementOptions,
 } from "./useProductRetirement.js";
+import { contractResolver } from "../forms/contractResolver.js";
 
 export type ProductRetireFormOptions = ProductRetirementOptions;
 
@@ -36,7 +36,7 @@ export function useProductRetireForm(
 
   const { control, handleSubmit, formState, reset } =
     useForm<RetireProductRequest>({
-      resolver: zodResolver(RetireProductRequestSchema),
+      resolver: contractResolver(RetireProductRequestSchema),
       mode: "onBlur",
       defaultValues: { reason: "" },
     });

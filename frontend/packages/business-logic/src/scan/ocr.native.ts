@@ -50,7 +50,24 @@
  * The signature, the callers and every test above this file stay exactly as they
  * are — which is the point of the file pair.
  */
-import type { RecognizeText, StopRecognizer } from "./ocrContract.js";
+import type {
+  PrepareRecognizer,
+  RecognizeText,
+  StopRecognizer,
+} from "./ocrContract.js";
+
+/**
+ * `absent`, and that word is chosen carefully.
+ *
+ * Not `unavailable`: nothing here was asked for and failed. There is no reader on
+ * this platform yet, so the viewfinder says nothing at all about reading — the
+ * barcode path is whole without it, and a line apologising for a feature that was
+ * never promised is us telling the reader about our own plans.
+ *
+ * On the day ML Kit is wired in, this returns `ready` and nothing above it
+ * changes.
+ */
+export const prepareRecognizer: PrepareRecognizer = async () => "absent";
 
 /**
  * Always `null`, for now: see the note above.

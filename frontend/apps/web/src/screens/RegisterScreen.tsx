@@ -23,7 +23,7 @@ import {
   useRegisterForm,
   useSession,
 } from "@nutrevo/business-logic";
-import { it } from "../i18n/it";
+import { it, translate } from "../i18n/it";
 import { paths } from "../app/paths";
 import { OAuthProviderButtons } from "../components/OAuthProviderButtons";
 import { ScreenHeader } from "../components/ProductCard";
@@ -83,8 +83,8 @@ export function RegisterScreen() {
             const message =
               source === undefined
                 ? undefined
-                : source.kind === "message"
-                  ? source.message
+                : source.kind === "validation"
+                  ? translate.validation(source.key, source.params)
                   : it.register.emailTaken;
             return (
               <TextField
@@ -124,8 +124,13 @@ export function RegisterScreen() {
                 onChange={field.onChange}
                 isRequired
                 isInvalid={fieldState.invalid}
-                {...(source?.kind === "message"
-                  ? { errorMessage: source.message }
+                {...(source?.kind === "validation"
+                  ? {
+                      errorMessage: translate.validation(
+                        source.key,
+                        source.params,
+                      ),
+                    }
                   : {})}
               />
             );
@@ -149,8 +154,13 @@ export function RegisterScreen() {
                 onChange={field.onChange}
                 isRequired
                 isInvalid={fieldState.invalid}
-                {...(source?.kind === "message"
-                  ? { errorMessage: source.message }
+                {...(source?.kind === "validation"
+                  ? {
+                      errorMessage: translate.validation(
+                        source.key,
+                        source.params,
+                      ),
+                    }
                   : {})}
               />
             );

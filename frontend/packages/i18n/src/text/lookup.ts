@@ -29,9 +29,13 @@ export const lookup = {
   resolvedTitle: "Prodotto trovato",
   resolvedDescription: "Abbiamo la ricetta e la valutazione.",
   openProduct: "Apri la scheda",
-  candidatesTitle: "Quale di questi è il tuo prodotto?",
-  candidatesDescription:
-    "Non siamo sicuri: scegli il prodotto giusto fra questi.",
+  /*
+   * Il titolo e la riga sotto non stanno più qui ma in
+   * `lookupCandidatesTitle`/`lookupCandidatesDescription`, in fondo a questo
+   * file: da quando solo un codice a barre è una certezza, i candidati possono
+   * essere uno solo, e «Quale di questi» sopra un elenco di uno sembra un
+   * difetto.
+   */
   candidatesListLabel: "Prodotti proposti",
   chooseCandidate: "È questo",
   candidateSource: "Pagina di origine",
@@ -152,3 +156,33 @@ export const lookup = {
     },
   },
 } as const;
+
+/**
+ * La domanda sopra i candidati, che cambia quando il candidato è uno solo.
+ *
+ * Serve perché è cambiata la regola, non la grafica. Da quando **solo un codice a
+ * barre è una certezza**, un prodotto riconosciuto dal nome scritto o letto sul
+ * fronte della confezione arriva sempre come proposta — anche quando ne esiste una
+ * sola e combacia parola per parola. «Quale di questi è il tuo prodotto?» sopra un
+ * elenco di uno sembra un difetto; «È questo il prodotto che cerchi?» è la stessa
+ * domanda, fatta bene.
+ */
+export function lookupCandidatesTitle(count: number): string {
+  return count === 1
+    ? "\u00c8 questo il prodotto che cerchi?"
+    : "Quale di questi \u00e8 il tuo prodotto?";
+}
+
+/**
+ * La riga sotto la domanda.
+ *
+ * Al singolare dice **anche** la via d'uscita, e non è una ripetizione del bottone
+ * «Non è tra questi»: con tre proposte si vede da sé che c'è da scegliere, con una
+ * sola chi legge ha bisogno di sapere che dire di no non è un vicolo cieco ma
+ * un'altra ricerca.
+ */
+export function lookupCandidatesDescription(count: number): string {
+  return count === 1
+    ? "L'abbiamo riconosciuto dalle parole sulla confezione, quindi potremmo sbagliarci. Se non \u00e8 lui, cerchiamo ancora."
+    : "Non siamo sicuri: scegli il prodotto giusto fra questi.";
+}

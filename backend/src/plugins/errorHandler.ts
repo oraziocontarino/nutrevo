@@ -17,6 +17,8 @@ import {
   problemTypeOf,
   type Problem,
   type ProblemCode,
+  validationIssue,
+  validationMessageOf,
   type ValidationIssue,
   type ValidationProblem,
 } from "@nutrevo/contracts";
@@ -248,6 +250,66 @@ function problemBody(
   return detail === undefined ? body : { ...body, detail };
 }
 
+/** A number read off a bag of unknown values, or nothing when it is not one. */
+function numberFrom(
+  bag: Record<string, unknown>,
+  name: string,
+): number | undefined {
+  const value = bag[name];
+  return typeof value === "number" ? value : undefined;
+}
+
+/** A string read off a bag of unknown values, or nothing when it is not one. */
+function stringFrom(
+  bag: Record<string, unknown>,
+  name: string,
+): string | undefined {
+  const value = bag[name];
+  return typeof value === "string" ? value : undefined;
+}
+
+/**
+ * One refused field, with the **key** the client words and the English for the log.
+ *
+ * Fastify hands the rest of the Zod issue over in `params` — `origin`, `format`,
+ * the bound — which is exactly what `validationMessageOf` of the contract reads to
+ * name the message. The same function runs in the browser's resolver, so the same
+ * rule broken on the two sides cannot give two different sentences.
+ */
+function validationIssueOf(
+  path: string,
+  code: string,
+  params: Record<string, unknown>,
+  debugMessage: string | undefined,
+): ValidationIssue {
+  const message = validationMessageOf({
+    code,
+    origin: stringFrom(params, "origin"),
+    format: stringFrom(params, "format"),
+    expected: stringFrom(params, "expected"),
+    minimum: numberFrom(params, "minimum"),
+    maximum: numberFrom(params, "maximum"),
+    inclusive:
+      typeof params["inclusive"] === "boolean"
+        ? params["inclusive"]
+        : undefined,
+    message: debugMessage,
+  });
+
+  return validationIssue({
+    path,
+    code,
+    key: message.key,
+    params: message.params,
+    // Zod's own English. It travels so a log can say what really happened, and no
+    // client ever shows it: the words come from `key`.
+    debugMessage:
+      debugMessage === undefined || debugMessage === ""
+        ? "The value is not valid"
+        : debugMessage,
+  });
+}
+
 /** The 422 body, which also says which fields are wrong. */
 function validationProblemBody(
   request: FastifyRequest,
@@ -309,11 +371,14 @@ export function toProblemAnswer(
   traceId: string,
 ): ProblemAnswer {
   if (hasZodFastifySchemaValidationErrors(error)) {
-    const issues: ValidationIssue[] = error.validation.map((issue) => ({
-      path: dottedPathOf(issue.instancePath),
-      code: issue.keyword,
-      message: issue.message ?? "The value is not valid",
-    }));
+    const issues: ValidationIssue[] = error.validation.map((issue) =>
+      validationIssueOf(
+        dottedPathOf(issue.instancePath),
+        issue.keyword,
+        issue.params,
+        issue.message,
+      ),
+    );
 
     // A request that fails validation with no issue at all would make an invalid
     // `ValidationProblem`, whose `issues` has at least one entry.
@@ -321,11 +386,12 @@ export function toProblemAnswer(
       issues.length > 0
         ? issues
         : [
-            {
+            validationIssue({
               path: "",
               code: "invalid_request",
-              message: "The request is not valid",
-            },
+              key: "value.invalid",
+              debugMessage: "The request is not valid",
+            }),
           ];
 
     return {
@@ -395,7 +461,12 @@ export function toProblemAnswer(
       return {
         status,
         body: validationProblemBody(request, traceId, [
-          { path: "", code: "invalid_body", message: "The body is not valid" },
+          validationIssue({
+            path: "",
+            code: "invalid_body",
+            key: "value.invalid",
+            debugMessage: "The body is not valid",
+          }),
         ]),
         logDetail: undefined,
       };

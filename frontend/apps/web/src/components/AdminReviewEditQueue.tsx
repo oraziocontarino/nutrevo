@@ -36,6 +36,7 @@ import { formatDateTime, formatNumber, it, translate } from "../i18n/it";
 import { paths } from "../app/paths";
 import "../screens/screens.css";
 import "../screens/ProductScreen.css";
+import { fieldMessageProps } from "../i18n/fieldMessage";
 
 export function AdminReviewEditQueue() {
   const { items, approve, pendingIds, isLoading } = useAdminReviewEditQueue();
@@ -235,9 +236,7 @@ function RejectDialog({
               onChange={field.onChange}
               isRequired
               isInvalid={fieldState.invalid}
-              {...(fieldState.error?.message === undefined
-                ? {}
-                : { errorMessage: fieldState.error.message })}
+              {...fieldMessageProps(fieldState.error)}
             />
           )}
         />

@@ -80,3 +80,42 @@ export function scanSearchForReading(
 
   return `Cerca \u00ab${words}\u00bb`;
 }
+
+/**
+ * Le righe nel mirino: che cosa sta succedendo, una frase per volta.
+ *
+ * Sono nate da un guasto preciso. Qualcuno ha inquadrato il fronte di una lattina
+ * e **non è successo niente**: nessuna lettura, nessuna frase, niente che
+ * distinguesse «sto lavorando» da «sono rotto». Le soglie rifiutavano ogni
+ * fotogramma per un motivo che il programma conosceva benissimo e non diceva a
+ * nessuno.
+ *
+ * Le regole a cui obbediscono queste parole:
+ *
+ *  - **brevissime**, perché si leggono sopra un'immagine in movimento, con una
+ *    mano occupata a tenere una scatola;
+ *  - **dicono cosa fare**, non cosa abbiamo misurato: «avvicinati», non «contrasto
+ *    insufficiente»;
+ *  - **nessun codice d'errore**, mai, nemmeno nel caso brutto;
+ *  - **non promettono niente che non stia succedendo**: `unavailable` dice che
+ *    oggi la lettura del fronte non parte, e non inventa una causa — chi legge
+ *    non può sapere se è la rete, il browser o noi, e nemmeno noi lo sappiamo da
+ *    qui. Il codice a barre continua a funzionare, e la frase lo dice, perché è
+ *    l'unica cosa utile che resta da dire.
+ *
+ * Le chiavi sono quelle di `ViewfinderStatus` in `@nutrevo/business-logic`: è la
+ * app a cucire le due cose, perché `i18n` è una foglia e non conosce gli hook.
+ * Una chiave che manca qui ferma il typecheck della app, che è esattamente il
+ * posto in cui ci si accorge.
+ */
+export const scanViewfinder = {
+  /** Non c'è niente da dire: nessuna riga si disegna. */
+  idle: null,
+  preparing: "Sto preparando il lettore…",
+  unavailable:
+    "La lettura della confezione non parte. Il codice a barre funziona lo stesso.",
+  too_dark: "Troppo buio",
+  move_closer: "Avvicinati alla confezione",
+  hold_still: "Tieni fermo",
+  reading: "Sto leggendo…",
+} as const;

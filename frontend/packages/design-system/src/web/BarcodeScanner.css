@@ -103,3 +103,18 @@
      it legible on a pale label. */
   text-shadow: 0 1px 3px var(--nv-color-camera-veil);
 }
+
+/* What is happening, over the window rather than under it: the hint stays where
+   the reader learned to find it, and the status appears above it instead of
+   replacing it. Over a photograph, so the same shadow keeps it legible. */
+.nv-BarcodeScanner-status {
+  position: absolute;
+  inset-inline: var(--nv-space-lg);
+  inset-block-start: var(--nv-space-lg);
+  margin: var(--nv-space-none);
+  color: var(--nv-color-on-camera);
+  font-size: var(--nv-type-size-sm);
+  font-weight: var(--nv-type-weight-medium);
+  text-align: center;
+  text-shadow: 0 1px 3px var(--nv-color-camera-veil);
+}

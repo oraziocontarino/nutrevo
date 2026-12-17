@@ -23,6 +23,7 @@ import { it } from "../i18n/it";
 import type { RootStackParamList } from "../shell/routes";
 import { LookupPanel } from "../components/LookupPanel";
 import { Screen, ScreenHeader } from "../components/Screen";
+import { fieldMessageProps } from "../i18n/fieldMessage";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Lookup">;
 
@@ -54,9 +55,7 @@ export function LookupScreen({ route }: Props) {
                 value={field.value ?? ""}
                 onChange={field.onChange}
                 isInvalid={fieldState.invalid}
-                {...(fieldState.error?.message === undefined
-                  ? {}
-                  : { errorMessage: fieldState.error.message })}
+                {...fieldMessageProps(fieldState.error)}
               />
             )}
           />
@@ -71,9 +70,7 @@ export function LookupScreen({ route }: Props) {
                 value={field.value ?? ""}
                 onChange={field.onChange}
                 isInvalid={fieldState.invalid}
-                {...(fieldState.error?.message === undefined
-                  ? {}
-                  : { errorMessage: fieldState.error.message })}
+                {...fieldMessageProps(fieldState.error)}
               />
             )}
           />
@@ -91,9 +88,7 @@ export function LookupScreen({ route }: Props) {
                   field.onChange(key ?? undefined);
                 }}
                 isInvalid={fieldState.invalid}
-                {...(fieldState.error?.message === undefined
-                  ? {}
-                  : { errorMessage: fieldState.error.message })}
+                {...fieldMessageProps(fieldState.error)}
               />
             )}
           />

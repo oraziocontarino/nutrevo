@@ -17,7 +17,6 @@
  */
 import { useCallback, useState } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   parseRequestBody,
   useSetProductReportStatusMutation,
@@ -30,6 +29,7 @@ import {
 } from "@nutrevo/contracts";
 import { applyValidationProblem } from "../forms/applyValidationProblem.js";
 import { snapshotFormState } from "../forms/formStateSnapshot.js";
+import { contractResolver } from "../forms/contractResolver.js";
 
 export interface ProductReportDecisionFormOptions {
   onDone?: () => void;
@@ -53,7 +53,7 @@ export function useProductReportDecisionForm(
 
   const { control, handleSubmit, formState, setError, setValue, reset } =
     useForm<UpdateProductReportStatusRequest>({
-      resolver: zodResolver(UpdateProductReportStatusRequestSchema),
+      resolver: contractResolver(UpdateProductReportStatusRequestSchema),
       mode: "onBlur",
       defaultValues: { status: "resolved", note: "" },
     });

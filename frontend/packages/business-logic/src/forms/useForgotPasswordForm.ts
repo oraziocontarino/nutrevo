@@ -8,7 +8,6 @@
  * therefore not «the address exists»: it is «the request was taken».
  */
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   parseRequestBody,
   useRequestPasswordResetMutation,
@@ -19,6 +18,7 @@ import {
 } from "@nutrevo/contracts";
 import { applyValidationProblem } from "./applyValidationProblem.js";
 import { snapshotFormState } from "./formStateSnapshot.js";
+import { contractResolver } from "./contractResolver.js";
 
 export interface ForgotPasswordFormOptions {
   onDone?: () => void;
@@ -30,7 +30,7 @@ export function useForgotPasswordForm(options: ForgotPasswordFormOptions = {}) {
 
   const { control, handleSubmit, formState, setError } =
     useForm<RequestPasswordResetRequest>({
-      resolver: zodResolver(RequestPasswordResetRequestSchema),
+      resolver: contractResolver(RequestPasswordResetRequestSchema),
       mode: "onBlur",
       defaultValues: { email: "" },
     });

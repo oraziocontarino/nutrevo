@@ -135,7 +135,10 @@ describe("not found at all: «non l'abbiamo trovato»", () => {
           throw new AppError("ai_invalid_response");
         },
       }),
-      { query: "Marca Prodotto" },
+      // By code, and it has to be: only a barcode identifies a product, so only
+      // a barcode gets as far as an extraction. A name is a proposal and stops
+      // at `candidates` (`services/catalogueSearch.ts`).
+      { barcode: "4056489123453" },
     );
 
     expect(status).toBe(201);
@@ -183,7 +186,10 @@ describe("found, but not pet food: «non ci sembra un alimento per cani o gatti�
           analyticalConstituents: { basis: "per_100g" },
         }),
       }),
-      { query: "Marca Prodotto" },
+      // By code, and it has to be: only a barcode identifies a product, so only
+      // a barcode gets as far as an extraction. A name is a proposal and stops
+      // at `candidates` (`services/catalogueSearch.ts`).
+      { barcode: "4056489123453" },
     );
 
     expect(status).toBe(201);
@@ -202,7 +208,10 @@ describe("found: the sheet", () => {
         searchProduct: async () => [CANDIDATE],
         extractRecipe: async () => real,
       }),
-      { query: "Marca Prodotto" },
+      // By code, and it has to be: only a barcode identifies a product, so only
+      // a barcode gets as far as an extraction. A name is a proposal and stops
+      // at `candidates` (`services/catalogueSearch.ts`).
+      { barcode: "4056489123453" },
     );
 
     expect(status).toBe(201);

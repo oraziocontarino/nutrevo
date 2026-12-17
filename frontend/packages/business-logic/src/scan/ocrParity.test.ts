@@ -53,13 +53,24 @@ describe("the two optical readers are one interface", () => {
     // name added to `OcrImplementation` without a line here is caught by
     // `satisfies` above; a name added to the modules without being in the
     // contract is caught right here.
-    expect(exportsOf(web)).toEqual(["recognizeText", "stopRecognizer"]);
+    expect(exportsOf(web)).toEqual([
+      "prepareRecognizer",
+      "recognizeText",
+      "stopRecognizer",
+    ]);
   });
 
   it("answers null rather than throwing when there is nothing to read", async () => {
     // The promise both sides make, and the one the shared logic is written
     // against: an unreadable frame is the ordinary case, not an exception.
     await expect(native.recognizeText("data:,")).resolves.toBeNull();
+  });
+
+  it("lets both sides say whether they have a reader at all", async () => {
+    // The phone has none yet and says `absent`; the browser has one and either
+    // brings it or says `unavailable`. What neither may do is answer nothing and
+    // leave the viewfinder guessing.
+    await expect(native.prepareRecognizer()).resolves.toBe("absent");
   });
 
   it("lets both sides be told to stop when they are holding nothing", async () => {

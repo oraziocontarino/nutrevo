@@ -11,7 +11,6 @@
  */
 import { useCallback } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
   CreateLookupRequestSchema,
@@ -24,6 +23,7 @@ import {
 } from "../lookup/useProductLookup.js";
 import type { LookupState } from "../lookup/lookupState.js";
 import { snapshotFormState } from "./formStateSnapshot.js";
+import { contractResolver } from "./contractResolver.js";
 
 /** What the inputs hold: two texts and a choice, all of them possibly empty. */
 export interface ProductLookupFormValues {
@@ -71,7 +71,7 @@ export function useProductLookupForm() {
     unknown,
     CreateLookupRequest
   >({
-    resolver: zodResolver(ProductLookupFormSchema),
+    resolver: contractResolver(ProductLookupFormSchema),
     mode: "onBlur",
     defaultValues: { query: "", barcode: "" },
   });

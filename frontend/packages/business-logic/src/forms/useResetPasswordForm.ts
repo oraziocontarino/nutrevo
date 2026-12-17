@@ -15,7 +15,6 @@
  * — «il collegamento non è più valido, chiedine un altro» — is the app's.
  */
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   normalizeApiError,
   parseRequestBody,
@@ -29,6 +28,7 @@ import {
 import { useSessionOpener } from "../session/useSessionOpener.js";
 import { applyValidationProblem } from "./applyValidationProblem.js";
 import { snapshotFormState } from "./formStateSnapshot.js";
+import { contractResolver } from "./contractResolver.js";
 
 /** What the page says instead of putting a message under an input. */
 export type ResetPasswordFailure =
@@ -47,7 +47,7 @@ export function useResetPasswordForm(
 
   const { control, handleSubmit, formState, setError, reset } =
     useForm<ResetPasswordRequest>({
-      resolver: zodResolver(ResetPasswordRequestSchema),
+      resolver: contractResolver(ResetPasswordRequestSchema),
       mode: "onBlur",
       // The token is a value of the form, not a field of it: the screen draws no input
       // for it, and the schema of the contract validates it along with the password.

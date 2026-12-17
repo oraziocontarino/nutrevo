@@ -1,0 +1,73 @@
+/**
+ * What the viewfinder says, and when.
+ *
+ * The rule under every case here: the line describes **what is happening**, never
+ * the machinery and never a fault the reader cannot act on. «Avvicinati» is a
+ * thing to do; «no_contrast» is a thing we measured.
+ */
+import { describe, expect, it } from "vitest";
+import { viewfinderStatus } from "./viewfinderStatus.js";
+
+const base = {
+  enabled: true,
+  reader: "ready",
+  isReading: false,
+  frame: null,
+} as const;
+
+describe("viewfinderStatus", () => {
+  it("says nothing where this installation cannot read at all", () => {
+    // Not a fault, so not a sentence: a feature an installation does not have is
+    // not something to apologise for in a viewfinder.
+    expect(viewfinderStatus({ ...base, enabled: false })).toBe("idle");
+    expect(viewfinderStatus({ ...base, reader: "absent" })).toBe("idle");
+  });
+
+  it("says the reader is being got ready while it is being downloaded", () => {
+    expect(viewfinderStatus({ ...base, reader: "preparing" })).toBe(
+      "preparing",
+    );
+  });
+
+  it("says so out loud when the reader did not load", () => {
+    // The silence this replaces is the defect: the reader failed to download, the
+    // screen said nothing, and nobody — reader or author — could tell that from
+    // «it is working».
+    expect(viewfinderStatus({ ...base, reader: "unavailable" })).toBe(
+      "unavailable",
+    );
+  });
+
+  it("asks for more light when the frame is too dark", () => {
+    expect(viewfinderStatus({ ...base, frame: "too_dark" })).toBe("too_dark");
+  });
+
+  it("asks the reader to come closer when there is nothing in the frame", () => {
+    expect(viewfinderStatus({ ...base, frame: "no_contrast" })).toBe(
+      "move_closer",
+    );
+  });
+
+  it("asks for a steady hand while the framing is moving", () => {
+    expect(viewfinderStatus({ ...base, frame: "moving" })).toBe("hold_still");
+  });
+
+  it("says it is reading, both while the frame is still and while a call is out", () => {
+    expect(viewfinderStatus({ ...base, frame: "still" })).toBe("reading");
+    expect(viewfinderStatus({ ...base, isReading: true })).toBe("reading");
+  });
+
+  it("puts the reader being got ready above the reading it is being got ready for", () => {
+    // Both are true on the first still frame. «Sto preparando il lettore» is the
+    // one that explains the wait; «sto leggendo» would promise a reading that has
+    // not begun.
+    expect(
+      viewfinderStatus({
+        ...base,
+        reader: "preparing",
+        isReading: true,
+        frame: "still",
+      }),
+    ).toBe("preparing");
+  });
+});

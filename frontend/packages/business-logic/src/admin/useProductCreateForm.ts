@@ -32,7 +32,6 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useForm, useWatch, type Resolver } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   normalizeApiError,
   parseRequestBody,
@@ -63,6 +62,7 @@ import {
 } from "./productCreate.js";
 import { useCapabilities } from "../capabilities/useCapabilities.js";
 import type { ScoreSnapshot } from "./productEdit.js";
+import { contractResolver } from "../forms/contractResolver.js";
 
 export interface ProductCreateFormOptions {
   /** Where the draft is put away. Absent: nothing is kept between openings. */
@@ -149,7 +149,9 @@ export function useProductCreateForm(options: ProductCreateFormOptions = {}) {
    * the ready draft, and what `handleSubmit` hands to `onSubmit` is that draft.
    */
   const resolver: Resolver<ProductDraftValues> = useMemo(() => {
-    const base = zodResolver(CreateProductRequestSchema);
+    const base = contractResolver<ProductDraftValues>(
+      CreateProductRequestSchema,
+    );
     return (values, context, resolverOptions) =>
       base(readyDraft(values), context, resolverOptions);
   }, []);

@@ -17,13 +17,10 @@ export { z };
  * The public identifier of a resource. Mongo's `_id` never leaves the backend as it is:
  * the repository maps it onto `id`.
  */
-export const IdSchema = z
-  .string()
-  .min(1, "The identifier is required")
-  .openapi("Id", {
-    description: "Public identifier of a resource",
-    example: "6710f2b1c8a4e2b9d1f0a3c7",
-  });
+export const IdSchema = z.string().min(1).openapi("Id", {
+  description: "Public identifier of a resource",
+  example: "6710f2b1c8a4e2b9d1f0a3c7",
+});
 
 export type Id = z.infer<typeof IdSchema>;
 
@@ -32,7 +29,7 @@ export type Id = z.infer<typeof IdSchema>;
  * Dates never travel as `Date`: a `Date` is born later, inside the consumer.
  */
 export const IsoDateTimeSchema = z.iso
-  .datetime({ offset: true, message: "The date must be an ISO 8601 date time" })
+  .datetime({ offset: true })
   .openapi("IsoDateTime", {
     description: "Instant as an ISO 8601 date time string",
     example: "2026-03-14T08:00:00.000Z",
@@ -54,15 +51,15 @@ export const PaginationQuerySchema = z
   .object({
     page: z.coerce
       .number()
-      .int("The page must be a whole number")
-      .min(1, "The page starts from 1")
+      .int()
+      .min(1)
       .default(1)
       .openapi({ description: "Page to read, starting from 1", example: 1 }),
     pageSize: z.coerce
       .number()
-      .int("The page size must be a whole number")
-      .min(1, "A page holds at least 1 item")
-      .max(MAX_PAGE_SIZE, `A page holds at most ${String(MAX_PAGE_SIZE)} items`)
+      .int()
+      .min(1)
+      .max(MAX_PAGE_SIZE)
       .default(DEFAULT_PAGE_SIZE)
       .openapi({
         description: "How many items the page holds",

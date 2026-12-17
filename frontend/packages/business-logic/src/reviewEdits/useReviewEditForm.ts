@@ -12,7 +12,6 @@
  */
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   parseRequestBody,
   useSubmitReviewEditMutation,
@@ -23,6 +22,7 @@ import {
 } from "@nutrevo/contracts";
 import { applyValidationProblem } from "../forms/applyValidationProblem.js";
 import { snapshotFormState } from "../forms/formStateSnapshot.js";
+import { contractResolver } from "../forms/contractResolver.js";
 
 export interface ReviewEditFormOptions {
   onDone?: () => void;
@@ -54,7 +54,7 @@ export function useReviewEditForm(
 
   const { control, handleSubmit, formState, setError, setValue, reset } =
     useForm<SubmitReviewEditRequest>({
-      resolver: zodResolver(SubmitReviewEditRequestSchema),
+      resolver: contractResolver(SubmitReviewEditRequestSchema),
       mode: "onBlur",
       defaultValues: { rationale: "", changes: [] },
     });

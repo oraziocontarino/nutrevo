@@ -35,9 +35,14 @@ import {
 } from "@nutrevo/business-logic";
 import type { LookupOrigin, LookupState } from "@nutrevo/business-logic";
 import type { ProductCandidate } from "@nutrevo/contracts";
+import {
+  lookupCandidatesDescription,
+  lookupCandidatesTitle,
+} from "@nutrevo/i18n";
 import { it } from "../i18n/it";
 import { useAppNavigation } from "../shell/routes";
 import { Paragraph, Section } from "./Screen";
+import { fieldMessageProps } from "../i18n/fieldMessage";
 
 export type LookupPanelProps = {
   readonly state: LookupState;
@@ -227,9 +232,7 @@ function NameNeeded({
                 value={field.value}
                 onChange={field.onChange}
                 isInvalid={fieldState.invalid}
-                {...(fieldState.error?.message === undefined
-                  ? {}
-                  : { errorMessage: fieldState.error.message })}
+                {...fieldMessageProps(fieldState.error)}
               />
             )}
           />
@@ -316,8 +319,12 @@ function CandidateChoice({
 
   return (
     <View style={styles.panel}>
-      <Section title={it.lookup.candidatesTitle}>
-        <Paragraph tone="muted">{it.lookup.candidatesDescription}</Paragraph>
+      <Section title={lookupCandidatesTitle(candidates.length)}>
+        {/* Vedi il gemello web: con un candidato solo la domanda è «È questo il
+            prodotto che cerchi?», e la riga sotto dice la via d'uscita. */}
+        <Paragraph tone="muted">
+          {lookupCandidatesDescription(candidates.length)}
+        </Paragraph>
         <View
           accessibilityRole="list"
           accessibilityLabel={it.lookup.candidatesListLabel}

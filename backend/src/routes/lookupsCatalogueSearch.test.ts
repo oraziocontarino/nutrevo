@@ -126,15 +126,24 @@ describe("a search by text", () => {
     expect(await traces()).toStrictEqual(before);
   });
 
-  it("resolves when one product matches and brand and name are both typed", async () => {
+  it("asks even when one product matches and brand and name are both typed", async () => {
+    // The rule this reverses, and why. Naming a product in full used to be
+    // treated as naming *that* product, and it is not: there is one catalogue
+    // behind a search and several hundred thousand tins in the world, so «the
+    // only one we have that is called this» is a fact about us, not about the
+    // tin in somebody's hand. Only a barcode identifies a tin. Everything else
+    // — a name typed, a photograph, a reading off the front — is a proposal, and
+    // a proposal is shown and confirmed.
     const id = await stock("Acme", "Manzo Adult");
     await stock("Altra", "Pollo Senior");
 
     const { result } = await ask("acme  MANZO adult");
 
-    expect(result.status).toBe("resolved");
-    if (result.status === "resolved") {
-      expect(result.product.id).toBe(id);
+    expect(result.status).toBe("candidates");
+    if (result.status === "candidates") {
+      expect(result.candidates).toHaveLength(1);
+      // Exactly the product it used to serve unasked — now offered, not served.
+      expect(result.candidates[0]?.candidateId).toBe(`catalogue:${id}`);
     }
   });
 

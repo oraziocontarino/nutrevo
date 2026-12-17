@@ -26,7 +26,6 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   parseRequestBody,
   useUpdateProductMutation,
@@ -46,6 +45,7 @@ import {
   previewProductScore,
   type ScorePreview,
 } from "./productEdit.js";
+import { contractResolver } from "../forms/contractResolver.js";
 
 export interface ProductEditFormOptions {
   onSaved?: (result: UpdateProductResponse) => void;
@@ -154,7 +154,7 @@ export function useProductEditForm(
 
   const { control, handleSubmit, formState, setError, reset } =
     useForm<UpdateProductRequest>({
-      resolver: zodResolver(UpdateProductRequestSchema),
+      resolver: contractResolver(UpdateProductRequestSchema),
       mode: "onBlur",
       defaultValues: { reason: "", changes: {} },
     });

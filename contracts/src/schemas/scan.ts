@@ -62,10 +62,7 @@ export const RefineScanTextRequestSchema = z
   .object({
     text: z
       .string()
-      .min(
-        MIN_SCAN_TEXT_LENGTH,
-        "The recognised text is too short to carry a brand and a name",
-      )
+      .min(MIN_SCAN_TEXT_LENGTH)
       .max(MAX_SCAN_TEXT_LENGTH)
       .openapi({
         description:

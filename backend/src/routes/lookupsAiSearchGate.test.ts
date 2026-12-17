@@ -64,6 +64,35 @@ async function scan(query: string): Promise<{
   }
 }
 
+/** The same chain, asked with a code instead of words. */
+async function scanBarcode(barcode: string): Promise<{ result: LookupResult }> {
+  const fake = createFakeAiProvider();
+  const ai: AiProvider = {
+    name: "gate",
+    model: "none",
+    rationaleSource: "engine",
+    searchProduct: async () => [CANDIDATE],
+    extractRecipe: async (candidate) => fake.extractRecipe(candidate),
+    async writeRationale(product, scoreResult) {
+      return engineRationale(product, scoreResult);
+    },
+  };
+  const harness = await startTestApp({ ai });
+  try {
+    await ensureIndexes(harness.mongo.db);
+    const caller = await signIn(harness.app);
+    const response = await harness.app.inject({
+      method: "POST",
+      url: "/api/lookups",
+      headers: caller.headers,
+      payload: { barcode },
+    });
+    return { result: LookupResultSchema.parse(response.json()) };
+  } finally {
+    await harness.stop();
+  }
+}
+
 describe("a single, confident AI candidate", () => {
   it("is a proposal when the name typed is not the name proposed", async () => {
     const { result, extracted, products } = await scan("Buona Crocchetta");
@@ -81,8 +110,24 @@ describe("a single, confident AI candidate", () => {
     expect(products).toBe(0);
   }, 120_000);
 
-  it("resolves when the text names brand and name in full", async () => {
-    const { result } = await scan("buona crocchetta ADULT chicken & rice");
+  it("is a proposal even when the text names brand and name in full", async () => {
+    // Words are a proposal however complete they are: naming a product is not
+    // holding it. Nothing is extracted, nothing is written and nothing is judged
+    // until the person says «yes, that one».
+    const { result, extracted, products } = await scan(
+      "buona crocchetta ADULT chicken & rice",
+    );
+
+    expect(result.status).toBe("candidates");
+    expect(extracted).toBe(0);
+    expect(products).toBe(0);
+  }, 120_000);
+
+  it("resolves for a barcode, which is the one thing that is not a proposal", async () => {
+    // The other half of the rule, and the reason it is not «always ask»: a
+    // barcode read off a tin *is* that tin. Asking somebody to confirm what they
+    // just scanned is asking them to check our work.
+    const { result } = await scanBarcode("8012345678907");
 
     expect(result.status).toBe("resolved");
   }, 120_000);

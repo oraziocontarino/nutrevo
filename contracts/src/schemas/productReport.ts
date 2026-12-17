@@ -112,14 +112,8 @@ export type ProductReportTransition = z.infer<
 const CommentSchema = z
   .string()
   .trim()
-  .min(
-    MIN_PRODUCT_REPORT_COMMENT_LENGTH,
-    `Say what is wrong in at least ${String(MIN_PRODUCT_REPORT_COMMENT_LENGTH)} characters`,
-  )
-  .max(
-    MAX_PRODUCT_REPORT_COMMENT_LENGTH,
-    `At most ${String(MAX_PRODUCT_REPORT_COMMENT_LENGTH)} characters`,
-  )
+  .min(MIN_PRODUCT_REPORT_COMMENT_LENGTH)
+  .max(MAX_PRODUCT_REPORT_COMMENT_LENGTH)
   .openapi({
     description:
       "What is wrong with this product, in the words of whoever saw it",
@@ -178,10 +172,7 @@ export const UpdateProductReportStatusRequestSchema = z
     note: z
       .string()
       .trim()
-      .min(
-        MIN_PRODUCT_REPORT_COMMENT_LENGTH,
-        `Say why in at least ${String(MIN_PRODUCT_REPORT_COMMENT_LENGTH)} characters`,
-      )
+      .min(MIN_PRODUCT_REPORT_COMMENT_LENGTH)
       .max(MAX_PRODUCT_REPORT_COMMENT_LENGTH)
       .optional()
       .openapi({
@@ -191,7 +182,7 @@ export const UpdateProductReportStatusRequestSchema = z
       }),
   })
   .refine((body) => body.status === "in_review" || body.note !== undefined, {
-    error: "Closing a report needs a note saying why",
+    error: "productReport.note.required",
     path: ["note"],
   })
   .openapi("UpdateProductReportStatusRequest");

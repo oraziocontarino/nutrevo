@@ -33,25 +33,30 @@ describe("applyValidationProblem", () => {
         {
           path: "changes.0.rationale",
           code: "too_small",
-          message: "Troppo corta",
+          key: "string.tooShort",
+          params: { minimum: 10 },
+          debugMessage: "Too small: expected string to have >=10 characters",
         },
         {
           path: "rationale",
           code: "too_small",
-          message: "Serve una motivazione",
+          key: "string.required",
+          params: { minimum: 1 },
+          debugMessage: "Too small: expected string to have >=1 characters",
         },
       ]),
       setError,
     );
 
     expect(taken).toBe(true);
+    // La chiave con il suo limite, non la frase: le parole le mette l'app.
     expect(setError).toHaveBeenNthCalledWith(1, "changes.0.rationale", {
       type: "too_small",
-      message: "Troppo corta",
+      message: "string.tooShort|minimum=10",
     });
     expect(setError).toHaveBeenNthCalledWith(2, "rationale", {
       type: "too_small",
-      message: "Serve una motivazione",
+      message: "string.required|minimum=1",
     });
   });
 
@@ -61,14 +66,20 @@ describe("applyValidationProblem", () => {
     applyValidationProblem<Form>(
       "createLookup",
       validationProblem([
-        { path: "", code: "custom", message: "Serve un testo o un codice" },
+        {
+          path: "",
+          code: "custom",
+          key: "lookup.query.empty",
+          params: {},
+          debugMessage: "Give at least a search text or a barcode",
+        },
       ]),
       setError,
     );
 
     expect(setError).toHaveBeenCalledWith("root", {
       type: "custom",
-      message: "Serve un testo o un codice",
+      message: "lookup.query.empty",
     });
   });
 

@@ -42,7 +42,7 @@ import {
   useOcrScan,
 } from "@nutrevo/business-logic";
 import type { ScanErrorReason } from "@nutrevo/business-logic";
-import { scanSearchForReading } from "@nutrevo/i18n";
+import { scanSearchForReading, scanViewfinder } from "@nutrevo/i18n";
 import { it, translate } from "../i18n/it";
 import { LookupPanel } from "../components/LookupPanel";
 import { Paragraph, Screen, ScreenHeader, Section } from "../components/Screen";
@@ -79,6 +79,7 @@ export function ScanScreen() {
   const {
     preview: reading,
     suggestion,
+    status: viewfinder,
     onFrame: onCameraFrame,
     abandon: abandonReading,
     reset: resetReading,
@@ -182,6 +183,13 @@ export function ScanScreen() {
             // The line under the window promises only what this installation
             // actually does.
             hintLabel={textRefinement ? it.scan.hintWithReading : it.scan.hint}
+            // Quello che sta succedendo, sopra la finestra. Sul telefono il
+            // lettore oggi non c'è (`ocr.native.ts` risponde «absent»), quindi
+            // la riga resta vuota e non si disegna: non promette una lettura che
+            // qui non avviene.
+            {...(scanViewfinder[viewfinder] === null
+              ? {}
+              : { statusLabel: scanViewfinder[viewfinder] })}
             onFrame={onCameraFrame}
           />
         ) : null}

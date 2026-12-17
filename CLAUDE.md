@@ -69,6 +69,16 @@ Dettagli: skill `nutrevo-contracts`.
   Niente stato di form in Redux, niente validazione scritta a mano.
 - **Schemi solo con Zod.** Niente Yup, Joi, class-validator, interfacce TypeScript scritte a mano per dati
   che viaggiano in rete: i tipi si ricavano con `z.infer`.
+- **Mai testo in un contratto, e vale anche per i messaggi di validazione.** La regola non riguarda solo i
+  campi di dati: un messaggio Zod è una frase che una persona legge, e per un anno è stata la porta
+  laterale da cui l'inglese è entrato nell'interfaccia. Uno schema **non scrive mai una frase**. Le regole
+  comuni (`.min`, `.max`, `.email`, `.url`…) non dicono niente, e la chiave si ricava dall'issue che Zod
+  produce già (`validationMessageOf` in `contracts/src/domain/validationMessage.ts`); una regola nostra
+  (`refine`, `superRefine`, `regex`) scrive **una chiave** di `VALIDATION_MESSAGE_KEYS`, mai parole. Le
+  frasi stanno in `@nutrevo/i18n` (`lexicon/validation.ts`), con un test che ne chiede una per chiave.
+  Nel `422` viaggiano `key` e `params`; `debugMessage` è l'inglese di Zod e **non si mostra mai**: è per un
+  log. Chi non riconosce una chiave dice una frase generica **in italiano**, mai l'inglese. Il controllo è
+  `contracts/src/schemas/noFreeText.test.ts`.
 - **Una differenza di piattaforma non cambia la firma, cambia il file.** Un pacchetto condiviso è
   condiviso davvero: chi lo chiama — una pagina web o una schermata mobile — vede **la stessa interfaccia**,
   sempre. Quando dietro serve qualcosa di nativo, non si espone una seconda funzione, non si aggiunge un
@@ -157,6 +167,30 @@ Dettagli: skill `nutrevo-contracts`.
   dal motore senza una riga scritta dall'AI non è né l'una né l'altra, e scrivere `"ai"` sarebbe una
   bugia nel database. Ogni fornitore **dichiara da sé** che origine ha ciò che produce: chi salva non
   deve sapere chi gli ha risposto.
+- **La certezza dipende da dove viene l'identificazione.**
+
+  | provenienza | quanto vale |
+  |---|---|
+  | **codice a barre** | è **quel** prodotto. Nessuna conferma |
+  | OCR, foto, testo, nome scritto | è una **proposta**. Si chiede sempre |
+
+  Un codice è stampato sulla scatola che la persona ha in mano e vale un prodotto al
+  mondo. Tutto il resto sono parole su una scatola, e delle parole possono nominare
+  un prodotto alla perfezione e riferirsi a un altro: dietro una ricerca c'è un
+  catalogo solo e sugli scaffali ci sono centomila scatole, quindi «l'unico che
+  abbiamo che si chiama così» è un fatto su di noi, non sulla scatola. Chi è
+  identificato per nome o per lettura arriva con **«È questo il prodotto che
+  cerchi?»**, e accanto la via d'uscita — «non è tra questi» — che riapre la
+  ricerca. La regola sta scritta **una volta sola**, in
+  `backend/src/services/catalogueSearch.ts` (`provenanceOf`, `isCertain`): chi
+  decide la consulta, non la riscrive.
+  Un codice **con** delle parole non è un codice: è `retryWithName`, dove il
+  codice dice sotto quale numero archiviare e le parole dicono quale prodotto è.
+  **Decisa e non ancora implementata** (ondata a sé): un prodotto che nasce da una
+  proposta non entra a catalogo come verità, entra **«da approvare»** e lo pubblica
+  un amministratore. Il punto in cui scriverlo è uno solo ed è già segnato:
+  `register()` in `backend/src/services/lookupService.ts`, che riceve già la
+  provenienza.
 - **Non dire mai all'utente una cosa che non è successa.** Le parole dell'interfaccia descrivono
   **l'esito**, non il meccanismo né il luogo in cui abbiamo guardato: «non l'abbiamo trovato», non «non
   l'abbiamo trovato sul web», perché senza licenza il web non è stato letto affatto e chi legge non ha

@@ -44,6 +44,7 @@ import {
 } from "../i18n/it";
 import { useAppNavigation } from "../shell/routes";
 import { DefinitionRow, Paragraph, Section } from "./Screen";
+import { fieldMessageProps } from "../i18n/fieldMessage";
 
 export function AdminProductReportQueue() {
   const {
@@ -275,9 +276,7 @@ function CloseReportSheet({
               onChange={field.onChange}
               isRequired
               isInvalid={fieldState.invalid}
-              {...(fieldState.error?.message === undefined
-                ? {}
-                : { errorMessage: fieldState.error.message })}
+              {...fieldMessageProps(fieldState.error)}
             />
           )}
         />

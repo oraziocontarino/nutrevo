@@ -123,7 +123,7 @@ export const ReviewEditSchema = z
     }),
     changes: z
       .array(ReviewEditChangeSchema)
-      .min(1, "A proposal carries at least one change")
+      .min(1)
       .openapi({ description: "What the proposal would change" }),
     createdAt: IsoDateTimeSchema,
     decidedAt: IsoDateTimeSchema.optional().openapi({
@@ -152,14 +152,9 @@ export const SubmitReviewEditRequestSchema = z
   .object({
     rationale: z
       .string()
-      .min(
-        MIN_REVIEW_EDIT_REASON_LENGTH,
-        `Say why in at least ${String(MIN_REVIEW_EDIT_REASON_LENGTH)} characters`,
-      )
+      .min(MIN_REVIEW_EDIT_REASON_LENGTH)
       .openapi({ description: "Why the change is proposed" }),
-    changes: z
-      .array(ReviewEditChangeSchema)
-      .min(1, "A proposal carries at least one change"),
+    changes: z.array(ReviewEditChangeSchema).min(1),
   })
   .openapi("SubmitReviewEditRequest");
 
@@ -170,16 +165,10 @@ export type SubmitReviewEditRequest = z.infer<
 /** What an administrator sends to reject a proposal. */
 export const RejectReviewEditRequestSchema = z
   .object({
-    reason: z
-      .string()
-      .min(
-        MIN_REVIEW_EDIT_REASON_LENGTH,
-        `Say why in at least ${String(MIN_REVIEW_EDIT_REASON_LENGTH)} characters`,
-      )
-      .openapi({
-        description: "Why it is rejected. It is shown to whoever proposed it.",
-        example: "The label of the 12 kg pack says something else",
-      }),
+    reason: z.string().min(MIN_REVIEW_EDIT_REASON_LENGTH).openapi({
+      description: "Why it is rejected. It is shown to whoever proposed it.",
+      example: "The label of the 12 kg pack says something else",
+    }),
   })
   .openapi("RejectReviewEditRequest");
 

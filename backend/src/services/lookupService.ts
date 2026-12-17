@@ -37,8 +37,9 @@ import {
   bestMatches,
   candidateOf,
   catalogueProductId,
-  isUnequivocal,
-  namesInFull,
+  isCertain,
+  provenanceOf,
+  type Provenance,
 } from "./catalogueSearch.js";
 import { isReadableBarcode, petFoodEvidence } from "@nutrevo/contracts";
 import type {
@@ -327,10 +328,10 @@ export function createLookupService(
       return { kind: "miss" };
     }
 
-    if (isUnequivocal(request.query, page.items, page.meta.total)) {
-      return { kind: "product", product: first };
-    }
-
+    // No `isUnequivocal` any more, and the absence is the rule: a text search
+    // never answers by itself, however completely it names a product. Only a
+    // barcode does, and a barcode never reaches this line — it is answered at
+    // step 2 above. See `catalogueSearch.ts`.
     return {
       kind: "candidates",
       products: bestMatches(request.query, page.items),
@@ -398,8 +399,29 @@ export function createLookupService(
    * is judged, and the barcode is remembered as a miss so the same page is not read
    * and paid for again. The caller turns that into `not_found` with `not_pet_food`,
    * because that is what the person is owed — not a grade on a tin of tuna.
+   *
+   * ## QUI VA LO STATO «DA APPROVARE», E DA NESSUN'ALTRA PARTE
+   *
+   * La regola decisa dall'utente e non ancora implementata: un prodotto che nasce
+   * da una **proposta** — foto, OCR, ricerca per nome — non entra a catalogo come
+   * verità, entra «da approvare», e lo pubblica un amministratore. Un prodotto che
+   * nasce da un **codice a barre** è certo e resta come oggi.
+   *
+   * Il punto in cui scriverlo è questo, perché questa è l'unica porta in
+   * `nv_products`: la provenienza arriva già qui, in `provenance`, e il giorno in
+   * cui lo schema del prodotto avrà il suo stato si cambia **una riga**, quella
+   * dell'`upsertByIdentity` qui sotto. Non c'è da cercarlo in tre posti, e non c'è
+   * da ricalcolarlo: `isCertain` lo ha già deciso una volta sola, in
+   * `catalogueSearch.ts`.
+   *
+   * Oggi `provenance` non cambia niente di ciò che viene scritto. È dichiarata
+   * lo stesso, perché un parametro che il chiamante deve già saper passare è ciò
+   * che rende quel cambiamento una riga invece di un'ondata.
    */
-  async function register(product: NewProduct): Promise<Registration> {
+  async function register(
+    product: NewProduct,
+    provenance: Provenance,
+  ): Promise<Registration> {
     if (!petFoodEvidence(product).isPetFood) {
       if (product.barcode !== undefined) {
         await discovery.rememberMiss(product.barcode);
@@ -407,7 +429,13 @@ export function createLookupService(
       return { kind: "refused", reason: "not_pet_food" };
     }
 
+    // La riga. Oggi pubblica; con lo stato nuovo pubblicherà solo se
+    // `provenance === "barcode"`, e altrimenti scriverà «da approvare».
     const stored = await repositories.products.upsertByIdentity(product);
+
+    // Scritto nel log intanto, perché è la domanda che si farà chi guarderà un
+    // prodotto sbagliato a catalogo: da dove è entrato.
+    log("product registered", { provenance });
 
     // `null` is the second guard of a withdrawal: that identity belongs to a
     // product an administrator took down, and nothing was written. It becomes
@@ -431,7 +459,12 @@ export function createLookupService(
     request: CreateLookupRequest,
   ): Promise<Registration> {
     const extraction = await ai.extractRecipe(candidate);
-    return register(underScannedBarcode(toNewProduct(extraction), request));
+    // Siamo qui perché una persona ha scelto fra i candidati: la provenienza è
+    // la sua scelta, non il codice, anche quando un codice c'era.
+    return register(
+      underScannedBarcode(toNewProduct(extraction), request),
+      "proposal",
+    );
   }
 
   /** The `LookupResult` a stored row corresponds to. */
@@ -575,6 +608,7 @@ export function createLookupService(
       if (found !== null) {
         const registration = await register(
           underScannedBarcode(found, request),
+          provenanceOf(request),
         );
 
         // Refused: either what the chain read is not food for a dog or a cat, or
@@ -631,15 +665,17 @@ export function createLookupService(
       }
 
       const only = candidates.length === 1 ? candidates[0] : undefined;
-      // The text typed must name this candidate in full, by the rule of the catalogue
-      // (`catalogueSearch.ts`): a model's own confidence is not a check. A scan by
-      // barcode alone has no text to compare, so there the confidence still decides.
-      const isTheOneTyped =
-        only !== undefined &&
-        (request.query === undefined || namesInFull(request.query, only));
+      /*
+       * One candidate, and the chain may act on it alone only when what it was
+       * asked with was a barcode (`catalogueSearch.ts`). A model's confidence is
+       * the proposer's opinion of its own proposal and was never a check; now
+       * even a perfect name is not one, because naming a product is not holding
+       * it. What is left is `candidates`, which is a question, and a question
+       * writes nothing.
+       */
       if (
         only !== undefined &&
-        isTheOneTyped &&
+        isCertain(request) &&
         only.confidence >= EXACT_MATCH_CONFIDENCE
       ) {
         let extraction: AiExtraction;
@@ -657,6 +693,7 @@ export function createLookupService(
 
         const registration = await register(
           underScannedBarcode(toNewProduct(extraction), request),
+          provenanceOf(request),
         );
 
         if (registration.kind === "refused") {

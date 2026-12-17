@@ -30,6 +30,7 @@ import { criterionOf, useReviewEditForm } from "@nutrevo/business-logic";
 import { CRITERION_ITEMS } from "../i18n/options";
 import { it } from "../i18n/it";
 import "../screens/screens.css";
+import { fieldMessageProps } from "../i18n/fieldMessage";
 
 export type ReviewEditDialogProps = {
   readonly evaluationId: string;
@@ -96,9 +97,7 @@ export function ReviewEditDialog({
                 onChange={field.onChange}
                 isRequired
                 isInvalid={fieldState.invalid}
-                {...(fieldState.error?.message === undefined
-                  ? {}
-                  : { errorMessage: fieldState.error.message })}
+                {...fieldMessageProps(fieldState.error)}
               />
             )}
           />
@@ -131,9 +130,7 @@ export function ReviewEditDialog({
                   onChange={field.onChange}
                   isRequired
                   isInvalid={fieldState.invalid}
-                  {...(fieldState.error?.message === undefined
-                    ? {}
-                    : { errorMessage: fieldState.error.message })}
+                  {...fieldMessageProps(fieldState.error)}
                 />
               )}
             />
@@ -155,9 +152,7 @@ export function ReviewEditDialog({
                     }}
                     isRequired
                     isInvalid={fieldState.invalid}
-                    {...(fieldState.error?.message === undefined
-                      ? {}
-                      : { errorMessage: fieldState.error.message })}
+                    {...fieldMessageProps(fieldState.error)}
                   />
                 )}
               />
@@ -178,9 +173,7 @@ export function ReviewEditDialog({
                     }}
                     isRequired
                     isInvalid={fieldState.invalid}
-                    {...(fieldState.error?.message === undefined
-                      ? {}
-                      : { errorMessage: fieldState.error.message })}
+                    {...fieldMessageProps(fieldState.error)}
                   />
                 )}
               />

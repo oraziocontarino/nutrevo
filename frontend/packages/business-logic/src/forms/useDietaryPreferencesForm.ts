@@ -15,7 +15,6 @@
  */
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   parseRequestBody,
   useUpdateDietaryPreferencesMutation,
@@ -27,6 +26,7 @@ import {
 import { useDietaryPreferences } from "../me/useDietaryPreferences.js";
 import { applyValidationProblem } from "./applyValidationProblem.js";
 import { snapshotFormState } from "./formStateSnapshot.js";
+import { contractResolver } from "./contractResolver.js";
 
 export interface DietaryPreferencesFormOptions {
   onDone?: () => void;
@@ -50,7 +50,7 @@ export function useDietaryPreferencesForm(
 
   const { control, handleSubmit, formState, setError, reset } =
     useForm<Preferences>({
-      resolver: zodResolver(UpdateDietaryPreferencesRequestSchema),
+      resolver: contractResolver(UpdateDietaryPreferencesRequestSchema),
       mode: "onBlur",
       defaultValues: { avoidIngredientCategories: [] },
     });

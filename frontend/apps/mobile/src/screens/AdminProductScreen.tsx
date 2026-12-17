@@ -47,6 +47,7 @@ import {
 } from "../components/Screen";
 import { it, productTitle, scoreAccessibleLabel, translate } from "../i18n/it";
 import { useAppNavigation } from "../shell/routes";
+import { fieldMessageProps } from "../i18n/fieldMessage";
 
 export function AdminProductScreen({
   productId,
@@ -149,9 +150,7 @@ export function AdminProductScreen({
               value={field.value ?? ""}
               onChange={field.onChange}
               isInvalid={fieldState.invalid}
-              {...(fieldState.error?.message === undefined
-                ? {}
-                : { errorMessage: fieldState.error.message })}
+              {...fieldMessageProps(fieldState.error)}
             />
           )}
         />
@@ -164,9 +163,7 @@ export function AdminProductScreen({
               value={field.value ?? ""}
               onChange={field.onChange}
               isInvalid={fieldState.invalid}
-              {...(fieldState.error?.message === undefined
-                ? {}
-                : { errorMessage: fieldState.error.message })}
+              {...fieldMessageProps(fieldState.error)}
             />
           )}
         />
@@ -250,9 +247,7 @@ export function AdminProductScreen({
                   value={field.value ?? ""}
                   onChange={field.onChange}
                   isInvalid={fieldState.invalid}
-                  {...(fieldState.error?.message === undefined
-                    ? {}
-                    : { errorMessage: fieldState.error.message })}
+                  {...fieldMessageProps(fieldState.error)}
                 />
               )}
             />
@@ -277,9 +272,7 @@ export function AdminProductScreen({
                     field.onChange(Number.isNaN(parsed) ? value : parsed);
                   }}
                   isInvalid={fieldState.invalid}
-                  {...(fieldState.error?.message === undefined
-                    ? {}
-                    : { errorMessage: fieldState.error.message })}
+                  {...fieldMessageProps(fieldState.error)}
                 />
               )}
             />
@@ -318,9 +311,7 @@ export function AdminProductScreen({
             onChange={field.onChange}
             isRequired
             isInvalid={fieldState.invalid}
-            {...(fieldState.error?.message === undefined
-              ? {}
-              : { errorMessage: fieldState.error.message })}
+            {...fieldMessageProps(fieldState.error)}
           />
         )}
       />
@@ -409,9 +400,7 @@ function RetireSection({ productId }: { readonly productId: string }) {
               onChange={field.onChange}
               isRequired
               isInvalid={fieldState.invalid}
-              {...(fieldState.error?.message === undefined
-                ? {}
-                : { errorMessage: fieldState.error.message })}
+              {...fieldMessageProps(fieldState.error)}
             />
           )}
         />

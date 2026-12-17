@@ -60,7 +60,9 @@ describe("useDietaryPreferencesForm", () => {
               {
                 path: "avoidIngredientCategories",
                 code: "too_big",
-                message: "Troppe categorie da evitare",
+                key: "array.tooMany",
+                params: { maximum: 3 },
+                debugMessage: "Too big: expected array to have <=3 items",
               },
             ],
           })
@@ -80,7 +82,7 @@ describe("useDietaryPreferencesForm", () => {
     await waitFor(() => {
       expect(
         result.current.formState.errors.avoidIngredientCategories?.message,
-      ).toBe("Troppe categorie da evitare");
+      ).toBe("array.tooMany|maximum=3");
     });
   });
 });

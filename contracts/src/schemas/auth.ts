@@ -35,7 +35,7 @@ export type OAuthProvider = z.infer<typeof OAuthProviderSchema>;
 export const SessionUserSchema = z
   .object({
     id: IdSchema,
-    email: z.email("The email is not a valid address").openapi({
+    email: z.email().openapi({
       description: "Address the user signs in with",
       example: "sara@example.com",
     }),
@@ -66,19 +66,14 @@ export const MIN_PASSWORD_LENGTH = 8;
 function password(description: string) {
   return z
     .string()
-    .min(
-      MIN_PASSWORD_LENGTH,
-      `The password is at least ${String(MIN_PASSWORD_LENGTH)} characters`,
-    )
+    .min(MIN_PASSWORD_LENGTH)
     .openapi({ description, example: "una-password" });
 }
 
 /** The credentials of a user signing in. */
 export const LoginRequestSchema = z
   .object({
-    email: z
-      .email("The email is not a valid address")
-      .openapi({ example: "sara@example.com" }),
+    email: z.email().openapi({ example: "sara@example.com" }),
     password: password("Never echoed back, never logged"),
   })
   .openapi("LoginRequest");
@@ -121,10 +116,8 @@ export type RefreshRequest = z.infer<typeof RefreshRequestSchema>;
  */
 export const RegisterRequestSchema = z
   .object({
-    email: z
-      .email("The email is not a valid address")
-      .openapi({ example: "sara@example.com" }),
-    displayName: z.string().min(1, "The name is required").openapi({
+    email: z.email().openapi({ example: "sara@example.com" }),
+    displayName: z.string().min(1).openapi({
       description: "Name to show in the interface",
       example: "Sara",
     }),
@@ -137,9 +130,7 @@ export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
 /** Asking for the email that carries a password reset link. */
 export const RequestPasswordResetRequestSchema = z
   .object({
-    email: z
-      .email("The email is not a valid address")
-      .openapi({ example: "sara@example.com" }),
+    email: z.email().openapi({ example: "sara@example.com" }),
   })
   .openapi("RequestPasswordResetRequest");
 
@@ -171,7 +162,7 @@ export type PasswordResetRequested = z.infer<
 /** Spending a reset token to set a new password. */
 export const ResetPasswordRequestSchema = z
   .object({
-    token: z.string().min(1, "The reset token is required").openapi({
+    token: z.string().min(1).openapi({
       description: "The one time token the reset email carried",
     }),
     password: password("The new password. Never echoed back, never logged."),
@@ -229,7 +220,7 @@ export type OAuthProviderPathParams = z.infer<
 /** Where the provider sends the user back once they have decided. */
 export const OAuthStartQuerySchema = z
   .object({
-    redirectUri: z.url("The redirect must be an absolute URL").openapi({
+    redirectUri: z.url().openapi({
       description:
         "Where the provider sends the user back. The server accepts only the ones it knows.",
       example: "https://nutrevo.local/auth/callback/google",

@@ -5,6 +5,11 @@
  * it, never on `title` or `detail`, which are text and may change. A new domain error
  * means a new `code` here and a new row in `docs/tech/API.md`.
  */
+import {
+  ValidationMessageParamsSchema,
+  type ValidationMessage,
+  type ValidationMessageKey,
+} from "../domain/validationMessage.js";
 import { z } from "./common.js";
 
 /**
@@ -121,6 +126,12 @@ export type Problem = z.infer<typeof ProblemSchema>;
  *
  * `path` is the dotted path inside the body, the very string a form hands to
  * `setError`: `recipe.ingredients.0.name`.
+ *
+ * **The sentence is not here.** `key` and `params` are what the client turns into
+ * Italian; `debugMessage` is Zod's English and belongs to a log. A server that wrote
+ * the words would decide the language of every client it has, which is the very
+ * thing «mai testo tradotto in un contratto» forbids — and for a year the validation
+ * messages walked through that side door.
  */
 export const ValidationIssueSchema = z
   .object({
@@ -134,9 +145,29 @@ export const ValidationIssueSchema = z
         "Machine readable reason: the Zod issue code or a domain rule",
       example: "too_small",
     }),
-    message: z.string().min(1).openapi({
-      description: "Message to show next to the field",
-      example: "The name of the ingredient is required",
+    // A string and **not** the closed enum, on purpose: a server newer than the
+    // client talking to it would send a key this client has never heard of, and a
+    // closed enum would make the whole `422` fail to parse — the field would stay
+    // clean and the person would never learn why. As a string the unknown key
+    // reaches the client, which words it as a generic Italian sentence.
+    //
+    // What is lost in the schema is put back by `validationIssue` below: whoever
+    // raises an issue on the server writes a `ValidationMessageKey` and the
+    // compiler checks the spelling.
+    key: z.string().min(1).openapi({
+      description:
+        "Stable key of the message to show under the field, from `VALIDATION_MESSAGE_KEYS`. The sentence is the client's. A key the client does not know becomes a generic one.",
+      example: "string.tooShort",
+    }),
+    params: ValidationMessageParamsSchema.openapi({
+      description:
+        "What fills the sentence in: the bound the value missed, when the message says it",
+      example: { minimum: 1 },
+    }),
+    debugMessage: z.string().min(1).openapi({
+      description:
+        "English, written by Zod, for a log and for a developer. NEVER shown to a person: the sentence comes from `key` through the dictionary of the client.",
+      example: "Too small: expected string to have >=1 characters",
     }),
   })
   .openapi("ValidationIssue");
@@ -149,9 +180,32 @@ export type ValidationIssue = z.infer<typeof ValidationIssueSchema>;
  */
 export const ValidationProblemSchema = ProblemSchema.extend({
   code: z.literal("validation_failed"),
-  issues: z
-    .array(ValidationIssueSchema)
-    .min(1, "A validation problem carries at least one field issue"),
+  issues: z.array(ValidationIssueSchema).min(1),
 }).openapi("ValidationProblem");
 
 export type ValidationProblem = z.infer<typeof ValidationProblemSchema>;
+
+/**
+ * One refused field, with its key checked at compile time.
+ *
+ * `ValidationIssueSchema` types `key` as a string so that an unknown key does not
+ * take the whole `422` down on an older client. That leniency is for whoever
+ * **reads** an issue; whoever **writes** one goes through here and spells a
+ * `ValidationMessageKey` or does not compile.
+ */
+export function validationIssue(issue: {
+  readonly path: string;
+  readonly code: string;
+  readonly key: ValidationMessageKey;
+  readonly params?: ValidationMessage["params"];
+  /** Zod's English, for the log. Never shown to a person. */
+  readonly debugMessage: string;
+}): ValidationIssue {
+  return {
+    path: issue.path,
+    code: issue.code,
+    key: issue.key,
+    params: issue.params ?? {},
+    debugMessage: issue.debugMessage,
+  };
+}

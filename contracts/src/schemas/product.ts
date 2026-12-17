@@ -17,11 +17,7 @@ import {
 
 /** A percentage as it is printed on the label. */
 function percentage(description: string, example: number) {
-  return z
-    .number()
-    .min(0, "A percentage is at least 0")
-    .max(100, "A percentage is at most 100")
-    .openapi({ description, example });
+  return z.number().min(0).max(100).openapi({ description, example });
 }
 
 /** The animal the food is made for. */
@@ -100,7 +96,7 @@ export type ProductTarget = z.infer<typeof ProductTargetSchema>;
 /** Where a piece of the product came from, so an evaluation can be traced back. */
 export const SourceRefSchema = z
   .object({
-    url: z.url("The source must be an absolute URL").openapi({
+    url: z.url().openapi({
       description: "Page the information was read from",
       example: "https://example.com/products/adult-chicken",
     }),
@@ -123,19 +119,15 @@ export type SourceRef = z.infer<typeof SourceRefSchema>;
 /** One line of the composition, in the order the label prints it. */
 export const IngredientSchema = z
   .object({
-    name: z.string().min(1, "The name of the ingredient is required").openapi({
+    name: z.string().min(1).openapi({
       description: "The label, as printed, in the language of the package",
       example: "Carne fresca di pollo",
     }),
-    position: z
-      .number()
-      .int()
-      .min(1, "The first ingredient is at position 1")
-      .openapi({
-        description:
-          "Place in the composition, starting from 1. The order is the order of the label, which is by decreasing weight.",
-        example: 1,
-      }),
+    position: z.number().int().min(1).openapi({
+      description:
+        "Place in the composition, starting from 1. The order is the order of the label, which is by decreasing weight.",
+      example: 1,
+    }),
     percentage: percentage(
       "Share declared on the label. Missing when the label does not say.",
       26,
@@ -158,13 +150,10 @@ export type Ingredient = z.infer<typeof IngredientSchema>;
 /** The composition of a product. */
 export const RecipeSchema = z
   .object({
-    ingredients: z
-      .array(IngredientSchema)
-      .min(1, "A recipe has at least one ingredient")
-      .openapi({
-        description:
-          "The composition, in the order of the label: position 1 weighs the most",
-      }),
+    ingredients: z.array(IngredientSchema).min(1).openapi({
+      description:
+        "The composition, in the order of the label: position 1 weighs the most",
+    }),
     declaredPercentageCoverage: percentage(
       "How much of the recipe carries a declared percentage. 100 means every ingredient says its share.",
       62,
@@ -179,8 +168,7 @@ export const RecipeSchema = z
         (ingredient, index) => ingredient.position === index + 1,
       ),
     {
-      error:
-        "The ingredients are numbered from 1 in the order of the label, without gaps",
+      error: "product.recipe.order",
       path: ["ingredients"],
     },
   )
@@ -207,16 +195,11 @@ export const AnalyticalConstituentsSchema = z
       "Carbohydrate as declared or as computed by difference. When missing, the domain estimates it.",
       34.5,
     ).optional(),
-    energyKcalPer100g: z
-      .number()
-      .min(0, "Energy cannot be negative")
-      .max(1000, "No food carries more than 1000 kcal in 100 g")
-      .optional()
-      .openapi({
-        description:
-          "Energy of 100 g of food as sold. When missing, the domain estimates it from the macronutrients.",
-        example: 372,
-      }),
+    energyKcalPer100g: z.number().min(0).max(1000).optional().openapi({
+      description:
+        "Energy of 100 g of food as sold. When missing, the domain estimates it from the macronutrients.",
+      example: 372,
+    }),
   })
   .openapi("AnalyticalConstituents");
 
@@ -228,14 +211,8 @@ export type AnalyticalConstituents = z.infer<
 export const ProductSchema = z
   .object({
     id: IdSchema,
-    brand: z
-      .string()
-      .min(1, "The brand is required")
-      .openapi({ example: "Buona Crocchetta" }),
-    name: z
-      .string()
-      .min(1, "The name is required")
-      .openapi({ example: "Adult Chicken & Rice" }),
+    brand: z.string().min(1).openapi({ example: "Buona Crocchetta" }),
+    name: z.string().min(1).openapi({ example: "Adult Chicken & Rice" }),
     species: SpeciesSchema,
     form: ProductFormSchema,
     lifeStage: LifeStageSchema,
@@ -247,7 +224,7 @@ export const ProductSchema = z
       .string()
       .min(8)
       .max(14)
-      .regex(/^[0-9]+$/, "A barcode is made of digits only")
+      .regex(/^[0-9]+$/, "product.barcode.digits")
       .optional()
       .openapi({
         description: "EAN or UPC, digits only",
@@ -338,7 +315,7 @@ const TargetsCsvSchema = z
       if (!parsed.success) {
         ctx.addIssue({
           code: "custom",
-          message: `\`${entry.trim()}\` is not one of ${ProductTargetSchema.options.join(", ")}`,
+          message: "product.targets.unknown",
         });
         return z.NEVER;
       }

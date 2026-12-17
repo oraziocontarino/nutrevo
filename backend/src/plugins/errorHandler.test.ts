@@ -96,7 +96,9 @@ describe("a body that does not pass validation", () => {
     const paths = problem.issues.map((issue) => issue.path).sort();
     expect(paths).toStrictEqual(["email", "password"]);
     for (const issue of problem.issues) {
-      expect(issue.message.length).toBeGreaterThan(0);
+      // The key is what the client words; `debugMessage` is the English of a log.
+      expect(issue.key.length).toBeGreaterThan(0);
+      expect(issue.debugMessage.length).toBeGreaterThan(0);
       expect(issue.code.length).toBeGreaterThan(0);
     }
   });

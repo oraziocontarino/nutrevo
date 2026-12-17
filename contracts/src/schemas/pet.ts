@@ -67,10 +67,7 @@ export type PetIcon = z.infer<typeof PetIconSchema>;
 /** The shape of a birth date, before the calendar is asked. */
 const BirthDateShapeSchema = z
   .string()
-  .regex(
-    /^\d{4}(-\d{2}(-\d{2})?)?$/,
-    "The birth date is YYYY-MM-DD, YYYY-MM or YYYY",
-  );
+  .regex(/^\d{4}(-\d{2}(-\d{2})?)?$/, "pet.birthDate.shape");
 
 /** The farthest time zone is UTC+14. */
 const FARTHEST_OFFSET_MS = 14 * 60 * 60 * 1000;
@@ -88,7 +85,7 @@ function today(): string {
 /** A birth date that is a calendar fact, with nothing said about the clock. */
 const StoredBirthDateSchema = BirthDateShapeSchema.refine(
   (value) => birthDateProblem(value, "9999-12-31") !== "malformed",
-  "The birth date is not a day of the calendar",
+  "pet.birthDate.malformed",
 ).openapi({
   description:
     "When the pet was born, as precisely as the person knows: `YYYY-MM-DD`, `YYYY-MM` or `YYYY`. The age is computed from it, never stored",
@@ -101,44 +98,34 @@ const BirthDateInputSchema = BirthDateShapeSchema.superRefine((value, ctx) => {
   if (problem === "malformed") {
     ctx.addIssue({
       code: "custom",
-      message: "The birth date is not a day of the calendar",
+      message: "pet.birthDate.malformed",
     });
   } else if (problem === "future") {
     ctx.addIssue({
       code: "custom",
-      message: "The birth date cannot be in the future",
+      message: "pet.birthDate.future",
     });
   } else if (problem === "too_old") {
     ctx.addIssue({
       code: "custom",
-      message: "A pet is not older than forty years: check the year",
+      message: "pet.birthDate.tooOld",
     });
   }
 });
 
-const NameSchema = z
-  .string()
-  .trim()
-  .min(1, "The name is required")
-  .max(
-    MAX_PET_NAME_LENGTH,
-    `The name is at most ${String(MAX_PET_NAME_LENGTH)} characters`,
-  );
+const NameSchema = z.string().trim().min(1).max(MAX_PET_NAME_LENGTH);
 
 const WeightSchema = z
   .number()
-  .positive("The weight must be more than zero")
-  .max(
-    MAX_PET_WEIGHT_KG,
-    `The weight is at most ${String(MAX_PET_WEIGHT_KG)} kg`,
-  )
+  .positive()
+  .max(MAX_PET_WEIGHT_KG)
   .openapi({ description: "Weight in kilograms", example: 4.2 });
 
 const TargetsSchema = z
   .array(ProductTargetSchema)
   .refine(
     (targets) => new Set(targets).size === targets.length,
-    "Each condition can be listed once",
+    "pet.targets.duplicate",
   )
   .openapi({
     description:

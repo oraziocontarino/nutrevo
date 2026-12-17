@@ -16,6 +16,7 @@ import { spacing } from "@nutrevo/design-system/tokens";
 import { useProductReportForm } from "@nutrevo/business-logic";
 import { it } from "../i18n/it";
 import { Paragraph } from "./Screen";
+import { fieldMessageProps } from "../i18n/fieldMessage";
 
 export type ProductReportSheetProps = {
   readonly productId: string;
@@ -73,9 +74,7 @@ export function ProductReportSheet({
                 onChange={field.onChange}
                 isRequired
                 isInvalid={fieldState.invalid}
-                {...(fieldState.error?.message === undefined
-                  ? {}
-                  : { errorMessage: fieldState.error.message })}
+                {...fieldMessageProps(fieldState.error)}
               />
             )}
           />

@@ -57,6 +57,7 @@ import { it, scoreAccessibleLabel, translate } from "../i18n/it";
 import { secureStoreProductDraft } from "../platform/secureStoreProductDraft";
 import { Paragraph, Screen, ScreenHeader, Section } from "../components/Screen";
 import { useAppNavigation } from "../shell/routes";
+import { fieldMessage } from "../i18n/fieldMessage";
 
 const copy = it.adminProductCreate;
 
@@ -88,8 +89,8 @@ export function AdminProductCreateScreen() {
 
   const errors = form.formState.errors;
   const ingredientsError =
-    errors.recipe?.ingredients?.message ??
-    errors.recipe?.ingredients?.root?.message;
+    fieldMessage(errors.recipe?.ingredients) ??
+    fieldMessage(errors.recipe?.ingredients?.root);
 
   if (form.created !== undefined) {
     const productId = form.created.product.id;
@@ -267,7 +268,7 @@ export function AdminProductCreateScreen() {
               onChange={field.onChange}
               isRequired
               isInvalid={fieldState.invalid}
-              {...errorOf(fieldState.error?.message)}
+              {...errorOf(fieldMessage(fieldState.error))}
             />
           )}
         />
@@ -281,7 +282,7 @@ export function AdminProductCreateScreen() {
               onChange={field.onChange}
               isRequired
               isInvalid={fieldState.invalid}
-              {...errorOf(fieldState.error?.message)}
+              {...errorOf(fieldMessage(fieldState.error))}
             />
           )}
         />
@@ -302,7 +303,7 @@ export function AdminProductCreateScreen() {
               {...errorOf(
                 form.barcodeCheck === "bad_check_digit"
                   ? copy.barcodeBadDigit
-                  : fieldState.error?.message,
+                  : fieldMessage(fieldState.error),
               )}
             />
           )}
@@ -410,7 +411,7 @@ export function AdminProductCreateScreen() {
                   value={field.value}
                   onChange={field.onChange}
                   isInvalid={fieldState.invalid}
-                  {...errorOf(fieldState.error?.message)}
+                  {...errorOf(fieldMessage(fieldState.error))}
                 />
               )}
             />
@@ -425,7 +426,7 @@ export function AdminProductCreateScreen() {
                     field.onChange(decimalFromInput(text));
                   }}
                   isInvalid={fieldState.invalid}
-                  {...errorOf(fieldState.error?.message)}
+                  {...errorOf(fieldMessage(fieldState.error))}
                 />
               )}
             />
@@ -468,7 +469,7 @@ export function AdminProductCreateScreen() {
                   field.onChange(decimalFromInput(text));
                 }}
                 isInvalid={fieldState.invalid}
-                {...errorOf(fieldState.error?.message)}
+                {...errorOf(fieldMessage(fieldState.error))}
               />
             )}
           />

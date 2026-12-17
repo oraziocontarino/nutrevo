@@ -49,12 +49,19 @@ export const FAKE_NOT_FOUND_QUERY = "prodotto introvabile";
 /** A search the provider cannot answer at all. */
 export const FAKE_UNAVAILABLE_QUERY = "fornitore non raggiungibile";
 
-/**
- * A search whose extraction comes back malformed. It names the candidate in full
- * («Marca Dubbia Qualcosa»), because a search that does not is answered with a
- * proposal and the extraction is never asked for.
- */
+/** A search whose extraction comes back malformed, asked by name. */
 export const FAKE_INVALID_ANSWER_QUERY = "Marca Dubbia Qualcosa";
+
+/**
+ * The same entry, asked by its barcode.
+ *
+ * It exists because a **name** no longer reaches an extraction at all, however
+ * completely it names the candidate: only a barcode identifies a product, and
+ * everything else is a proposal the person is shown first
+ * (`services/catalogueSearch.ts`). So a test about what happens *after* the
+ * extraction has to come in through the code.
+ */
+export const FAKE_INVALID_ANSWER_BARCODE = "8099999999992";
 
 /** Above this confidence, and alone, a candidate is an exact hit. */
 export const FAKE_EXACT_CONFIDENCE = 0.95;

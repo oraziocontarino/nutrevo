@@ -89,7 +89,15 @@ describe("usePetForm: a new pet", () => {
   it("puts a 422 under the field the server named", async () => {
     installFetch(() =>
       problem(422, "validation_failed", {
-        issues: [{ path: "name", code: "custom", message: "Nome non valido" }],
+        issues: [
+          {
+            path: "name",
+            code: "custom",
+            key: "string.required",
+            params: {},
+            debugMessage: "The name is not valid",
+          },
+        ],
       }),
     );
     const { result } = renderHookWithStore(() => usePetForm());
@@ -101,7 +109,7 @@ describe("usePetForm: a new pet", () => {
 
     await waitFor(() => {
       expect(result.current.formState.errors.name?.message).toBe(
-        "Nome non valido",
+        "string.required",
       );
     });
   });

@@ -14,7 +14,7 @@ import {
 import { ensureIndexes } from "../plugins/indexes.js";
 import {
   createFakeAiProvider,
-  FAKE_INVALID_ANSWER_QUERY,
+  FAKE_INVALID_ANSWER_BARCODE,
   FAKE_NOT_FOUND_QUERY,
   FAKE_UNAVAILABLE_QUERY,
 } from "../services/ai/fakeAiProvider.js";
@@ -118,14 +118,18 @@ describe("createLookup: the catalogue is asked first", () => {
 });
 
 describe("createLookup: what the AI finds", () => {
-  it("resolves a single confident candidate, registering product and evaluation", async () => {
+  it("resolves a single confident candidate found by its barcode", async () => {
+    // By its **barcode**, and that is the whole of it: a code read off a tin is
+    // that tin, so the chain may extract, judge and register without asking.
+    // The same candidate reached by a name — however complete the name — is a
+    // proposal and is offered instead (`catalogueSearch.ts`).
     const caller = await signIn(harness.app);
 
     const response = await harness.app.inject({
       method: "POST",
       url: "/api/lookups",
       headers: caller.headers,
-      payload: { query: "Buona Crocchetta Adult Chicken & Rice" },
+      payload: { barcode: "8012345678907" },
     });
 
     expect(response.statusCode).toBe(201);
@@ -211,7 +215,9 @@ describe("an AI answer that does not pass its schema", () => {
       method: "POST",
       url: "/api/lookups",
       headers: caller.headers,
-      payload: { query: FAKE_INVALID_ANSWER_QUERY },
+      // By code: a name is a proposal and never reaches an extraction, so it
+      // could never reach the malformed answer this test is about.
+      payload: { barcode: FAKE_INVALID_ANSWER_BARCODE },
     });
 
     expect(response.statusCode).toBe(201);
@@ -249,7 +255,7 @@ describe("an AI answer that does not pass its schema", () => {
       method: "POST",
       url: "/api/lookups",
       headers: caller.headers,
-      payload: { query: FAKE_INVALID_ANSWER_QUERY },
+      payload: { barcode: FAKE_INVALID_ANSWER_BARCODE },
     });
     expect(broken.statusCode).toBe(201);
 

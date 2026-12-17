@@ -93,7 +93,9 @@ describe("useProductReportForm", () => {
           {
             path: "comment",
             code: "too_small",
-            message: "Dicci che cosa non va in almeno 10 caratteri",
+            key: "string.tooShort",
+            params: { minimum: 10 },
+            debugMessage: "Too small: expected string to have >=10 characters",
           },
         ],
       }),
@@ -104,8 +106,9 @@ describe("useProductReportForm", () => {
     await submit(result, A_COMMENT);
 
     await waitFor(() => {
+      // La chiave con il suo limite, impacchettata: la frase la mette l'app.
       expect(result.current.form.formState.errors.comment?.message).toBe(
-        "Dicci che cosa non va in almeno 10 caratteri",
+        "string.tooShort|minimum=10",
       );
     });
     // A refused report is not a sent one, and not an «already reported» one.

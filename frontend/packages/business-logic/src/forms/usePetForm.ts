@@ -23,7 +23,6 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
   parseRequestBody,
@@ -49,6 +48,7 @@ import {
 } from "../pets/petInput.js";
 import { applyValidationProblem } from "./applyValidationProblem.js";
 import { snapshotFormState } from "./formStateSnapshot.js";
+import { contractResolver } from "./contractResolver.js";
 
 /** The weight field: text on the way in, the contract's number on the way out. */
 const WeightFieldSchema = z
@@ -58,7 +58,7 @@ const WeightFieldSchema = z
     if (Number.isNaN(weight)) {
       ctx.addIssue({
         code: "custom",
-        message: "The weight must be a number, like 4,5",
+        message: "pet.weight.notANumber",
       });
       return z.NEVER;
     }
@@ -67,7 +67,7 @@ const WeightFieldSchema = z
   .pipe(CreatePetRequestSchema.shape.weightKg);
 
 const PetFormSchema = CreatePetRequestSchema.extend({
-  species: z.enum(SpeciesSchema.options, { error: "Choose the species" }),
+  species: z.enum(SpeciesSchema.options, { error: "pet.species.required" }),
   weightKg: WeightFieldSchema,
 });
 
@@ -127,7 +127,7 @@ export function usePetForm(options: PetFormOptions = {}) {
     getValues,
     reset,
   } = useForm<PetFormInput, unknown, PetFormOutput>({
-    resolver: zodResolver(PetFormSchema),
+    resolver: contractResolver(PetFormSchema),
     mode: "onBlur",
     defaultValues: startingValues(pet),
   });

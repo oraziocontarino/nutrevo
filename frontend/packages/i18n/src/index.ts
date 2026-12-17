@@ -26,7 +26,12 @@ export {
   scanInsecureContext,
   scanSearchForReading,
   scanUnreadable,
+  scanViewfinder,
 } from "./text/scan.js";
+export {
+  lookupCandidatesDescription,
+  lookupCandidatesTitle,
+} from "./text/lookup.js";
 export { translate } from "./translate.js";
 export {
   formatDateTime,

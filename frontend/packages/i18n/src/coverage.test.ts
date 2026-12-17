@@ -42,9 +42,11 @@ import {
   ScoreBandSchema,
   ScoreCriterionSchema,
   SpeciesSchema,
+  VALIDATION_MESSAGE_KEYS,
 } from "@nutrevo/contracts";
 import { it as words } from "./it.js";
 import { apiErrors } from "./lexicon/apiErrors.js";
+import { validationMessages } from "./lexicon/validation.js";
 import {
   bands,
   criterionLabels,
@@ -315,4 +317,39 @@ describe("gli elenchi di opzioni seguono l'ordine del contratto", () => {
       }
     });
   }
+});
+
+/**
+ * I messaggi di validazione.
+ *
+ * `Record<ValidationMessageKey, …>` fa già chiedere al compilatore una voce per
+ * chiave; questo prova che la voce **dice qualcosa**, e che le due frasi che un
+ * limite distingue non sono la stessa frase — una «troppo corto» e una «troppo
+ * lungo» identiche passerebbero il compilatore e non direbbero niente a nessuno.
+ */
+describe("il dizionario copre i messaggi di validazione", () => {
+  test("una frase per chiave, nessuna frase orfana", () => {
+    expect(Object.keys(validationMessages).sort()).toEqual(
+      [...VALIDATION_MESSAGE_KEYS].sort(),
+    );
+  });
+
+  test.each([...VALIDATION_MESSAGE_KEYS])(
+    "%s dice qualcosa in italiano",
+    (key) => {
+      const phrase = validationMessages[key]({ minimum: 8, maximum: 120 });
+      expect(phrase.length).toBeGreaterThan(8);
+      expect(phrase).toMatch(/[a-zà-ù]/);
+      // Una frase che contiene la propria chiave è una chiave non tradotta.
+      expect(phrase).not.toContain(key);
+    },
+  );
+
+  test("il minimo e il massimo finiscono dentro la frase, e non sono la stessa", () => {
+    const short = validationMessages["string.tooShort"]({ minimum: 8 });
+    const long = validationMessages["string.tooLong"]({ maximum: 120 });
+    expect(short).toContain("8");
+    expect(long).toContain("120");
+    expect(short).not.toEqual(long);
+  });
 });

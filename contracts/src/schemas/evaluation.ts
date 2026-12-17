@@ -121,7 +121,7 @@ export const CriterionScaleSchema = z
     }),
     bands: z
       .array(ScaleBandSchema)
-      .min(1, "A scale has at least one band")
+      .min(1)
       .openapi({ description: "The bands, in order, from `min` upwards" }),
   })
   .openapi("CriterionScale");
@@ -376,10 +376,7 @@ export const EvaluationSchema = z
     band: ScoreBandSchema,
     criteria: z
       .array(CriterionScoreSchema)
-      .length(
-        SCORE_CRITERIA.length,
-        "An evaluation carries all seven criteria, always",
-      )
+      .length(SCORE_CRITERIA.length)
       .openapi({ description: "All seven criteria, never a subset" }),
     additives: z.array(AdditiveSchema).openapi({
       description: "The additives found in the recipe, each with its own card",

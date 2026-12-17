@@ -189,7 +189,7 @@ test("a birth date in the future is refused at the form, and nothing is sent", a
   await form.getByRole("button", { name: words.pets.save }).click();
 
   await expect(
-    form.getByText("The birth date cannot be in the future"),
+    form.getByText("La data di nascita non può essere nel futuro."),
   ).toBeVisible();
   expect(sent).toEqual([]);
 });

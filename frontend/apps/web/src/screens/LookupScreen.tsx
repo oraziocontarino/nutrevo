@@ -18,6 +18,7 @@ import { paths } from "../app/paths";
 import { LookupPanel } from "../components/LookupPanel";
 import { BackLink, ScreenHeader } from "../components/ProductCard";
 import "./screens.css";
+import { fieldMessageProps } from "../i18n/fieldMessage";
 
 export function LookupScreen() {
   const [searchParams] = useSearchParams();
@@ -56,9 +57,7 @@ export function LookupScreen() {
                 value={field.value ?? ""}
                 onChange={field.onChange}
                 isInvalid={fieldState.invalid}
-                {...(fieldState.error?.message === undefined
-                  ? {}
-                  : { errorMessage: fieldState.error.message })}
+                {...fieldMessageProps(fieldState.error)}
               />
             )}
           />
@@ -73,9 +72,7 @@ export function LookupScreen() {
                 value={field.value ?? ""}
                 onChange={field.onChange}
                 isInvalid={fieldState.invalid}
-                {...(fieldState.error?.message === undefined
-                  ? {}
-                  : { errorMessage: fieldState.error.message })}
+                {...fieldMessageProps(fieldState.error)}
               />
             )}
           />
@@ -93,9 +90,7 @@ export function LookupScreen() {
                   field.onChange(key ?? undefined);
                 }}
                 isInvalid={fieldState.invalid}
-                {...(fieldState.error?.message === undefined
-                  ? {}
-                  : { errorMessage: fieldState.error.message })}
+                {...fieldMessageProps(fieldState.error)}
               />
             )}
           />

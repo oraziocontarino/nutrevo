@@ -18,7 +18,6 @@
 import { useMemo } from "react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   normalizeApiError,
   parseRequestBody,
@@ -30,6 +29,7 @@ import {
 } from "@nutrevo/contracts";
 import { useSession } from "../session/useSession.js";
 import { snapshotFormState } from "./formStateSnapshot.js";
+import { contractResolver } from "./contractResolver.js";
 
 /**
  * The body the generated endpoint takes, read off the endpoint itself: the lint
@@ -64,7 +64,7 @@ export function useChangePasswordForm(options: ChangePasswordFormOptions = {}) {
             ctx.addIssue({
               code: "custom",
               path: ["currentPassword"],
-              message: "The password in force is required",
+              message: "auth.currentPassword.required",
             });
           }
         }),
@@ -74,7 +74,7 @@ export function useChangePasswordForm(options: ChangePasswordFormOptions = {}) {
 
   const { control, handleSubmit, formState, setError, reset } =
     useForm<ChangePasswordRequest>({
-      resolver: zodResolver(schema),
+      resolver: contractResolver(schema),
       mode: "onBlur",
       defaultValues: { currentPassword: "", newPassword: "" },
     });

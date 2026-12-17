@@ -31,7 +31,11 @@
  * Everything in this file runs in the page. The frame is read where it was taken,
  * and only the text it produced is ever sent anywhere.
  */
-import type { RecognizeText, StopRecognizer } from "./ocrContract.js";
+import type {
+  PrepareRecognizer,
+  RecognizeText,
+  StopRecognizer,
+} from "./ocrContract.js";
 
 /** The language pack asked for. See the note above. */
 const LANGUAGE = "ita";
@@ -71,6 +75,34 @@ function engine(): Promise<Recognizer> {
 
   return started;
 }
+
+/**
+ * Starts the engine, and says whether it came.
+ *
+ * **This is the function whose absence was a defect.** Before it, a failed
+ * download was caught inside `recognizeText`, turned into `null`, and `null` in
+ * this contract means «no legible text in this frame» — an ordinary thing that
+ * happens on most frames. So a reader with no network, or a blocked CDN, got
+ * exactly the same behaviour as a reader pointing a camera at a wall: the gate
+ * opened, the engine failed, the frame came back empty, and the screen said
+ * nothing. For as long as they kept aiming.
+ *
+ * Here the failure has somewhere to go. It is still not an exception — the caller
+ * is a frame loop — but it is an answer the viewfinder can show.
+ */
+export const prepareRecognizer: PrepareRecognizer = async (signal) => {
+  if (signal?.aborted ?? false) return "unavailable";
+  try {
+    await engine();
+
+    return "ready";
+  } catch {
+    // Forgotten rather than remembered as broken, exactly as `engine` arranges:
+    // the first attempt may have been made offline, and a later still frame is a
+    // fine moment to try again.
+    return "unavailable";
+  }
+};
 
 /**
  * Reads the text in one frame, or answers `null`.

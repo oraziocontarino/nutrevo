@@ -36,22 +36,15 @@ export type LookupStatus = z.infer<typeof LookupStatusSchema>;
 /** What the user is looking for: a name, a barcode, or both. */
 export const CreateLookupRequestSchema = z
   .object({
-    query: z
-      .string()
-      .min(
-        MIN_LOOKUP_QUERY_LENGTH,
-        `The search is at least ${String(MIN_LOOKUP_QUERY_LENGTH)} characters`,
-      )
-      .optional()
-      .openapi({
-        description: "Free text: brand, name, whatever is on the package",
-        example: "Buona Crocchetta adult chicken",
-      }),
+    query: z.string().min(MIN_LOOKUP_QUERY_LENGTH).optional().openapi({
+      description: "Free text: brand, name, whatever is on the package",
+      example: "Buona Crocchetta adult chicken",
+    }),
     barcode: z
       .string()
       .min(8)
       .max(14)
-      .regex(/^[0-9]+$/, "A barcode is made of digits only")
+      .regex(/^[0-9]+$/, "product.barcode.digits")
       .optional()
       .openapi({
         description: "EAN or UPC read from the package",
@@ -64,7 +57,7 @@ export const CreateLookupRequestSchema = z
   .refine(
     (request) => request.query !== undefined || request.barcode !== undefined,
     {
-      error: "Give at least a search text or a barcode",
+      error: "lookup.query.empty",
       path: ["query"],
     },
   )
@@ -142,11 +135,8 @@ export const LookupCandidatesSchema = z
     lookupId: IdSchema,
     candidates: z
       .array(ProductCandidateSchema)
-      .min(1, "A choice is asked only when there is something to choose")
-      .max(
-        MAX_LOOKUP_CANDIDATES,
-        `At most ${String(MAX_LOOKUP_CANDIDATES)} candidates are proposed`,
-      )
+      .min(1)
+      .max(MAX_LOOKUP_CANDIDATES)
       .openapi({ description: "The closest products, at most three" }),
   })
   .openapi("LookupCandidates");

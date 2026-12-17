@@ -224,7 +224,7 @@ describe("cataloguing a product by hand", () => {
     expect(response.statusCode).toBe(422);
     const problem = ValidationProblemSchema.parse(response.json());
     const issue = problem.issues.find((entry) => entry.path === "barcode");
-    expect(issue?.message).toMatch(/last digit/i);
+    expect(issue?.key).toBe("productAdmin.gtin.checkDigit");
     await expect(harness.app.repositories.products.count()).resolves.toBe(0);
   });
 
@@ -245,8 +245,9 @@ describe("cataloguing a product by hand", () => {
     const problem = ValidationProblemSchema.parse(response.json());
     const issue = problem.issues.find((entry) => entry.code === "not_pet_food");
     expect(issue).toBeDefined();
-    // It says what to do, not only that it failed.
-    expect(issue?.message).toMatch(/analytical|constituents|ingredients/i);
+    expect(issue?.key).toBe("productAdmin.recipe.notPetFood");
+    // The English of the log still says what to do, for whoever reads the log.
+    expect(issue?.debugMessage).toMatch(/analytical|constituents|ingredients/i);
     await expect(harness.app.repositories.products.count()).resolves.toBe(0);
     await expect(harness.app.repositories.evaluations.count()).resolves.toBe(0);
   });

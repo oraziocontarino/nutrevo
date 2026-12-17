@@ -28,6 +28,8 @@ import type {
   ScoreBand,
   ScoreCriterion,
   Species,
+  ValidationMessageKey,
+  ValidationMessageParams,
 } from "@nutrevo/contracts";
 import {
   bands,
@@ -58,6 +60,7 @@ import {
   productReportTransitions,
 } from "./lexicon/productReports.js";
 import { apiErrors, type ApiErrorMessageKey } from "./lexicon/apiErrors.js";
+import { validationMessages } from "./lexicon/validation.js";
 
 export const translate = {
   criterion: (criterion: ScoreCriterion): string => criterionNames[criterion],
@@ -91,6 +94,16 @@ export const translate = {
   productChangeAction: (value: ProductChangeAction): string =>
     productChangeActions[value],
   apiError: (key: ApiErrorMessageKey): string => apiErrors[key],
+  /**
+   * La frase sotto un campo sbagliato, dalla chiave che il contratto ha scelto.
+   *
+   * La stessa per il rifiuto del browser e per il `422` del server: le due strade
+   * arrivano alla stessa chiave e quindi alla stessa frase.
+   */
+  validation: (
+    key: ValidationMessageKey,
+    params: ValidationMessageParams = {},
+  ): string => validationMessages[key](params),
   problemCode: (code: ProblemCode): string =>
     apiErrors[`apiError.code.${code}`],
   /** The card of an additive; an additive we have no text for still shows its risk. */

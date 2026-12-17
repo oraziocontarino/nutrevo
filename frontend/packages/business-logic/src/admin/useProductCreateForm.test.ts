@@ -143,7 +143,9 @@ describe("starting from an address", () => {
           {
             path: "url",
             code: "not_pet_food",
-            message: "That page is not about food for a dog or a cat",
+            key: "productAdmin.url.notPetFood",
+            params: {},
+            debugMessage: "That page is not about food for a dog or a cat",
           },
         ],
       }),
@@ -271,8 +273,8 @@ describe("saving", () => {
     expect(calls.filter((call) => call.path === "/api/admin/products")).toEqual(
       [],
     );
-    expect(result.current.form.formState.errors.barcode?.message).toMatch(
-      /last digit/i,
+    expect(result.current.form.formState.errors.barcode?.message).toBe(
+      "productAdmin.gtin.checkDigit",
     );
   });
 
@@ -317,7 +319,9 @@ describe("saving", () => {
               {
                 path: "recipe",
                 code: "not_pet_food",
-                message: "This does not read as food for a dog or a cat",
+                key: "productAdmin.recipe.notPetFood",
+                params: {},
+                debugMessage: "This does not read as food for a dog or a cat",
               },
             ],
           }),

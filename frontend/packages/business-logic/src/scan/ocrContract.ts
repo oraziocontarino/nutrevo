@@ -45,6 +45,37 @@ export type RecognizeText = (
 ) => Promise<string | null>;
 
 /**
+ * Whether this device has an optical reader, and whether it arrived.
+ *
+ * Three values and not two, because «there is none here» and «there is one and it
+ * did not load» are owed different answers on the screen. A platform with no
+ * reader is not broken and the viewfinder says nothing about it; a reader that was
+ * asked for and did not come is a wait that will never end, and a reader standing
+ * in front of a tin is entitled to be told so.
+ */
+export type ReaderReadiness = "ready" | "absent" | "unavailable";
+
+/**
+ * Gets the reader ready, and says whether it is there.
+ *
+ * It exists because the web reader is **a download**: `tesseract.js` fetches a
+ * WebAssembly engine and an Italian dictionary the first time a frame is worth
+ * reading. Until this call answers, the honest thing on the screen is «sto
+ * preparando il lettore» — and if it answers `unavailable`, the honest thing is to
+ * say that and stop, rather than to go on refusing frames in silence, which is
+ * what this feature did on the day it was first reported.
+ *
+ * Calling it twice is free: each implementation holds what it built.
+ *
+ * Like `recognizeText`, it never rejects. A failure is an answer here
+ * (`unavailable`), not an exception, for the same reason: the caller is a frame
+ * loop, and a frame loop wrapped in `try` swallows everything.
+ */
+export type PrepareRecognizer = (
+  signal?: AbortSignal,
+) => Promise<ReaderReadiness>;
+
+/**
  * Releases whatever the recogniser is holding, and is safe to call when it is
  * holding nothing.
  *
@@ -62,6 +93,7 @@ export type StopRecognizer = () => Promise<void>;
  * to the same shape, and by nothing at runtime.
  */
 export interface OcrImplementation {
+  readonly prepareRecognizer: PrepareRecognizer;
   readonly recognizeText: RecognizeText;
   readonly stopRecognizer: StopRecognizer;
 }

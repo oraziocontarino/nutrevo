@@ -55,7 +55,7 @@ describe("CreateProductRequestSchema", () => {
     expect(CreateProductRequestSchema.safeParse(rest).success).toBe(true);
   });
 
-  it("refuses a barcode whose last digit is wrong, and says what to do", () => {
+  it("refuses a barcode whose last digit is wrong, with the key that says what to do", () => {
     const result = CreateProductRequestSchema.safeParse(
       aRequest({ barcode: "4006381333932" }),
     );
@@ -64,8 +64,9 @@ describe("CreateProductRequestSchema", () => {
       const issue = result.error.issues.find(
         (entry) => entry.path[0] === "barcode",
       );
-      expect(issue?.message).toMatch(/last digit/i);
-      expect(issue?.message).toMatch(/check/i);
+      // Il messaggio di uno schema è una chiave, non una frase: le parole sono di
+      // `@nutrevo/i18n`.
+      expect(issue?.message).toBe("productAdmin.gtin.checkDigit");
     }
   });
 

@@ -45,12 +45,21 @@ import type { Species } from "@nutrevo/contracts";
 import {
   initialStillness,
   observeFrame,
+  type FrameVerdict,
   type Luma,
   type StillnessState,
 } from "./frameGate.js";
 import { isWorthRefining } from "./textGate.js";
-import { recognizeText as platformRecognizeText } from "./ocr.js";
-import type { RecognizeText } from "./ocrContract.js";
+import {
+  prepareRecognizer as platformPrepareRecognizer,
+  recognizeText as platformRecognizeText,
+} from "./ocr.js";
+import type { PrepareRecognizer, RecognizeText } from "./ocrContract.js";
+import {
+  viewfinderStatus,
+  type ReaderPhase,
+  type ViewfinderStatus,
+} from "./viewfinderStatus.js";
 
 /**
  * One frame, as this hook needs it.
@@ -92,6 +101,8 @@ export interface OcrScanOptions {
   readonly species?: Species;
   /** The reader. The platform's own, unless a test hands over its own. */
   readonly recognize?: RecognizeText;
+  /** Getting the reader ready. The platform's own, unless a test hands over its own. */
+  readonly prepare?: PrepareRecognizer;
 }
 
 export interface OcrScan {
@@ -108,6 +119,14 @@ export interface OcrScan {
   readonly suggestion: ScanSuggestion | null;
   /** A reading or a refinement is in flight. */
   readonly isReading: boolean;
+  /**
+   * What the viewfinder should be saying, as a key the app translates.
+   *
+   * This is the part of the feature that was missing, and its absence is why the
+   * first failure could not be diagnosed: every gate below refused in silence, so
+   * «sto lavorando» and «sono rotto» looked the same to the reader and to us.
+   */
+  readonly status: ViewfinderStatus;
   /** One frame from the camera. Hand it straight to `BarcodeScanner`. */
   readonly onFrame: (frame: CapturedFrame) => void;
   /** A barcode turned up: drop what is in flight and stop reading. */
@@ -119,10 +138,20 @@ export interface OcrScan {
 export function useOcrScan(options: OcrScanOptions): OcrScan {
   const { enabled, species } = options;
   const recognize = options.recognize ?? platformRecognizeText;
+  const prepare = options.prepare ?? platformPrepareRecognizer;
 
   const [preview, setPreview] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<ScanSuggestion | null>(null);
   const [isReading, setIsReading] = useState(false);
+  /*
+   * The two pieces of state the viewfinder is drawn from. Both are set on frames
+   * that arrive four times a second, and both are set to the **same value** on
+   * almost all of them — which costs nothing: React compares with `Object.is` and
+   * a set that does not change the value does not re-render. That is what lets
+   * the status be real state while the machine below it stays in refs.
+   */
+  const [verdict, setVerdict] = useState<FrameVerdict | null>(null);
+  const [reader, setReader] = useState<ReaderPhase>("unknown");
 
   const [refineScanText] = useRefineScanTextMutation();
 
@@ -143,6 +172,15 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
   const abortion = useRef<AbortController | null>(null);
   /** False after unmount, so a late answer never sets state on a dead hook. */
   const mounted = useRef(true);
+  /**
+   * The same thing `reader` holds, kept in a ref too.
+   *
+   * Not a duplicate for its own sake: the frame handler reads it inside a
+   * callback that must not change identity on every render — `BarcodeScanner`
+   * lists its frame callback among an effect's dependencies, and a new identity
+   * tears the camera down and opens it again.
+   */
+  const readerPhase = useRef<ReaderPhase>("unknown");
 
   useEffect(() => {
     mounted.current = true;
@@ -163,6 +201,7 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
     setPreview(null);
     setSuggestion(null);
     setIsReading(false);
+    setVerdict(null);
   }, []);
 
   const reset = useCallback(() => {
@@ -170,11 +209,16 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
     busy.current = false;
     stillness.current = initialStillness;
     lastSent.current = null;
+    readerPhase.current = "unknown";
     abortion.current?.abort();
     abortion.current = null;
     setPreview(null);
     setSuggestion(null);
     setIsReading(false);
+    setVerdict(null);
+    // A reader that failed to load gets another chance on the next scan: the
+    // first attempt may simply have been made with the network out.
+    setReader("unknown");
   }, []);
 
   const onFrame = useCallback(
@@ -186,6 +230,10 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
         at: Date.now(),
       });
       stillness.current = step.state;
+      // Said before anything else is decided: «troppo buio» and «tieni fermo» are
+      // the two lines a reader needs most, and they belong to the frames that are
+      // refused — which, in the failure this was written for, was all of them.
+      setVerdict(step.verdict);
       if (!step.shouldRead) return;
 
       // The one frame in twenty that is worth the cost of serialising.
@@ -198,6 +246,31 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
       setIsReading(true);
 
       void (async () => {
+        /*
+         * The reader is fetched here and not on mount, and that is deliberate:
+         * on the web it is a WebAssembly engine and an Italian dictionary, and a
+         * reader who opens this screen and waves the phone about should download
+         * neither. The first frame worth reading is the first moment it is worth
+         * paying for.
+         */
+        if (readerPhase.current === "unknown") {
+          readerPhase.current = "preparing";
+          setReader("preparing");
+          const readiness = await prepare(controller.signal);
+          if (controller.signal.aborted || !mounted.current) return;
+          readerPhase.current = readiness;
+          setReader(readiness);
+          if (readiness !== "ready") {
+            // `absent` says nothing on the screen, `unavailable` says so out
+            // loud; either way there is nothing more to read, and going on would
+            // repeat the same failure four times a second.
+            stopped.current = true;
+            busy.current = false;
+            setIsReading(false);
+            return;
+          }
+        }
+
         const text = await recognize(imageUri, controller.signal);
 
         if (controller.signal.aborted || !mounted.current) return;
@@ -240,8 +313,15 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
         );
       })();
     },
-    [enabled, recognize, refineScanText, species],
+    [enabled, prepare, recognize, refineScanText, species],
   );
 
-  return { preview, suggestion, isReading, onFrame, abandon, reset };
+  const status = viewfinderStatus({
+    enabled,
+    reader,
+    isReading,
+    frame: verdict,
+  });
+
+  return { preview, suggestion, isReading, status, onFrame, abandon, reset };
 }

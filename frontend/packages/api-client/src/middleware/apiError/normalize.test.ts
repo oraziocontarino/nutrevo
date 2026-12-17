@@ -38,14 +38,26 @@ describe("normalizeApiError", () => {
         status: 422,
         code: "validation_failed",
         issues: [
-          { path: "rationale", code: "too_small", message: "Serve un motivo" },
+          {
+            path: "rationale",
+            code: "too_small",
+            key: "string.required",
+            params: { minimum: 1 },
+            debugMessage: "Too small: expected string to have >=1 characters",
+          },
         ],
       },
     });
 
     expect(error.code).toBe("validation_failed");
     expect(error.issues).toEqual([
-      { path: "rationale", code: "too_small", message: "Serve un motivo" },
+      {
+        path: "rationale",
+        code: "too_small",
+        key: "string.required",
+        params: { minimum: 1 },
+        debugMessage: "Too small: expected string to have >=1 characters",
+      },
     ]);
   });
 

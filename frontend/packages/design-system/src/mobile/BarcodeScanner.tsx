@@ -94,6 +94,16 @@ const styles = StyleSheet.create({
     borderRightWidth: borderWidths.thick,
     borderBottomRightRadius: radii.md,
   },
+  status: {
+    position: "absolute",
+    left: spacing.lg,
+    right: spacing.lg,
+    top: spacing.lg,
+    fontFamily: typography.family.sans,
+    fontSize: typography.size.sm,
+    fontWeight: "500",
+    textAlign: "center",
+  },
   hint: {
     position: "absolute",
     left: spacing.lg,
@@ -111,6 +121,7 @@ export function BarcodeScanner({
   isActive,
   videoLabel,
   hintLabel,
+  statusLabel,
   onFrame,
 }: BarcodeScannerProps) {
   /*
@@ -201,6 +212,16 @@ export function BarcodeScanner({
           <View style={[styles.veilFill, veil]} />
         </View>
         <View style={[styles.veilFill, veil]} />
+        {statusLabel === undefined ? null : (
+          /* Announced politely: a reader who cannot see the picture is exactly
+             the one who needs to be told that it is too dark. */
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[styles.status, { color: theme.colors.onCamera }]}
+          >
+            {statusLabel}
+          </Text>
+        )}
         <Text style={[styles.hint, { color: theme.colors.onCamera }]}>
           {hintLabel}
         </Text>

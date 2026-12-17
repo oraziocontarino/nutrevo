@@ -67,6 +67,20 @@ export type BarcodeScannerProps = {
   /** The one line under the window, e.g. "Inquadra il codice a barre sulla confezione". */
   readonly hintLabel: string;
   /**
+   * What is happening right now, over the window, e.g. "Tieni fermo" or "Troppo
+   * buio". Absent when there is nothing to report.
+   *
+   * It is a **second** line and not a replacement for `hintLabel`, because the
+   * two say different things: the hint is what to aim at and does not change,
+   * the status is what the machine is doing about it and changes constantly. The
+   * component knows neither — it is handed a string and draws it, which is what
+   * keeps gates, thresholds and Italian out of a design system.
+   *
+   * Announced politely to a screen reader, because a reader who cannot see the
+   * picture is exactly the reader who most needs to be told that it is too dark.
+   */
+  readonly statusLabel?: string;
+  /**
    * Called with a frame now and then, for whoever wants to read the printed text
    * beside the barcode. Optional: a scanner nobody passes this to captures
    * nothing at all, which is the behaviour an installation without text

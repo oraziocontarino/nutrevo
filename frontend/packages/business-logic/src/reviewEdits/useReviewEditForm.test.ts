@@ -55,7 +55,9 @@ describe("useReviewEditForm", () => {
           {
             path: "changes.0.rationale",
             code: "too_small",
-            message: "La motivazione proposta è troppo corta",
+            key: "string.tooShort",
+            params: { minimum: 10 },
+            debugMessage: "Too small: expected string to have >=10 characters",
           },
         ],
       }),
@@ -76,7 +78,7 @@ describe("useReviewEditForm", () => {
     await waitFor(() => {
       expect(
         messageAt(result.current.formState.errors, "changes.0.rationale"),
-      ).toBe("La motivazione proposta è troppo corta");
+      ).toBe("string.tooShort|minimum=10");
     });
     // And nowhere else: the banner is not what the user needed.
     expect(result.current.formState.errors.rationale).toBeUndefined();

@@ -24,7 +24,6 @@
  */
 import { useCallback, useState } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   normalizeApiError,
   parseRequestBody,
@@ -36,6 +35,7 @@ import {
 } from "@nutrevo/contracts";
 import { applyValidationProblem } from "../forms/applyValidationProblem.js";
 import { snapshotFormState } from "../forms/formStateSnapshot.js";
+import { contractResolver } from "../forms/contractResolver.js";
 
 /** Where the report got to. A key, never a sentence. */
 export type ProductReportOutcome = "idle" | "sent" | "alreadyReported";
@@ -58,7 +58,7 @@ export function useProductReportForm(
 
   const { control, handleSubmit, formState, setError, reset } =
     useForm<CreateProductReportRequest>({
-      resolver: zodResolver(CreateProductReportRequestSchema),
+      resolver: contractResolver(CreateProductReportRequestSchema),
       mode: "onBlur",
       defaultValues: { comment: "" },
     });

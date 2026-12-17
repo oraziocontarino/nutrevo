@@ -24,6 +24,7 @@ import { Alert, Button, Dialog, TextArea } from "@nutrevo/design-system/web";
 import { useProductReportForm } from "@nutrevo/business-logic";
 import { it } from "../i18n/it";
 import "../screens/screens.css";
+import { fieldMessageProps } from "../i18n/fieldMessage";
 
 export type ProductReportDialogProps = {
   readonly productId: string;
@@ -90,9 +91,7 @@ export function ProductReportDialog({
                 onChange={field.onChange}
                 isRequired
                 isInvalid={fieldState.invalid}
-                {...(fieldState.error?.message === undefined
-                  ? {}
-                  : { errorMessage: fieldState.error.message })}
+                {...fieldMessageProps(fieldState.error)}
               />
             )}
           />

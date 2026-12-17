@@ -54,6 +54,7 @@ function mount(options: {
   readonly read?: (uri: string) => Promise<string | null>;
   readonly route?: (request: RecordedRequest) => Response | undefined;
   readonly enabled?: boolean;
+  readonly prepare?: () => Promise<"ready" | "absent" | "unavailable">;
 }) {
   const calls = installFetch(options.route ?? (() => json(REFINEMENT)));
 
@@ -64,6 +65,10 @@ function mount(options: {
     useOcrScan({
       enabled: options.enabled ?? true,
       recognize: read,
+      // A reader that is simply there, unless the test is about one that is not.
+      // The platform's own would try to fetch `tesseract.js` over a network no
+      // test has.
+      prepare: options.prepare ?? (async () => "ready"),
     }),
   );
 
@@ -90,6 +95,21 @@ async function feed(
     });
   }
 }
+
+/** Four frames of waving, then a framing held well past the still window. */
+const steadyBurst = (): readonly { luma: readonly number[]; at: number }[] => {
+  const steady = printed();
+  return [
+    ...Array.from({ length: 4 }, (_unused, index) => ({
+      luma: printed(index),
+      at: index * 100,
+    })),
+    ...Array.from({ length: 20 }, (_unused, index) => ({
+      luma: steady,
+      at: 400 + index * 100,
+    })),
+  ];
+};
 
 describe("useOcrScan", () => {
   it("buys nothing while the hand is still moving", async () => {
@@ -352,5 +372,83 @@ describe("useOcrScan", () => {
       { luma: steady, at: 100 + STILLNESS_WINDOW_MS },
     ]);
     expect(read).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * The viewfinder has to say what is happening.
+ *
+ * This is the half of the feature that was missing, and the reason the first
+ * report of it could not be diagnosed: the gates were refusing every frame and
+ * the screen looked exactly like a screen that was working.
+ */
+describe("what the viewfinder says", () => {
+  it("asks for a steady hand while the framing moves", async () => {
+    const { result } = mount({});
+
+    await feed(
+      result.current.onFrame,
+      Array.from({ length: 4 }, (_unused, index) => ({
+        luma: printed(index),
+        at: index * 250,
+      })),
+    );
+
+    expect(result.current.status).toBe("hold_still");
+  });
+
+  it("says it is too dark rather than nothing at all", async () => {
+    const { result } = mount({});
+
+    await feed(result.current.onFrame, [{ luma: dark, at: 0 }]);
+
+    expect(result.current.status).toBe("too_dark");
+  });
+
+  it("says the reader is being got ready, then that it is reading", async () => {
+    let release: (() => void) | undefined;
+    const ready = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { result } = mount({
+      prepare: async () => {
+        await ready;
+        return "ready";
+      },
+    });
+
+    await feed(result.current.onFrame, steadyBurst());
+    expect(result.current.status).toBe("preparing");
+
+    await act(async () => {
+      release?.();
+      await ready;
+    });
+    await waitFor(() => {
+      expect(result.current.status).not.toBe("preparing");
+    });
+  });
+
+  it("says so when the reader will not load, instead of waiting forever", async () => {
+    // `tesseract.js` fetches its engine and its Italian dictionary from a network
+    // that may be out. Today that failure is caught, turned into «no text in this
+    // frame», and repeated silently for as long as the reader keeps aiming.
+    const { result } = mount({ prepare: async () => "unavailable" });
+
+    await feed(result.current.onFrame, steadyBurst());
+
+    await waitFor(() => {
+      expect(result.current.status).toBe("unavailable");
+    });
+  });
+
+  it("says nothing at all where there is no reader on this platform", async () => {
+    const { result } = mount({ prepare: async () => "absent" });
+
+    await feed(result.current.onFrame, steadyBurst());
+
+    await waitFor(() => {
+      expect(result.current.status).toBe("idle");
+    });
   });
 });

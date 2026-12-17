@@ -11,12 +11,12 @@
  * and no sentence: the phrase is the app's, as every phrase in this package is.
  */
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { normalizeApiError } from "@nutrevo/api-client";
 import { LoginRequestSchema, type LoginRequest } from "@nutrevo/contracts";
 import { useLogin } from "../session/useLogin.js";
 import { applyValidationProblem } from "./applyValidationProblem.js";
 import { snapshotFormState } from "./formStateSnapshot.js";
+import { contractResolver } from "./contractResolver.js";
 
 export interface LoginFormOptions {
   onDone?: () => void;
@@ -27,7 +27,7 @@ export function useLoginForm(options: LoginFormOptions = {}) {
 
   const { control, handleSubmit, formState, setError, reset } =
     useForm<LoginRequest>({
-      resolver: zodResolver(LoginRequestSchema),
+      resolver: contractResolver(LoginRequestSchema),
       mode: "onBlur",
       defaultValues: { email: "", password: "" },
     });

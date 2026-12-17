@@ -39,8 +39,8 @@ function fieldMessage(
   if (source === undefined) {
     return undefined;
   }
-  return source.kind === "message"
-    ? source.message
+  return source.kind === "validation"
+    ? translate.validation(source.key, source.params)
     : translate.problemCode(source.code);
 }
 

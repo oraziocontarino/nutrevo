@@ -170,6 +170,12 @@ export {
   type Luma,
 } from "./scan/frameGate.js";
 export { isWorthRefining, MIN_SCAN_TEXT_WORDS } from "./scan/textGate.js";
+export { viewfinderStatus } from "./scan/viewfinderStatus.js";
+export type {
+  ReaderPhase,
+  ViewfinderInput,
+  ViewfinderStatus,
+} from "./scan/viewfinderStatus.js";
 /*
  * The reader itself is **not** re-exported. It is reached through `useOcrScan`,
  * which is the only thing that knows when it is worth running; a screen that
@@ -178,6 +184,8 @@ export { isWorthRefining, MIN_SCAN_TEXT_WORDS } from "./scan/textGate.js";
  */
 export type {
   OcrImplementation,
+  PrepareRecognizer,
+  ReaderReadiness,
   RecognizeText,
   StopRecognizer,
 } from "./scan/ocrContract.js";
@@ -301,6 +309,11 @@ export {
 /* forms */
 export { applyValidationProblem } from "./forms/applyValidationProblem.js";
 export { fieldMessageOf, type FieldMessage } from "./forms/fieldMessage.js";
+export { contractResolver } from "./forms/contractResolver.js";
+export {
+  decodeValidationMessage,
+  encodeValidationMessage,
+} from "./forms/validationMessageCodec.js";
 export {
   additiveRiskOf,
   criterionOf,

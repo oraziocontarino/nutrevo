@@ -50,7 +50,7 @@ import {
   useOcrScan,
 } from "@nutrevo/business-logic";
 import type { ScanErrorReason } from "@nutrevo/business-logic";
-import { scanSearchForReading } from "@nutrevo/i18n";
+import { scanSearchForReading, scanViewfinder } from "@nutrevo/i18n";
 import { it, translate } from "../i18n/it";
 import { ensureBarcodeDetector } from "../platform/barcodeDetector";
 import { LookupPanel } from "../components/LookupPanel";
@@ -107,6 +107,7 @@ export function ScanScreen() {
   const {
     preview: reading,
     suggestion,
+    status: viewfinder,
     onFrame: onCameraFrame,
     abandon: abandonReading,
     reset: resetReading,
@@ -250,6 +251,14 @@ export function ScanScreen() {
               hintLabel={
                 textRefinement ? it.scan.hintWithReading : it.scan.hint
               }
+              /* Quello che sta succedendo, in una riga sopra la finestra. È la
+                 metà che mancava: finché non c'era, chi inquadrava non poteva
+                 distinguere «sto lavorando» da «sono rotto», e nemmeno noi. La
+                 frase è `null` quando non c'è niente da dire, e allora la riga
+                 non si disegna affatto. */
+              {...(scanViewfinder[viewfinder] === null
+                ? {}
+                : { statusLabel: scanViewfinder[viewfinder] })}
               onFrame={onCameraFrame}
             />
           </div>

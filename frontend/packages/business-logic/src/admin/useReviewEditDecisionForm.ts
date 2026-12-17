@@ -18,13 +18,13 @@
  */
 import { useRejectReviewEditMutation } from "@nutrevo/api-client";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   RejectReviewEditRequestSchema,
   type RejectReviewEditRequest,
 } from "@nutrevo/contracts";
 import { applyValidationProblem } from "../forms/applyValidationProblem.js";
 import { snapshotFormState } from "../forms/formStateSnapshot.js";
+import { contractResolver } from "../forms/contractResolver.js";
 
 export interface ReviewEditDecisionFormOptions {
   /** Called once the rejection has been accepted, never when it was refused. */
@@ -39,7 +39,7 @@ export function useReviewEditDecisionForm(
 
   const { control, handleSubmit, formState, setError, reset } =
     useForm<RejectReviewEditRequest>({
-      resolver: zodResolver(RejectReviewEditRequestSchema),
+      resolver: contractResolver(RejectReviewEditRequestSchema),
       mode: "onBlur",
       defaultValues: { reason: "" },
     });

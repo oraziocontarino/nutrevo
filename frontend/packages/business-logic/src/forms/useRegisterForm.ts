@@ -12,7 +12,6 @@
  * sentence: the phrase is the app's, as every phrase in this package is.
  */
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   normalizeApiError,
   parseRequestBody,
@@ -26,6 +25,7 @@ import {
 import { useSessionOpener } from "../session/useSessionOpener.js";
 import { applyValidationProblem } from "./applyValidationProblem.js";
 import { snapshotFormState } from "./formStateSnapshot.js";
+import { contractResolver } from "./contractResolver.js";
 
 export interface RegisterFormOptions {
   onDone?: (session: LoginResponse) => void;
@@ -37,7 +37,7 @@ export function useRegisterForm(options: RegisterFormOptions = {}) {
 
   const { control, handleSubmit, formState, setError, reset } =
     useForm<RegisterRequest>({
-      resolver: zodResolver(RegisterRequestSchema),
+      resolver: contractResolver(RegisterRequestSchema),
       mode: "onBlur",
       defaultValues: { email: "", displayName: "", password: "" },
     });

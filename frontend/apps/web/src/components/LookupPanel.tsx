@@ -35,9 +35,14 @@ import {
 } from "@nutrevo/business-logic";
 import type { LookupOrigin, LookupState } from "@nutrevo/business-logic";
 import type { ProductCandidate } from "@nutrevo/contracts";
+import {
+  lookupCandidatesDescription,
+  lookupCandidatesTitle,
+} from "@nutrevo/i18n";
 import { it } from "../i18n/it";
 import { paths } from "../app/paths";
 import "./LookupPanel.css";
+import { fieldMessageProps } from "../i18n/fieldMessage";
 
 export type LookupPanelProps = {
   readonly state: LookupState;
@@ -241,9 +246,7 @@ function NameNeeded({
                 value={field.value}
                 onChange={field.onChange}
                 isInvalid={fieldState.invalid}
-                {...(fieldState.error?.message === undefined
-                  ? {}
-                  : { errorMessage: fieldState.error.message })}
+                {...fieldMessageProps(fieldState.error)}
               />
             )}
           />
@@ -346,10 +349,13 @@ function CandidateChoice({
     <div className="nvw-LookupPanel">
       <section aria-labelledby="nvw-candidates-heading">
         <h2 className="nvw-LookupPanel-heading" id="nvw-candidates-heading">
-          {it.lookup.candidatesTitle}
+          {lookupCandidatesTitle(candidates.length)}
         </h2>
+        {/* Una proposta sola non è una scelta fra tante: da quando solo un
+            codice a barre è una certezza, un prodotto riconosciuto dalle parole
+            arriva sempre così, anche quando ce n'è uno e combacia. */}
         <p className="nvw-LookupPanel-text">
-          {it.lookup.candidatesDescription}
+          {lookupCandidatesDescription(candidates.length)}
         </p>
 
         <ul

@@ -35,6 +35,7 @@ import type { ReviewEdit } from "@nutrevo/contracts";
 import { formatDateTime, formatNumber, it, translate } from "../i18n/it";
 import { useAppNavigation } from "../shell/routes";
 import { DefinitionRow, Paragraph, Section } from "./Screen";
+import { fieldMessageProps } from "../i18n/fieldMessage";
 
 export function AdminReviewEditQueue() {
   const { items, approve, pendingIds, isLoading } = useAdminReviewEditQueue();
@@ -221,9 +222,7 @@ function RejectSheet({
               onChange={field.onChange}
               isRequired
               isInvalid={fieldState.invalid}
-              {...(fieldState.error?.message === undefined
-                ? {}
-                : { errorMessage: fieldState.error.message })}
+              {...fieldMessageProps(fieldState.error)}
             />
           )}
         />

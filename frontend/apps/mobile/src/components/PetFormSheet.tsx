@@ -34,7 +34,7 @@ import {
   usePetForm,
 } from "@nutrevo/business-logic";
 import type { Pet, ProductTarget } from "@nutrevo/contracts";
-import { it } from "../i18n/it";
+import { it, translate } from "../i18n/it";
 import {
   BIRTH_MODE_ITEMS,
   PET_ICON_ITEMS,
@@ -117,8 +117,13 @@ export function PetFormSheet({ pet, onClose }: PetFormSheetProps) {
                 onChange={field.onChange}
                 isRequired
                 isInvalid={fieldState.invalid}
-                {...(source?.kind === "message"
-                  ? { errorMessage: source.message }
+                {...(source?.kind === "validation"
+                  ? {
+                      errorMessage: translate.validation(
+                        source.key,
+                        source.params,
+                      ),
+                    }
                   : {})}
               />
             );
@@ -144,8 +149,13 @@ export function PetFormSheet({ pet, onClose }: PetFormSheetProps) {
                 }}
                 isRequired
                 isInvalid={fieldState.invalid}
-                {...(source?.kind === "message"
-                  ? { errorMessage: source.message }
+                {...(source?.kind === "validation"
+                  ? {
+                      errorMessage: translate.validation(
+                        source.key,
+                        source.params,
+                      ),
+                    }
                   : {})}
               />
             );
@@ -165,8 +175,13 @@ export function PetFormSheet({ pet, onClose }: PetFormSheetProps) {
                 onChange={field.onChange}
                 isRequired
                 isInvalid={fieldState.invalid}
-                {...(source?.kind === "message"
-                  ? { errorMessage: source.message }
+                {...(source?.kind === "validation"
+                  ? {
+                      errorMessage: translate.validation(
+                        source.key,
+                        source.params,
+                      ),
+                    }
                   : {})}
               />
             );
@@ -183,8 +198,13 @@ export function PetFormSheet({ pet, onClose }: PetFormSheetProps) {
             render={({ field, fieldState }) => {
               const source = fieldMessageOf(fieldState.error);
               const errorProps =
-                source?.kind === "message"
-                  ? { errorMessage: source.message }
+                source?.kind === "validation"
+                  ? {
+                      errorMessage: translate.validation(
+                        source.key,
+                        source.params,
+                      ),
+                    }
                   : {};
               return (
                 <>

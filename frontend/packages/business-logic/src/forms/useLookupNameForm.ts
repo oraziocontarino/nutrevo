@@ -9,10 +9,10 @@
  * name. What is done with the name is `onName`'s business, not this hook's.
  */
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { CreateLookupRequestSchema } from "@nutrevo/contracts";
 import { snapshotFormState } from "./formStateSnapshot.js";
+import { contractResolver } from "./contractResolver.js";
 
 /** What the input holds. */
 export interface LookupNameFormValues {
@@ -30,7 +30,7 @@ export function useLookupNameForm(onName: (query: string) => void) {
     unknown,
     LookupNameFormValues
   >({
-    resolver: zodResolver(LookupNameFormSchema),
+    resolver: contractResolver(LookupNameFormSchema),
     mode: "onSubmit",
     defaultValues: { query: "" },
   });

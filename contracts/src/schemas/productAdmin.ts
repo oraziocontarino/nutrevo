@@ -37,10 +37,7 @@ export type ProductChangeAction = z.infer<typeof ProductChangeActionSchema>;
 const ReasonSchema = z
   .string()
   .trim()
-  .min(
-    MIN_PRODUCT_CHANGE_REASON_LENGTH,
-    `Say why in at least ${String(MIN_PRODUCT_CHANGE_REASON_LENGTH)} characters`,
-  )
+  .min(MIN_PRODUCT_CHANGE_REASON_LENGTH)
   .max(MAX_PRODUCT_CHANGE_REASON_LENGTH)
   .openapi({
     description: "Why the administrator did it. Kept, and readable later.",
@@ -132,8 +129,7 @@ const CataloguingFieldsSchema = ProductSchema.pick({
   barcode: ProductSchema.shape.barcode.refine(
     (code) => code === undefined || isReadableBarcode(code),
     {
-      error:
-        "The last digit does not match the others: check the number printed under the barcode and type it again",
+      error: "productAdmin.gtin.checkDigit",
     },
   ),
 });
@@ -141,10 +137,7 @@ const CataloguingFieldsSchema = ProductSchema.pick({
 /** What an administrator sends to catalogue a product that is not in the catalogue yet. */
 export const CreateProductRequestSchema = CataloguingFieldsSchema.extend({
   sources: CataloguingFieldsSchema.shape.sources
-    .min(
-      1,
-      "Say where the data comes from: a page address, or the shop and the day",
-    )
+    .min(1, "productAdmin.sources.required")
     .openapi({
       description:
         "Where the data was read from. At least one: the page of the online shop, or the physical shop with the day.",
@@ -177,8 +170,7 @@ export const ExtractProductRequestSchema = z
     url: z
       .url({
         protocol: /^https?$/,
-        error:
-          "Paste the address of the product page, starting with http or https",
+        error: "productAdmin.url.http",
       })
       .openapi({
         description:
@@ -256,7 +248,7 @@ export const UpdateProductRequestSchema = z
     changes: ProductEditSchema,
   })
   .refine((body) => Object.keys(body.changes).length > 0, {
-    error: "An edit changes at least one field",
+    error: "productAdmin.edit.empty",
     path: ["changes"],
   })
   .openapi("UpdateProductRequest");

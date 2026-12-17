@@ -3892,11 +3892,20 @@
             "minLength": 1,
             "type": "string"
           },
-          "message": {
-            "description": "Message to show next to the field",
-            "example": "The name of the ingredient is required",
+          "debugMessage": {
+            "description": "English, written by Zod, for a log and for a developer. NEVER shown to a person: the sentence comes from `key` through the dictionary of the client.",
+            "example": "Too small: expected string to have >=1 characters",
             "minLength": 1,
             "type": "string"
+          },
+          "key": {
+            "description": "Stable key of the message to show under the field, from `VALIDATION_MESSAGE_KEYS`. The sentence is the client's. A key the client does not know becomes a generic one.",
+            "example": "string.tooShort",
+            "minLength": 1,
+            "type": "string"
+          },
+          "params": {
+            "$ref": "#/components/schemas/ValidationMessageParams"
           },
           "path": {
             "description": "Dotted path of the field at fault, empty when the whole body is at fault. This is what a form passes to `setError`.",
@@ -3907,8 +3916,25 @@
         "required": [
           "path",
           "code",
-          "message"
+          "key",
+          "params",
+          "debugMessage"
         ],
+        "type": "object"
+      },
+      "ValidationMessageParams": {
+        "description": "What fills the sentence in: the bound the value missed, when the message says it",
+        "example": {
+          "minimum": 1
+        },
+        "properties": {
+          "maximum": {
+            "type": "number"
+          },
+          "minimum": {
+            "type": "number"
+          }
+        },
         "type": "object"
       },
       "ValidationProblem": {

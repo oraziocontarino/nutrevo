@@ -28,6 +28,7 @@ import type {
   ResetPasswordRequest,
   SessionUser,
 } from "@nutrevo/contracts";
+import { validationIssue } from "@nutrevo/contracts";
 import { OAUTH_STATE_TTL_MINUTES } from "../config.js";
 import { AppError, ValidationError } from "../plugins/errorHandler.js";
 import type { Repositories, Session } from "../repositories/index.js";
@@ -624,11 +625,12 @@ export function createAuthService(
 
       if (!accepted) {
         throw new ValidationError([
-          {
+          validationIssue({
             path: "redirectUri",
             code: "unknown_redirect_uri",
-            message: "This redirect is not one the server knows",
-          },
+            key: "auth.redirectUri.unknown",
+            debugMessage: "This redirect is not one the server knows",
+          }),
         ]);
       }
 

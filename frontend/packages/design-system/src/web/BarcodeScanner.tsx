@@ -277,6 +277,7 @@ export function BarcodeScanner({
   isActive,
   videoLabel,
   hintLabel,
+  statusLabel,
   onFrame,
 }: BarcodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -435,6 +436,13 @@ export function BarcodeScanner({
           <span className="nv-BarcodeScanner-corner" data-corner="bottom-end" />
         </div>
       </div>
+      {/* Outside the `aria-hidden` viewfinder on purpose: this is the one thing
+          on the picture that a reader who cannot see it needs read out. */}
+      {statusLabel === undefined ? null : (
+        <p className="nv-BarcodeScanner-status" role="status">
+          {statusLabel}
+        </p>
+      )}
       <p className="nv-BarcodeScanner-hint">{hintLabel}</p>
     </div>
   );

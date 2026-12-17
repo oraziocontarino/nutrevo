@@ -48,6 +48,7 @@ import {
   type SessionUser,
   type UpdateProductRequest,
   type UpdateProductResponse,
+  validationIssue,
 } from "@nutrevo/contracts";
 import {
   AppError,
@@ -283,11 +284,12 @@ export function createProductAdminService(
       // wrong, and a refusal is **not walked round**: it says what is missing.
       if (!petFoodEvidence(candidate).isPetFood) {
         throw new ValidationError([
-          {
+          validationIssue({
             path: "recipe",
             code: "not_pet_food",
-            message: whatTheGateMisses(candidate),
-          },
+            key: "productAdmin.recipe.notPetFood",
+            debugMessage: whatTheGateMisses(candidate),
+          }),
         ]);
       }
 
@@ -373,12 +375,13 @@ export function createProductAdminService(
 
       if (!isPublicHttpUrl(url)) {
         throw new ValidationError([
-          {
+          validationIssue({
             path: "url",
             code: "page_unreadable",
-            message:
+            key: "productAdmin.url.unreadable",
+            debugMessage:
               "That address cannot be read: use the public address of the product page",
-          },
+          }),
         ]);
       }
 
@@ -389,11 +392,12 @@ export function createProductAdminService(
       });
       if (text === null) {
         throw new ValidationError([
-          {
+          validationIssue({
             path: "url",
             code: "page_unreadable",
-            message: "The page could not be read",
-          },
+            key: "productAdmin.url.unreadable",
+            debugMessage: "The page could not be read",
+          }),
         ]);
       }
 
@@ -407,16 +411,22 @@ export function createProductAdminService(
 
       if (reading.kind !== "product") {
         throw new ValidationError([
-          {
+          validationIssue({
             path: "url",
             code: reading.kind,
-            message:
+            key:
+              reading.kind === "no_composition"
+                ? "productAdmin.url.noComposition"
+                : reading.kind === "not_pet_food"
+                  ? "productAdmin.url.notPetFood"
+                  : "productAdmin.url.unreadable",
+            debugMessage:
               reading.kind === "no_composition"
                 ? "There is no composition on that page"
                 : reading.kind === "not_pet_food"
                   ? "That page is not about food for a dog or a cat"
                   : "Nothing could be read from that page",
-          },
+          }),
         ]);
       }
 

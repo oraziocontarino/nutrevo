@@ -21,7 +21,7 @@ import {
   TextField,
 } from "@nutrevo/design-system/web";
 import { fieldMessageOf, useResetPasswordForm } from "@nutrevo/business-logic";
-import { it } from "../i18n/it";
+import { it, translate } from "../i18n/it";
 import { paths } from "../app/paths";
 import { ScreenHeader } from "../components/ProductCard";
 import "./screens.css";
@@ -111,8 +111,13 @@ export function ResetPasswordScreen() {
                 onChange={field.onChange}
                 isRequired
                 isInvalid={fieldState.invalid}
-                {...(source?.kind === "message"
-                  ? { errorMessage: source.message }
+                {...(source?.kind === "validation"
+                  ? {
+                      errorMessage: translate.validation(
+                        source.key,
+                        source.params,
+                      ),
+                    }
                   : {})}
               />
             );
