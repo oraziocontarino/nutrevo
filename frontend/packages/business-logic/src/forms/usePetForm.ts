@@ -8,7 +8,8 @@
  * written as precisely as the person knows it.
  *
  * **The birth is a fact.** `birthMode` says how the person knows it — the day, the
- * month, the year — or `approximate`, «more or less this old»: that one is turned into a
+ * month, the year — or `approximate`, «more or less this old», or `null` while they have
+ * not said yet (the field to write it in waits for that): «more or less» is turned into a
  * year or a month by `birthDateFromApproximateAge`, so what reaches the server is still
  * a calendar fact and never an age that would be wrong in two years.
  *
@@ -131,8 +132,11 @@ export function usePetForm(options: PetFormOptions = {}) {
     defaultValues: startingValues(pet),
   });
 
-  const [birthMode, setBirthModeState] = useState<BirthMode>(
-    pet === undefined ? "day" : birthModeOf(pet.birthDate),
+  // A new pet starts with **no** choice: the person says what they know first, and
+  // only then is there a field to write it in. A pet that exists starts from the
+  // precision it was written with.
+  const [birthMode, setBirthModeState] = useState<BirthMode | null>(
+    pet === undefined ? null : birthModeOf(pet.birthDate),
   );
   const [approximateAge, setApproximateAgeState] = useState(() => {
     const age = pet === undefined ? null : petAgeOn(pet.birthDate, today);
@@ -162,6 +166,13 @@ export function usePetForm(options: PetFormOptions = {}) {
   const setBirthMode = useCallback(
     (mode: BirthMode) => {
       setBirthModeState(mode);
+      if (mode === "approximate") {
+        // A date left from another choice would sit under a field that asks for
+        // years: a fact nobody just said. It stays empty until the age is typed.
+        setApproximateAgeState({ years: 0, months: 0 });
+        setValue("birthDate", "", { shouldDirty: true });
+        return;
+      }
       setValue("birthDate", birthDateInMode(getValues("birthDate"), mode), {
         shouldDirty: true,
       });

@@ -329,16 +329,23 @@ Il vocabolario sta in `contracts/src/schemas/`; qui solo la forma del ragionamen
   punteggio: filtrano e ordinano, non giudicano.
 
 ## Le superfici, in breve
-Quattro destinazioni sul web, cinque sul telefono. Le prime tre sono le stesse ovunque — **Cerca**,
-**Classifiche**, **Scansiona** — e la quarta dipende dalla sessione: **I miei prodotti** (cronologia e
-preferiti, due schede) per chi è autenticato, **Accedi** per chi non lo è.
+**Cinque destinazioni, sul web e sul telefono, le stesse**: **Cerca**, **Classifiche**, **Scansiona**,
+poi **I miei prodotti** (cronologia e preferiti, due schede) per chi è autenticato oppure **Accedi** per
+chi non lo è — è l'unica che dipende dalla sessione — e infine **Profilo**.
 
-**L'account non è una destinazione sul web.** Ci si arriva dall'**icona del profilo, che apre un menù a
-discesa** — nell'`AppBar` sul telefono, nel piede del rail sulle larghezze maggiori — e dal `Drawer`:
-Profilo, **Amministrazione** (solo admin) ed Esci, oppure Accedi e Registrati da ospite. È il posto in
-cui l'account sta su ogni sito, ed è il motivo per cui la barra ne ha quattro e non cinque. **Sul
-telefono il tab «Profilo» resta**, perché su un'app nativa il tab account è la convenzione e non c'è una
-barra in alto dove mettere un avatar: è l'unico punto in cui le due superfici divergono di proposito.
+**L'account è di nuovo una destinazione, sul web come sul telefono, e l'avatar in alto a destra non
+c'è più.** È la terza volta che questa regola si rovescia, e ognuna ha avuto la sua ragione, che va
+tenuta: fino al 16 dicembre 2026 il web aveva quattro destinazioni e l'account dietro l'icona del
+profilo, «come ogni sito», lasciando il tab «Profilo» al solo telefono perché lì il tab account è la
+convenzione; il 17 dicembre 2026 l'utente ha chiesto l'omino fra le destinazioni in basso, perché **in
+alto a destra non si raggiunge col pollice sui telefoni piccoli** e sulle larghezze medie c'è comunque il
+`Drawer`. Rovesciarla toglie anche l'unica divergenza voluta fra le due superfici: da qui il web e il
+telefono si comportano allo stesso modo, e una differenza nuova fra i due gusci non si «sistema» né si
+aggiunge senza una ragione scritta qui. Dove sono finite le voci che l'avatar conteneva: **Profilo** è la
+destinazione (e una voce del `Drawer`); **I miei animali**, **Amministrazione** (solo admin) ed **Esci**
+stanno nella schermata Profilo e nel `Drawer`; **Accedi** è la quarta destinazione da ospite e sta nel
+`Drawer`; **Registrati** sta nel `Drawer` e nel modulo di accesso. Nessuna è andata perduta, e i test di
+`appShell` e `signedOutNavigation` le contano una per una.
 
 **Il pannello di amministrazione c'è su entrambe le superfici.** Fino al 16 dicembre 2026 questo file
 diceva «solo web», e aveva una ragione che non regge più: quando il pannello era una coda sola — le
@@ -375,11 +382,11 @@ contratto.
 
 **Scansiona è disegnata più in grande e rialzata, e sta al centro della barra**: è una via d'ingresso di
 primo livello, non una voce come le altre. Il centro non è negoziabile, quindi **gli slot della barra sono
-sempre in numero dispari**: quando le destinazioni sono pari — oggi quattro — la barra del telefono riceve
-in coda uno **slot di riempimento**. Occupa la larghezza di una voce e non è una voce: niente etichetta,
+sempre in numero dispari**: quando le destinazioni sono pari — oggi sono cinque, quindi non serve, ma la
+regola resta — la barra riceve in coda uno **slot di riempimento**. Occupa la larghezza di una voce e non è una voce: niente etichetta,
 niente icona, `aria-hidden`, non raggiungibile da tastiera, perché un tab vuoto e senza nome letto da uno
 screen reader sarebbe peggio del disallineamento che risolve. La regola sta dove si costruiscono gli slot,
-non in un `if` nel JSX: se le destinazioni tornano dispari il riempimento sparisce da sé. Sul rail
+non in un `if` nel JSX: quando le destinazioni sono tornate dispari il riempimento è sparito da sé, senza che nessuno lo togliesse (`TabBar.test.tsx` lo prova con cinque, e con quattro che lo ricreano). Sul rail
 verticale non esiste, perché lì il centro non vuol dire niente. **Alternative non è una destinazione**:
 vive dentro la scheda prodotto,
 perché senza un prodotto quella pagina è vuota per definizione — la rotta `/alternative/:productId`

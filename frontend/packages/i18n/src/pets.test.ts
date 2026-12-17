@@ -4,6 +4,8 @@
  */
 import { describe, expect, test } from "vitest";
 import { petAgeLabel, petBirthLabel } from "./format.js";
+import { it as words } from "./it.js";
+import { BIRTH_MODE_ITEMS } from "./options.js";
 
 describe("petAgeLabel", () => {
   test.each([
@@ -28,5 +30,33 @@ describe("petBirthLabel", () => {
     ["2019", "2019"],
   ] as const)("%s si legge «%s»", (birthDate, expected) => {
     expect(petBirthLabel(birthDate)).toBe(expected);
+  });
+});
+
+describe("la data di nascita nel modulo dell'animale", () => {
+  test("il campo si intitola «Data di nascita» e la scelta viene dopo il titolo, non prima", () => {
+    expect(words.pets.birth.legend).toBe("Data di nascita");
+    // La domanda «Come preferisci dirlo?» arrivava prima di dire di che cosa si parlava.
+    expect(JSON.stringify(words.pets.birth)).not.toMatch(/preferisci/i);
+  });
+
+  test("il menù dice che cosa si sa, nell'ordine dal più preciso al meno", () => {
+    expect(BIRTH_MODE_ITEMS.map((item) => item.id)).toEqual([
+      "day",
+      "month",
+      "year",
+      "approximate",
+    ]);
+    expect(BIRTH_MODE_ITEMS.map((item) => item.label)).toEqual([
+      "La data esatta",
+      "Il mese e l'anno",
+      "Solo l'anno",
+      "Più o meno quanti anni ha",
+    ]);
+  });
+
+  test("il secondo campo ha un nome anche quando è ancora chiuso", () => {
+    expect(words.pets.birth.lockedLabel).toBeTruthy();
+    expect(words.pets.birth.lockedDescription).toBeTruthy();
   });
 });

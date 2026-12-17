@@ -12,6 +12,7 @@
  * Il quarto guarda l'altra metà della stessa decisione: niente inviti ad
  * accedere sparsi per le schermate pubbliche.
  */
+import type { Page } from "@playwright/test";
 import { paths } from "../../src/app/paths";
 import { it as words, productTitle } from "../../src/i18n/it";
 import {
@@ -27,10 +28,31 @@ import {
 } from "../mocks/index";
 import { expect, test } from "./fixtures";
 
-test("da ospite la navigazione offre l'accesso al posto di «I miei prodotti»", async ({
+/** Gli indirizzi che portano a una schermata privata: da ospite nessun collegamento li nomina. */
+const PRIVATE_PREFIXES = [
+  paths.mine,
+  paths.pets,
+  paths.preferences,
+  paths.changePassword,
+  paths.admin,
+];
+
+/** Tutti i `href` della pagina intera, Drawer compreso se è aperto. */
+async function allHrefs(page: Page): Promise<readonly string[]> {
+  return page.locator("a[href]").evaluateAll((links) =>
+    links.flatMap((link) => {
+      const href = link.getAttribute("href");
+      return href === null ? [] : [href];
+    }),
+  );
+}
+
+test("da ospite la navigazione ha cinque voci: l'accesso al posto di «I miei prodotti», poi «Profilo»", async ({
   page,
   mock,
 }) => {
+  // The bar of a phone: the rail has «Metodo di valutazione» under its own divider.
+  await page.setViewportSize({ width: 390, height: 844 });
   await mock(loggedOutScenario);
 
   await page.goto(paths.search);
@@ -38,69 +60,83 @@ test("da ospite la navigazione offre l'accesso al posto di «I miei prodotti»",
   const navigation = page.getByRole("navigation", {
     name: words.app.navigation,
   });
-  // Quattro destinazioni comunque, con «Scansiona» ancora la terza.
-  await expect(
-    navigation.getByRole("link", { name: words.nav.login, exact: true }),
-  ).toBeVisible();
+  const entries = navigation.getByRole("link");
+  await expect(entries).toHaveCount(5);
+  await expect(entries.nth(2)).toHaveAccessibleName(words.nav.scan);
+  await expect(entries.nth(3)).toHaveAccessibleName(words.nav.login);
+  await expect(entries.nth(4)).toHaveAccessibleName(words.nav.profile);
   await expect(
     navigation.getByRole("link", { name: words.nav.mine, exact: true }),
   ).toHaveCount(0);
-
-  // E nel piede del rail le due vie d'ingresso, non una sola.
-  await page
-    .getByRole("button", { name: words.nav.login, exact: true })
-    .click();
-  // Il menù si chiama come il controllo che lo apre, qui «Accedi», perché è
-  // quello che il lettore ha appena premuto: `Menu.test.tsx` lo fissa. Non lo si
-  // cerca per nome: basta che di menù aperto ce ne sia uno solo.
-  const accountMenu = page.getByRole("menu");
-  await expect(
-    accountMenu.getByRole("menuitem", { name: words.nav.login, exact: true }),
-  ).toBeVisible();
-  await expect(
-    accountMenu.getByRole("menuitem", {
-      name: words.nav.register,
-      exact: true,
-    }),
-  ).toBeVisible();
-
-  // E niente altro: «Profilo» e «Amministrazione» non si disegnano affatto da
-  // ospite, nemmeno grigie. Una porta che si vede e non si apre è un dispetto, e
-  // il menù dell'account è l'ultimo posto dove ne era rimasta una.
-  await expect(
-    accountMenu.getByRole("menuitem", { name: words.nav.profile, exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    accountMenu.getByRole("menuitem", { name: words.nav.admin, exact: true }),
-  ).toHaveCount(0);
-  await expect(accountMenu.getByRole("menuitem")).toHaveCount(2);
 });
 
-test("sul telefono da ospite l'innesco dell'account offre le due vie d'ingresso", async ({
+/**
+ * Da ospite non esiste **nessuna via** verso le schermate private.
+ *
+ * Non si cerca una frase («accedi per vedere…») ma l'assenza di vie: nessun `href`
+ * che cominci per un indirizzo privato, in nessun punto della pagina, e nessun menù
+ * dell'account. Una frase si riscrive e il test passa lo stesso; un collegamento
+ * aggiunto altrove no. Si guardano le tre pagine dove un ospite passa davvero — la
+ * ricerca, il Profilo e il Drawer — su entrambe le larghezze.
+ */
+for (const [name, viewport] of [
+  ["sul telefono", { width: 390, height: 844 }],
+  ["sul desktop", { width: 1280, height: 900 }],
+] as const) {
+  test(`da ospite ${name} nessun collegamento porta a una schermata privata`, async ({
+    page,
+    mock,
+  }) => {
+    await page.setViewportSize(viewport);
+    await mock(loggedOutScenario);
+
+    for (const path of [paths.search, paths.profile]) {
+      await page.goto(path);
+      await expect(
+        page.getByRole("navigation", { name: words.app.navigation }),
+      ).toBeVisible();
+
+      const hrefs = await allHrefs(page);
+      expect(hrefs.length).toBeGreaterThan(0);
+      for (const href of hrefs) {
+        for (const prefix of PRIVATE_PREFIXES) {
+          expect(href.startsWith(prefix), `${path}: ${href}`).toBe(false);
+        }
+      }
+      // E non c'è più un menù dell'account da cui entrare.
+      await expect(page.locator('[aria-haspopup="menu"]')).toHaveCount(0);
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    }
+  });
+}
+
+test("sul telefono il Drawer di un ospite offre Accedi e Registrati, e nessuna voce privata", async ({
   page,
   mock,
 }) => {
-  // Sotto `breakpoints.md`: lì l'account è l'icona a destra nell'`AppBar`, al
-  // posto dell'avatar che un ospite non ha. Si chiama «Accedi» perché è il nome
-  // che passerà al menù.
   await page.setViewportSize({ width: 390, height: 844 });
   await mock(loggedOutScenario);
 
   await page.goto(paths.search);
+  await page.getByRole("button", { name: words.app.openMenu }).click();
+  const drawer = page.getByRole("dialog", { name: words.app.menuTitle });
 
-  await page
-    .getByRole("button", { name: words.nav.login, exact: true })
-    .click();
-  const accountMenu = page.getByRole("menu");
   await expect(
-    accountMenu.getByRole("menuitem", { name: words.nav.login, exact: true }),
+    drawer.getByRole("link", { name: words.nav.login, exact: true }),
   ).toBeVisible();
   await expect(
-    accountMenu.getByRole("menuitem", {
-      name: words.nav.register,
-      exact: true,
-    }),
+    drawer.getByRole("link", { name: words.nav.register, exact: true }),
   ).toBeVisible();
+
+  const hrefs = await allHrefs(page);
+  for (const href of hrefs) {
+    for (const prefix of PRIVATE_PREFIXES) {
+      expect(href.startsWith(prefix), href).toBe(false);
+    }
+  }
+  await expect(
+    drawer.getByRole("button", { name: words.nav.logout, exact: true }),
+  ).toHaveCount(0);
 });
 
 test("da autenticato la navigazione offre «I miei prodotti» e non l'accesso", async ({

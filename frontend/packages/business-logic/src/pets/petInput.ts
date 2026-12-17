@@ -59,3 +59,16 @@ export function localDateOf(date: Date = new Date()): string {
   const day = String(date.getDate()).padStart(2, "0");
   return `${String(date.getFullYear()).padStart(4, "0")}-${month}-${day}`;
 }
+
+/** The mode a menu key stands for, or `undefined` for a key that is not one of the four. */
+export function birthModeFromKey(key: string | null): BirthMode | undefined {
+  switch (key) {
+    case "day":
+    case "month":
+    case "year":
+    case "approximate":
+      return key;
+    default:
+      return undefined;
+  }
+}

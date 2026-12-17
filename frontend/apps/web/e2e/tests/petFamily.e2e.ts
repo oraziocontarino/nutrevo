@@ -7,6 +7,7 @@
  * is the proof that the weight typed with a comma left as a number and that the birth
  * date left as a fact, not as an age.
  */
+import type { Locator, Page } from "@playwright/test";
 import { paths } from "../../src/app/paths";
 import { it as words } from "../../src/i18n/it";
 import {
@@ -17,6 +18,18 @@ import {
   seedSession,
 } from "../mocks/index";
 import { expect, test } from "./fixtures";
+
+/** Says what is known about the birth: the menu comes first, the field after it. */
+async function chooseBirthKnowledge(
+  page: Page,
+  form: Locator,
+  option: string,
+): Promise<void> {
+  await form
+    .getByRole("button", { name: new RegExp(words.pets.birth.knownLabel) })
+    .click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+}
 
 test("an animal is added, changed and removed, and removal asks first", async ({
   page,
@@ -53,7 +66,10 @@ test("an animal is added, changed and removed, and removal asks first", async ({
     .click();
   await page.getByRole("option", { name: "Gatto" }).click();
   await form.getByLabel(words.pets.weightLabel).fill("4,2");
-  await form.getByLabel(words.pets.birth.dayLabel).fill("2019-05-14");
+  await chooseBirthKnowledge(page, form, words.pets.birth.day);
+  await form
+    .getByLabel(words.pets.birth.dayLabel, { exact: true })
+    .fill("2019-05-14");
   // The box is a drawing over a hidden input: the label is what a person presses.
   await form.getByText("Sterilizzato", { exact: true }).click();
   await expect(
@@ -166,7 +182,10 @@ test("a birth date in the future is refused at the form, and nothing is sent", a
     .click();
   await page.getByRole("option", { name: "Gatto" }).click();
   await form.getByLabel(words.pets.weightLabel).fill("4,2");
-  await form.getByLabel(words.pets.birth.dayLabel).fill("2999-01-01");
+  await chooseBirthKnowledge(page, form, words.pets.birth.day);
+  await form
+    .getByLabel(words.pets.birth.dayLabel, { exact: true })
+    .fill("2999-01-01");
   await form.getByRole("button", { name: words.pets.save }).click();
 
   await expect(
@@ -184,4 +203,112 @@ test("a guest is not offered the family, and the address leads to the sign in", 
   await page.goto(paths.pets);
 
   await expect(page).toHaveURL(new RegExp(paths.login));
+});
+
+test("the birth date asks what is known first, and the field after it waits and takes the shape", async ({
+  page,
+  mock,
+}) => {
+  await seedSession(page);
+  await mock([...baseScenario, ...petsMocks()]);
+
+  await page.goto(paths.pets);
+  await page.getByRole("button", { name: words.pets.add }).click();
+  const form = page.getByRole("dialog", { name: words.pets.addTitle });
+
+  // The field is named before anything is asked of it.
+  await expect(
+    form.getByRole("group", { name: words.pets.birth.legend }),
+  ).toBeVisible();
+  await expect(form.getByText(/come preferisci/i)).toHaveCount(0);
+
+  // Nothing chosen: the second field is there, closed, and says why.
+  const locked = form.getByLabel(words.pets.birth.lockedLabel, { exact: true });
+  await expect(locked).toBeDisabled();
+  await expect(
+    form.getByText(words.pets.birth.lockedDescription),
+  ).toBeVisible();
+
+  const shapes = [
+    [words.pets.birth.day, words.pets.birth.dayLabel, "date"],
+    [words.pets.birth.month, words.pets.birth.monthLabel, "month"],
+    [words.pets.birth.year, words.pets.birth.yearLabel, "text"],
+  ] as const;
+  for (const [option, label, type] of shapes) {
+    await chooseBirthKnowledge(page, form, option);
+    const field = form.getByLabel(label, { exact: true });
+    await expect(field).toBeEnabled();
+    await expect(field).toHaveAttribute("type", type);
+    await expect(locked).toHaveCount(0);
+  }
+
+  await chooseBirthKnowledge(page, form, words.pets.birth.approximate);
+  await expect(
+    form.getByLabel(words.pets.birth.approximateYearsLabel, { exact: true }),
+  ).toBeEnabled();
+  await expect(
+    form.getByLabel(words.pets.birth.dayLabel, { exact: true }),
+  ).toHaveCount(0);
+});
+
+test("saving without having said what is known about the birth asks for it, and sends nothing", async ({
+  page,
+  mock,
+}) => {
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/pets") && request.method() !== "GET") {
+      sent.push(request.method());
+    }
+  });
+  await seedSession(page);
+  await mock([...baseScenario, ...petsMocks()]);
+
+  await page.goto(paths.pets);
+  await page.getByRole("button", { name: words.pets.add }).click();
+  const form = page.getByRole("dialog", { name: words.pets.addTitle });
+  await form.getByLabel(words.pets.nameLabel).fill("Briciola");
+  await form.getByRole("button", { name: words.pets.save }).click();
+
+  await expect(form.getByText(words.pets.birth.modeRequired)).toBeVisible();
+  expect(sent).toEqual([]);
+});
+
+test("«more or less this old» sends a calendar fact, and the years field is empty until typed", async ({
+  page,
+  mock,
+}) => {
+  const sent: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/pets") && request.method() === "POST") {
+      sent.push(request.postDataJSON());
+    }
+  });
+  await seedSession(page);
+  await mock([...baseScenario, ...petsMocks({ created: aPet() })]);
+
+  await page.goto(paths.pets);
+  await page.getByRole("button", { name: words.pets.add }).click();
+  const form = page.getByRole("dialog", { name: words.pets.addTitle });
+  await form.getByLabel(words.pets.nameLabel).fill("Briciola");
+  await form
+    .getByRole("button", { name: new RegExp(words.pets.speciesLabel) })
+    .click();
+  await page.getByRole("option", { name: "Gatto" }).click();
+  await form.getByLabel(words.pets.weightLabel).fill("4,2");
+
+  await chooseBirthKnowledge(page, form, words.pets.birth.approximate);
+  const years = form.getByLabel(words.pets.birth.approximateYearsLabel, {
+    exact: true,
+  });
+  await expect(years).toHaveValue("");
+  await years.fill("3");
+  await form.getByRole("button", { name: words.pets.save }).click();
+
+  await expect.poll(() => sent.length).toBe(1);
+  const body = sent[0];
+  // A year, not «3»: the age is worked out from the birth, never stored.
+  expect(body).toMatchObject({
+    birthDate: String(new Date().getFullYear() - 3),
+  });
 });

@@ -138,6 +138,7 @@ export {
 } from "./pets/usePets.js";
 export {
   birthDateInMode,
+  birthModeFromKey,
   birthModeOf,
   localDateOf,
   parseWeightInput,

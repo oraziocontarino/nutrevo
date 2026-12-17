@@ -21,6 +21,7 @@ import {
 } from "@nutrevo/contracts";
 import { petCoatColors, petIcons } from "./lexicon/pets.js";
 import { productTargets } from "./lexicon/product.js";
+import { pets } from "./text/pets.js";
 import { translate } from "./translate.js";
 
 /** One entry of a closed list: the key of the contract and its Italian label. */
@@ -79,3 +80,15 @@ export const PET_ICON_ITEMS: readonly OptionItem[] =
 
 export const PET_COAT_COLOR_ITEMS: readonly OptionItem[] =
   PetCoatColorSchema.options.map((id) => ({ id, label: petCoatColors[id] }));
+
+/**
+ * What a person can know about a birth date, in the order of how exact it is. The keys
+ * are the modes of the hook that builds the form (`BirthMode` in business-logic), which
+ * this package does not import: it knows nothing above the contracts.
+ */
+export const BIRTH_MODE_ITEMS: readonly OptionItem[] = [
+  { id: "day", label: pets.birth.day },
+  { id: "month", label: pets.birth.month },
+  { id: "year", label: pets.birth.year },
+  { id: "approximate", label: pets.birth.approximate },
+];

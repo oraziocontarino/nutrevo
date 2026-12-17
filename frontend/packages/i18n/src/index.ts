@@ -57,6 +57,7 @@ export {
   PET_ICON_ITEMS,
   PRODUCT_TARGET_ITEMS,
   SPECIES_ITEMS,
+  BIRTH_MODE_ITEMS,
   type OptionItem,
 } from "./options.js";
 export { apiErrors, type ApiErrorMessageKey } from "./lexicon/apiErrors.js";

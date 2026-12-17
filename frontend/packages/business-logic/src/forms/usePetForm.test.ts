@@ -165,3 +165,151 @@ describe("usePetForm: an existing pet", () => {
     });
   });
 });
+
+describe("usePetForm: la data di nascita, scelta prima di essere scritta", () => {
+  it("non parte da nessuna scelta: il secondo campo aspetta", () => {
+    installFetch(() => json({}));
+    const { result } = renderHookWithStore(() => usePetForm());
+
+    expect(result.current.birthMode).toBeNull();
+    expect(result.current.getValues("birthDate")).toBe("");
+  });
+
+  it("un animale che esiste parte già dalla precisione con cui fu scritta", () => {
+    installFetch(() => json({}));
+    const { result } = renderHookWithStore(() =>
+      usePetForm({ pet: aPet({ birthDate: "2019" }) }),
+    );
+
+    expect(result.current.birthMode).toBe("year");
+  });
+
+  it("scegliere «più o meno» non lascia in giro la data di prima", () => {
+    installFetch(() => json({}));
+    const { result } = renderHookWithStore(() => usePetForm());
+    fill(result);
+
+    act(() => {
+      result.current.setBirthMode("approximate");
+    });
+
+    // Una data vecchia sotto un campo che dice «anni» sarebbe un fatto inventato.
+    expect(result.current.getValues("birthDate")).toBe("");
+  });
+
+  it("chiede la data invece di mandare niente, se non si è scelto e scritto nulla", async () => {
+    const calls = installFetch(() => json(aPet(), 201));
+    const { result } = renderHookWithStore(() => usePetForm());
+    fill(result, { birthDate: "" });
+
+    await act(async () => {
+      await result.current.onSubmit();
+    });
+
+    expect(calls).toHaveLength(0);
+    expect(result.current.formState.errors.birthDate?.message).toBeTruthy();
+  });
+});
+
+describe("usePetForm: ognuna delle quattro scelte produce il dato giusto", () => {
+  async function sendWith(
+    choose: (form: ReturnType<typeof usePetForm>) => void,
+    today = "2026-12-17",
+  ) {
+    const calls = installFetch(() => json(aPet(), 201));
+    const { result } = renderHookWithStore(() => usePetForm({ today }));
+    fill(result, { birthDate: "" });
+    act(() => {
+      choose(result.current);
+    });
+    await act(async () => {
+      await result.current.onSubmit();
+    });
+    const post = calls.find((call) => call.method === "POST");
+    return { post, result };
+  }
+
+  it.each([
+    ["day", "2019-05-14"],
+    ["month", "2019-05"],
+    ["year", "2019"],
+  ] as const)("«%s» manda %s così com'è", async (mode, text) => {
+    const { post } = await sendWith((form) => {
+      form.setBirthMode(mode);
+      form.setValue("birthDate", text);
+    });
+    expect(post?.body).toMatchObject({ birthDate: text });
+  });
+
+  it("«più o meno» manda un fatto del calendario, non l'età", async () => {
+    const { post } = await sendWith((form) => {
+      form.setBirthMode("approximate");
+      form.setApproximateAge({ years: 3, months: 0 });
+    });
+    expect(post?.body).toMatchObject({ birthDate: "2023" });
+
+    const withMonths = await sendWith((form) => {
+      form.setBirthMode("approximate");
+      form.setApproximateAge({ years: 2, months: 3 });
+    });
+    expect(withMonths.post?.body).toMatchObject({ birthDate: "2024-09" });
+  });
+
+  it("il 29 febbraio c'è negli anni bisestili e non negli altri", async () => {
+    const leap = await sendWith((form) => {
+      form.setBirthMode("day");
+      form.setValue("birthDate", "2024-02-29");
+    });
+    expect(leap.post?.body).toMatchObject({ birthDate: "2024-02-29" });
+
+    const common = await sendWith((form) => {
+      form.setBirthMode("day");
+      form.setValue("birthDate", "2023-02-29");
+    });
+    expect(common.post).toBeUndefined();
+    expect(
+      common.result.current.formState.errors.birthDate?.message,
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ["day", "2999-01-01"],
+    ["month", "2999-01"],
+    ["year", "2999"],
+  ] as const)(
+    "una data futura, scritta come «%s», si rifiuta",
+    async (mode, text) => {
+      const { post, result } = await sendWith((form) => {
+        form.setBirthMode(mode);
+        form.setValue("birthDate", text);
+      });
+      expect(post).toBeUndefined();
+      expect(result.current.formState.errors.birthDate?.message).toBeTruthy();
+    },
+  );
+
+  describe("nel fuso più avanzato", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("«oggi» a Kiritimati si accetta anche se da noi è ancora ieri", async () => {
+      // Alle 10:00 UTC del 17 è già il 18 a UTC+14: dire a chi sta lì che il suo
+      // animale è nato nel futuro sarebbe peggio di accettare una data in anticipo.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-17T10:00:00Z"));
+
+      const today = await sendWith((form) => {
+        form.setBirthMode("day");
+        form.setValue("birthDate", "2026-12-18");
+      });
+      expect(today.post?.body).toMatchObject({ birthDate: "2026-12-18" });
+
+      const later = await sendWith((form) => {
+        form.setBirthMode("day");
+        form.setValue("birthDate", "2026-12-19");
+      });
+      expect(later.post).toBeUndefined();
+    });
+  });
+});

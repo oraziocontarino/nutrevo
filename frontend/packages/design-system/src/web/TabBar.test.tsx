@@ -25,10 +25,10 @@ afterEach(cleanup);
 const SCAN = "Scansiona";
 
 /**
- * Le quattro destinazioni del guscio web, nei due stati della sessione. Solo
- * l'ultima cambia: da ospite «I miei prodotti» non si disegna affatto e al suo
- * posto c'è la via d'ingresso. Sono quattro in tutt'e due i casi, ed è
- * esattamente il motivo per cui il riempimento serve.
+ * Le cinque destinazioni del guscio web, nei due stati della sessione. Cambia solo la
+ * quarta: da ospite «I miei prodotti» non si disegna affatto e al suo posto c'è la
+ * via d'ingresso. «Profilo» è la quinta in tutt'e due i casi: cinque, cioè dispari,
+ * ed è per questo che il riempimento non serve più.
  */
 const destinations = (isAuthenticated: boolean): readonly TabBarItem[] => [
   { key: "search", label: "Cerca", icon: "search", href: "/cerca" },
@@ -47,6 +47,7 @@ const destinations = (isAuthenticated: boolean): readonly TabBarItem[] => [
         href: "/i-miei-prodotti",
       }
     : { key: "login", label: "Accedi", icon: "login", href: "/accesso" },
+  { key: "profile", label: "Profilo", icon: "user", href: "/profilo" },
 ];
 
 /** Gli spazi disegnati, riempimento compreso: i figli della lista. */
@@ -61,51 +62,69 @@ const slots = (): readonly Element[] => {
 describe.each([
   ["da autenticato", true],
   ["da ospite", false],
-])("la TabBar con quattro destinazioni, %s", (_name, isAuthenticated) => {
-  const renderBar = (): void => {
+])(
+  "la TabBar con le cinque destinazioni del web, %s",
+  (_name, isAuthenticated) => {
+    const renderBar = (): void => {
+      render(
+        <TabBar
+          label="Navigazione principale"
+          items={destinations(isAuthenticated)}
+          selectedKey="scan"
+        />,
+      );
+    };
+
+    it("disegna cinque spazi e mette «Scansiona» in quello centrale", () => {
+      renderBar();
+      const drawn = slots();
+      expect(drawn).toHaveLength(5);
+      expect(drawn[2]?.textContent).toContain(SCAN);
+    });
+
+    it("non disegna nessun riempimento: i cinque spazi sono cinque voci", () => {
+      renderBar();
+      expect(screen.getAllByRole("link")).toHaveLength(5);
+      expect(
+        slots().filter((slot) => slot.getAttribute("aria-hidden") === "true"),
+      ).toHaveLength(0);
+      // Ogni spazio ha un nome: nessuno è vuoto.
+      for (const slot of slots()) {
+        expect(slot.textContent).not.toBe("");
+      }
+    });
+  },
+);
+
+describe("la regola degli spazi dispari, che vive in `slotsFor`", () => {
+  it("con quattro destinazioni aggiunge un riempimento che non è una voce", () => {
     render(
       <TabBar
         label="Navigazione principale"
-        items={destinations(isAuthenticated)}
+        items={destinations(true).slice(0, 4)}
         selectedKey="scan"
       />,
     );
-  };
-
-  it("disegna cinque spazi e mette «Scansiona» in quello centrale", () => {
-    renderBar();
     const drawn = slots();
     expect(drawn).toHaveLength(5);
     expect(drawn[2]?.textContent).toContain(SCAN);
-  });
-
-  it("conta quattro voci vere: il riempimento non è una destinazione", () => {
-    renderBar();
-    // Per ruolo, che è il conto che fa anche chi naviga da tastiera o con uno
-    // screen reader: il quinto spazio è `aria-hidden`, quindi non si vede qui.
     expect(screen.getAllByRole("link")).toHaveLength(4);
-    expect(screen.queryAllByRole("button")).toHaveLength(0);
-    expect(slots()[4]?.getAttribute("aria-hidden")).toBe("true");
-    // E non ha niente dentro: né etichetta, né icona, né qualcosa da premere.
-    expect(slots()[4]?.textContent).toBe("");
+    expect(drawn[4]?.getAttribute("aria-hidden")).toBe("true");
+    expect(drawn[4]?.textContent).toBe("");
   });
-});
 
-describe("la TabBar con un numero dispari di destinazioni", () => {
-  it("non aggiunge niente: il centro è già un posto", () => {
+  it("con sei ne aggiunge uno solo, e il centro resta un posto", () => {
     render(
       <TabBar
         label="Navigazione principale"
         items={[
           ...destinations(true),
-          { key: "profile", label: "Profilo", icon: "user", href: "/profilo" },
+          { key: "more", label: "Altro", icon: "menu", href: "/altro" },
         ]}
         selectedKey="scan"
       />,
     );
-    const drawn = slots();
-    expect(drawn).toHaveLength(5);
-    expect(drawn[2]?.textContent).toContain(SCAN);
-    expect(screen.getAllByRole("link")).toHaveLength(5);
+    expect(slots()).toHaveLength(7);
+    expect(screen.getAllByRole("link")).toHaveLength(6);
   });
 });

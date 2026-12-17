@@ -21,42 +21,33 @@ import {
   Checkbox,
   Dialog,
   PetIconPicker,
-  Radio,
-  RadioGroup,
   Select,
   TextField,
 } from "@nutrevo/design-system/mobile";
 import { spacing } from "@nutrevo/design-system/tokens";
 import {
+  birthModeFromKey,
   fieldMessageOf,
   petIconKeyOf,
   productTargetOf,
   speciesOf,
   usePetForm,
-  type BirthMode,
 } from "@nutrevo/business-logic";
 import type { Pet, ProductTarget } from "@nutrevo/contracts";
 import { it } from "../i18n/it";
 import {
+  BIRTH_MODE_ITEMS,
   PET_ICON_ITEMS,
   PRODUCT_TARGET_ITEMS,
   SPECIES_ITEMS,
 } from "../i18n/options";
 import { Paragraph } from "./Screen";
 
-const BIRTH_MODES: readonly {
-  readonly id: BirthMode;
-  readonly label: string;
-}[] = [
-  { id: "day", label: it.pets.birth.day },
-  { id: "month", label: it.pets.birth.month },
-  { id: "year", label: it.pets.birth.year },
-  { id: "approximate", label: it.pets.birth.approximate },
-];
-
-const PLACEHOLDERS: Readonly<
-  Record<Exclude<BirthMode, "approximate">, string>
-> = { day: "2019-05-14", month: "2019-05", year: "2019" };
+const PLACEHOLDERS: Readonly<Record<"day" | "month" | "year", string>> = {
+  day: "2019-05-14",
+  month: "2019-05",
+  year: "2019",
+};
 
 /** The digits of a text field as a whole number; nothing typed is zero. */
 function wholeNumber(text: string): number {
@@ -182,78 +173,110 @@ export function PetFormSheet({ pet, onClose }: PetFormSheetProps) {
           }}
         />
 
-        <RadioGroup
-          label={it.pets.birth.precisionLabel}
-          description={it.pets.birth.description}
-          value={birthMode}
-          onChange={(mode) => {
-            const chosen = BIRTH_MODES.find(
-              (candidate) => candidate.id === mode,
-            );
-            if (chosen !== undefined) {
-              setBirthMode(chosen.id);
-            }
-          }}
-        >
-          {BIRTH_MODES.map((mode) => (
-            <Radio key={mode.id} value={mode.id} label={mode.label} />
-          ))}
-        </RadioGroup>
+        <View style={styles.group} accessibilityRole="none">
+          <Paragraph>{it.pets.birth.legend}</Paragraph>
+          <Paragraph tone="muted">{it.pets.birth.description}</Paragraph>
 
-        {birthMode === "approximate" ? (
-          <View style={styles.row}>
-            <TextField
-              label={it.pets.birth.approximateYearsLabel}
-              type="tel"
-              value={String(approximateAge.years)}
-              onChange={(text) => {
-                setApproximateAge({
-                  years: wholeNumber(text),
-                  months: approximateAge.months,
-                });
-              }}
-            />
-            <TextField
-              label={it.pets.birth.approximateMonthsLabel}
-              type="tel"
-              value={String(approximateAge.months)}
-              onChange={(text) => {
-                setApproximateAge({
-                  years: approximateAge.years,
-                  months: wholeNumber(text),
-                });
-              }}
-            />
-          </View>
-        ) : (
           <Controller
             control={control}
             name="birthDate"
             render={({ field, fieldState }) => {
               const source = fieldMessageOf(fieldState.error);
+              const errorProps =
+                source?.kind === "message"
+                  ? { errorMessage: source.message }
+                  : {};
               return (
-                <TextField
-                  label={
-                    birthMode === "day"
-                      ? it.pets.birth.dayLabel
-                      : birthMode === "month"
-                        ? it.pets.birth.monthLabel
-                        : it.pets.birth.yearLabel
-                  }
-                  type={birthMode === "year" ? "tel" : "date"}
-                  placeholder={PLACEHOLDERS[birthMode]}
-                  value={field.value}
-                  onChange={field.onChange}
-                  isRequired
-                  isInvalid={fieldState.invalid}
-                  {...(source?.kind === "message"
-                    ? { errorMessage: source.message }
-                    : {})}
-                />
+                <>
+                  {/* First what is known, then the field for it. */}
+                  <Select
+                    label={it.pets.birth.knownLabel}
+                    placeholder={it.pets.birth.knownPlaceholder}
+                    items={BIRTH_MODE_ITEMS}
+                    selectedKey={birthMode}
+                    onSelectionChange={(key) => {
+                      const chosen = birthModeFromKey(key);
+                      if (chosen !== undefined) {
+                        setBirthMode(chosen);
+                      }
+                    }}
+                    isRequired
+                    isInvalid={birthMode === null && fieldState.invalid}
+                    {...(birthMode === null && fieldState.invalid
+                      ? { errorMessage: it.pets.birth.modeRequired }
+                      : {})}
+                  />
+
+                  {birthMode === null ? (
+                    <TextField
+                      label={it.pets.birth.lockedLabel}
+                      description={it.pets.birth.lockedDescription}
+                      value=""
+                      isDisabled
+                    />
+                  ) : null}
+
+                  {birthMode === "approximate" ? (
+                    <View style={styles.row}>
+                      <TextField
+                        label={it.pets.birth.approximateYearsLabel}
+                        type="tel"
+                        value={
+                          field.value === "" ? "" : String(approximateAge.years)
+                        }
+                        onChange={(text) => {
+                          setApproximateAge({
+                            years: wholeNumber(text),
+                            months: approximateAge.months,
+                          });
+                        }}
+                        isRequired
+                        isInvalid={fieldState.invalid}
+                        {...errorProps}
+                      />
+                      <TextField
+                        label={it.pets.birth.approximateMonthsLabel}
+                        type="tel"
+                        value={
+                          field.value === ""
+                            ? ""
+                            : String(approximateAge.months)
+                        }
+                        onChange={(text) => {
+                          setApproximateAge({
+                            years: approximateAge.years,
+                            months: wholeNumber(text),
+                          });
+                        }}
+                      />
+                    </View>
+                  ) : null}
+
+                  {birthMode === "day" ||
+                  birthMode === "month" ||
+                  birthMode === "year" ? (
+                    <TextField
+                      label={
+                        birthMode === "day"
+                          ? it.pets.birth.dayLabel
+                          : birthMode === "month"
+                            ? it.pets.birth.monthLabel
+                            : it.pets.birth.yearLabel
+                      }
+                      type={birthMode === "year" ? "tel" : "date"}
+                      placeholder={PLACEHOLDERS[birthMode]}
+                      value={field.value}
+                      onChange={field.onChange}
+                      isRequired
+                      isInvalid={fieldState.invalid}
+                      {...errorProps}
+                    />
+                  ) : null}
+                </>
               );
             }}
           />
-        )}
+        </View>
 
         <Controller
           control={control}

@@ -12,12 +12,12 @@
  * **si chiude navigando**: un pannello lasciato aperto sopra la pagina appena aperta
  * è il difetto classico di questo guscio.
  *
- * Il resto del file guarda l'account, che dalla barra è uscito: non è più una
- * destinazione né sul telefono né sul rail, si raggiunge dall'avatar che apre un
- * menù, e sul telefono anche dal Drawer. Le due asserzioni che tengono in piedi la
- * decisione sono speculari — «Profilo» non è un collegamento della navigazione, ed
- * è una voce del menù — perché toglierlo di là senza metterlo di qua lo
- * renderebbe irraggiungibile, e il contrario lo lascerebbe in due posti.
+ * Il resto del file guarda l'account, che nella barra è **tornato**: «Profilo» è la
+ * quinta destinazione, sul telefono e sul rail, e l'avatar in alto a destra non c'è
+ * più. Le voci che l'avatar conteneva — Profilo, I miei animali, Amministrazione, Esci,
+ * oppure Accedi e Registrati — stanno nella destinazione, nella schermata Profilo e nel
+ * Drawer: ogni voce ha il suo test, perché toglierne una in silenzio è il modo in cui
+ * una funzione sparisce senza che nessuno se ne accorga.
  */
 import { paths } from "../../src/app/paths";
 import { it as words } from "../../src/i18n/it";
@@ -81,21 +81,19 @@ test("sul telefono c'è la TabBar, il rail no, e il menù si chiude da solo", as
 });
 
 /**
- * «Scansiona» sta in mezzo, e ci sta in tutt'e due gli stati della sessione.
+ * Le destinazioni sono cinque e «Scansiona» è la terza, cioè quella di mezzo da sé.
  *
- * Il posto centrale non è estetica: quella voce è disegnata più in grande
- * perché il codice a barre è una via d'ingresso di primo livello, e il centro
- * è dove arriva il pollice senza spostare la mano. Le destinazioni sono
- * quattro, quindi la `TabBar` aggiunge in coda uno spazio di riempimento che
- * **non è una voce** — ed è per questo che qui si contano i collegamenti, per
- * ruolo: il riempimento è fuori dall'albero di accessibilità e non deve
- * comparire in questo conto, oggi né mai.
+ * Con quattro, la `TabBar` aggiungeva in coda uno spazio di riempimento. Con cinque la
+ * regola che lo crea (`slotsFor`: spazi sempre dispari) non ne ha più bisogno, e qui si
+ * prova che **non c'è**: né come voce, né come spazio muto. Si contano i figli della
+ * lista, non solo i collegamenti, perché un riempimento è fuori dall'albero di
+ * accessibilità e un conteggio per ruolo non lo vedrebbe mai.
  */
 for (const [name, signedIn] of [
   ["da autenticato", true],
   ["da ospite", false],
 ] as const) {
-  test(`sul telefono le destinazioni restano quattro e «Scansiona» è la centrale, ${name}`, async ({
+  test(`sul telefono le destinazioni sono cinque, «Scansiona» è la terza e non c'è riempimento, ${name}`, async ({
     page,
     mock,
   }) => {
@@ -113,17 +111,78 @@ for (const [name, signedIn] of [
       name: words.app.navigation,
     });
     const entries = navigation.getByRole("link");
-    await expect(entries).toHaveCount(4);
-    // Terza di quattro: con il riempimento in coda, è lo spazio di mezzo dei
-    // cinque che la barra disegna.
+    await expect(entries).toHaveCount(5);
     await expect(entries.nth(2)).toHaveAccessibleName(words.nav.scan);
     await expect(entries.nth(3)).toHaveAccessibleName(
       signedIn ? words.nav.mine : words.nav.login,
     );
+    await expect(entries.nth(4)).toHaveAccessibleName(words.nav.profile);
+
+    // Cinque spazi, tutti voci: nessuno nascosto, nessuno senza nome.
+    await expect(navigation.locator("ul > li")).toHaveCount(5);
+    await expect(navigation.locator('ul > li[aria-hidden="true"]')).toHaveCount(
+      0,
+    );
   });
 }
 
-test("sul telefono l'account sta dietro l'avatar, e anche nel Drawer", async ({
+test("l'avatar non c'è più: nessun menù dell'account, né sul telefono né sul rail", async ({
+  page,
+  mock,
+}) => {
+  await seedSession(page);
+  await mock(baseScenario);
+
+  for (const viewport of [PHONE, { width: 1280, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(paths.search);
+    await expect(
+      page.getByRole("navigation", { name: words.app.navigation }),
+    ).toBeVisible();
+    // Il bottone che si chiamava come chi legge, e che apriva il menù.
+    await expect(
+      page.getByRole("button", { name: aUser().displayName, exact: true }),
+    ).toHaveCount(0);
+    await expect(page.locator('[aria-haspopup="menu"]')).toHaveCount(0);
+  }
+});
+
+test("«Profilo» è una destinazione e si illumina, sul telefono e sul rail", async ({
+  page,
+  mock,
+}) => {
+  await seedSession(page);
+  await mock(baseScenario);
+
+  for (const viewport of [PHONE, { width: 1280, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(paths.search);
+
+    const navigation = page.getByRole("navigation", {
+      name: words.app.navigation,
+    });
+    await navigation
+      .getByRole("link", { name: words.nav.profile, exact: true })
+      .click();
+    await expect(page).toHaveURL(paths.profile);
+    await expect(
+      navigation.getByRole("link", { name: words.nav.profile, exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+    await expect(navigation.locator('[aria-current="page"]')).toHaveCount(1);
+  }
+});
+
+/**
+ * Le voci che stavano dietro l'avatar, una per una, e dove sono andate.
+ *
+ *   Profilo           → la quinta destinazione (e una voce del Drawer)
+ *   I miei animali    → la schermata Profilo (e il Drawer)
+ *   Amministrazione   → la schermata Profilo, solo admin (e il Drawer)
+ *   Esci              → la schermata Profilo (e il Drawer)
+ *   Accedi            → la quarta destinazione da ospite (e il Drawer)
+ *   Registrati        → il Drawer, e il modulo di accesso lo offre già
+ */
+test("ogni voce dell'avatar ha ancora una casa: Profilo, animali, Esci, nel Profilo e nel Drawer", async ({
   page,
   mock,
 }) => {
@@ -131,58 +190,32 @@ test("sul telefono l'account sta dietro l'avatar, e anche nel Drawer", async ({
   await seedSession(page);
   await mock(baseScenario);
 
-  await page.goto(paths.search);
-
-  // Fuori dalle destinazioni: nella barra in basso «Profilo» non c'è più.
-  const navigation = page.getByRole("navigation", {
-    name: words.app.navigation,
-  });
+  await page.goto(paths.profile);
+  const main = page.getByRole("main");
   await expect(
-    navigation.getByRole("link", { name: words.nav.profile, exact: true }),
-  ).toHaveCount(0);
-
-  // L'innesco si chiama come chi legge, non «Account»: è lui a dare il nome al
-  // menù, che di suo non ne ha. L'avatar da solo sarebbe muto.
-  const trigger = page.getByRole("button", {
-    name: aUser().displayName,
-    exact: true,
-  });
-  await expect(trigger).toBeVisible();
-  await trigger.click();
-
-  const accountMenu = page.getByRole("menu");
-  await expect(
-    accountMenu.getByRole("menuitem", { name: words.nav.profile, exact: true }),
+    main.getByRole("link", { name: words.nav.pets, exact: true }),
   ).toBeVisible();
   await expect(
-    accountMenu.getByRole("menuitem", { name: words.nav.logout, exact: true }),
+    main.getByRole("button", { name: words.nav.logout, exact: true }),
   ).toBeVisible();
 
-  await accountMenu
-    .getByRole("menuitem", { name: words.nav.profile, exact: true })
-    .click();
-  await expect(page).toHaveURL(paths.profile);
-
-  // L'altra via, quella del pollice sinistro: il Drawer elenca le stesse voci.
   await page.getByRole("button", { name: words.app.openMenu }).click();
   const drawer = page.getByRole("dialog", { name: words.app.menuTitle });
-  await expect(
-    drawer.getByRole("link", { name: words.nav.profile, exact: true }),
-  ).toBeVisible();
-  await expect(
-    drawer.getByRole("link", { name: words.nav.method, exact: true }),
-  ).toBeVisible();
+  for (const name of [words.nav.profile, words.nav.pets, words.nav.method]) {
+    await expect(drawer.getByRole("link", { name, exact: true })).toBeVisible();
+  }
   await expect(
     drawer.getByRole("button", { name: words.nav.logout, exact: true }),
   ).toBeVisible();
 });
 
-test("sul rail l'account è il solo accesso al profilo, e niente si illumina su «Profilo»", async ({
+test("«Amministrazione» sta nel Profilo e nel Drawer di un admin, e non nella navigazione", async ({
   page,
   mock,
 }) => {
-  await seedSession(page);
-  await mock(baseScenario);
+  await page.setViewportSize(PHONE);
+  await seedSession(page, anAdminSession());
+  await mock(adminScenario);
 
   await page.goto(paths.profile);
 
@@ -190,47 +223,37 @@ test("sul rail l'account è il solo accesso al profilo, e niente si illumina su 
     name: words.app.navigation,
   });
   await expect(
-    navigation.getByRole("link", { name: words.nav.profile, exact: true }),
+    navigation.getByRole("link", { name: words.nav.admin, exact: true }),
   ).toHaveCount(0);
-  // «Profilo» non appartiene più a nessuna destinazione: la barra non deve
-  // illuminarne una a caso. Zero evidenziate è la risposta giusta.
-  await expect(navigation.locator('[aria-current="page"]')).toHaveCount(0);
-
-  await page
-    .getByRole("button", { name: aUser().displayName, exact: true })
-    .click();
   await expect(
     page
-      .getByRole("menu")
-      .getByRole("menuitem", { name: words.nav.profile, exact: true }),
+      .getByRole("main")
+      .getByRole("link", { name: words.nav.admin, exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: words.app.openMenu }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: words.app.menuTitle })
+      .getByRole("link", { name: words.nav.admin, exact: true }),
   ).toBeVisible();
 });
 
-test("«Amministrazione» sta nel menù dell'account, non fra le voci secondarie", async ({
-  page,
-  mock,
-}) => {
-  await seedSession(page, anAdminSession());
-  await mock(adminScenario);
+test("«Esci» dal Profilo chiude la sessione", async ({ page, mock }) => {
+  await seedSession(page);
+  await mock(baseScenario);
 
-  await page.goto(paths.search);
-
-  const navigation = page.getByRole("navigation", {
-    name: words.app.navigation,
-  });
-  // Era qui accanto a «Metodo di valutazione»: chi la usa la cerca sotto il
-  // proprio nome, non in un elenco di pagine sul prodotto.
-  await expect(
-    navigation.getByRole("link", { name: words.nav.admin, exact: true }),
-  ).toHaveCount(0);
-
+  await page.goto(paths.profile);
   await page
-    .getByRole("button", { name: anAdminSession().user.displayName })
+    .getByRole("main")
+    .getByRole("button", { name: words.nav.logout, exact: true })
     .click();
+
+  // Chiusa la sessione, la quarta destinazione torna a essere l'accesso.
   await expect(
     page
-      .getByRole("menu")
-      .getByRole("menuitem", { name: words.nav.admin, exact: true }),
+      .getByRole("navigation", { name: words.app.navigation })
+      .getByRole("link", { name: words.nav.login, exact: true }),
   ).toBeVisible();
 });
 

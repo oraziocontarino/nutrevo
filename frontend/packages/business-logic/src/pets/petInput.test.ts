@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   birthDateInMode,
+  birthModeFromKey,
   birthModeOf,
   localDateOf,
   parseWeightInput,
@@ -67,5 +68,19 @@ describe("localDateOf", () => {
     // Le 00:30 del 18 dicembre in Italia sono le 23:30 del 17 a Greenwich.
     expect(localDateOf(new Date(2026, 11, 18, 0, 30))).toBe("2026-12-18");
     expect(localDateOf(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
+  });
+});
+
+describe("birthModeFromKey", () => {
+  it.each(["day", "month", "year", "approximate"] as const)(
+    "«%s» è una scelta del menù",
+    (key) => {
+      expect(birthModeFromKey(key)).toBe(key);
+    },
+  );
+
+  it("niente e ciò che non è una scelta non sono una scelta", () => {
+    expect(birthModeFromKey(null)).toBeUndefined();
+    expect(birthModeFromKey("week")).toBeUndefined();
   });
 });

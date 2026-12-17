@@ -1,10 +1,9 @@
 /**
  * The chrome around every screen, and the names of the destinations.
  *
- * They are not the same number on the two platforms, and the words are shared
- * anyway: the phone has five tabs, «Profilo» among them, while the web has four
- * and reaches the account from the avatar, as a site does. `nav.profile` names
- * the same place in both — a tab there, a menu entry here.
+ * They are the same five on the two platforms — Cerca, Classifiche, Scansiona, then
+ * «I miei prodotti» or «Accedi», then «Profilo» — and the words are shared. `nav.profile`
+ * names the destination on both.
  *
  * What is missing here is missing on purpose: the web adds its skip link and its
  * landmarks, the phone adds «Indietro» and «Altro». The shell of a platform is
@@ -38,8 +37,8 @@ export const nav = {
   preferences: "Preferenze alimentari",
   method: "Metodo di valutazione",
   /*
-   * Amministrazione, su entrambe le superfici: la voce del menù dell'avatar sul
-   * web e una voce della schermata Profilo sul telefono (CLAUDE.md, «Le
+   * Amministrazione, su entrambe le superfici: una voce della schermata Profilo e del
+   * Drawer, sul web come sul telefono (CLAUDE.md, «Le
    * superfici»). Stava fra le righe che solo il web aggiungeva, finché il
    * pannello era solo web.
    */
