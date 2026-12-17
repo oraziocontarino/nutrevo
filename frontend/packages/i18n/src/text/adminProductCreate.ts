@@ -17,6 +17,9 @@ export const adminProductCreate = {
   addressTitle: "Parti da un indirizzo",
   addressDescription:
     "Incolla l'indirizzo della pagina del prodotto: il modulo si compila con quello che c'è scritto. Non viene salvato niente finché non lo decidi tu.",
+  /** Al posto della scorciatoia, dove le pagine non si possono leggere: nessun campo. */
+  addressOff:
+    "Qui non si possono leggere le pagine dei negozi: compila il modulo a mano.",
   addressLabel: "Indirizzo della pagina",
   addressPlaceholder: "https://…",
   addressRead: "Leggi la pagina",

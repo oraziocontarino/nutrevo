@@ -166,36 +166,40 @@ export function AdminProductCreateScreen() {
       </Section>
 
       {/* The shortcut: an address, and the form fills itself. */}
-      <Section title={copy.addressTitle}>
-        <Paragraph tone="muted">{copy.addressDescription}</Paragraph>
-        <TextField
-          label={copy.addressLabel}
-          type="url"
-          placeholder={copy.addressPlaceholder}
-          value={address}
-          onChange={setAddress}
-        />
-        <Button
-          variant="secondary"
-          isPending={form.extraction.status === "reading"}
-          isDisabled={address.trim() === ""}
-          onPress={() => {
-            void form.extractFromAddress(address);
-          }}
-        >
-          {copy.addressRead}
-        </Button>
-        {form.extraction.status === "filled" ? (
-          <Alert tone="success" title={copy.addressFilled} />
-        ) : null}
-        {form.extraction.status === "failed" &&
-        form.extraction.failure !== undefined ? (
-          <Alert
-            tone="warning"
-            title={copy.addressFailures[form.extraction.failure]}
+      {form.canReadPages ? (
+        <Section title={copy.addressTitle}>
+          <Paragraph tone="muted">{copy.addressDescription}</Paragraph>
+          <TextField
+            label={copy.addressLabel}
+            type="url"
+            placeholder={copy.addressPlaceholder}
+            value={address}
+            onChange={setAddress}
           />
-        ) : null}
-      </Section>
+          <Button
+            variant="secondary"
+            isPending={form.extraction.status === "reading"}
+            isDisabled={address.trim() === ""}
+            onPress={() => {
+              void form.extractFromAddress(address);
+            }}
+          >
+            {copy.addressRead}
+          </Button>
+          {form.extraction.status === "filled" ? (
+            <Alert tone="success" title={copy.addressFilled} />
+          ) : null}
+          {form.extraction.status === "failed" &&
+          form.extraction.failure !== undefined ? (
+            <Alert
+              tone="warning"
+              title={copy.addressFailures[form.extraction.failure]}
+            />
+          ) : null}
+        </Section>
+      ) : form.pageReadingKnown ? (
+        <Paragraph tone="muted">{copy.addressOff}</Paragraph>
+      ) : null}
 
       <Section title={copy.sourceTitle}>
         <Paragraph tone="muted">{copy.sourceDescription}</Paragraph>

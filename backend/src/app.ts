@@ -30,8 +30,10 @@ import { registerErrorHandler } from "./plugins/errorHandler.js";
 import { registerMongo, type MongoConnection } from "./plugins/mongo.js";
 import { registerServices } from "./plugins/services.js";
 import type { RecipeFromPage } from "./services/discovery/index.js";
+import type { ScanRefiner } from "./services/scan/index.js";
 import { adminRoutes } from "./routes/admin.js";
 import { authRoutes } from "./routes/auth.js";
+import { capabilitiesRoutes } from "./routes/capabilities.js";
 import { healthRoutes } from "./routes/health.js";
 import { lookupRoutes } from "./routes/lookups.js";
 import { meRoutes } from "./routes/me.js";
@@ -40,6 +42,7 @@ import { petRoutes } from "./routes/pets.js";
 import { productReportRoutes } from "./routes/productReports.js";
 import { productRoutes } from "./routes/products.js";
 import { rankingRoutes } from "./routes/rankings.js";
+import { scanRoutes } from "./routes/scan.js";
 import { reviewEditRoutes } from "./routes/reviewEdits.js";
 import type { AiProvider } from "./services/ai/index.js";
 import type { CacheStore } from "./services/cache/index.js";
@@ -106,6 +109,12 @@ export interface BuildAppOptions {
    * so — when no model is configured. A test hands over a finto.
    */
   readonly pageExtractor?: RecipeFromPage | null;
+  /**
+   * The refiner of a camera reading. Absent means the one the configuration builds,
+   * which is `null` — and the route then answers `ai_unavailable` — when no model is
+   * configured. A test hands over a finto, or `null` to prove the quiet path.
+   */
+  readonly scanRefiner?: ScanRefiner | null;
   /**
    * Where a password reset link goes. Nowhere by default — there is no mailer in
    * this project yet — and a recorder in the tests, which is how the token they
@@ -228,9 +237,13 @@ export async function buildApp(
     ...(overrides.pageExtractor === undefined
       ? {}
       : { pageExtractor: overrides.pageExtractor }),
+    ...(overrides.scanRefiner === undefined
+      ? {}
+      : { scanRefiner: overrides.scanRefiner }),
   });
 
   await app.register(healthRoutes);
+  await app.register(capabilitiesRoutes);
   await app.register(authRoutes);
   await app.register(productRoutes);
   await app.register(lookupRoutes);
@@ -238,6 +251,7 @@ export async function buildApp(
   await app.register(productReportRoutes);
   await app.register(adminRoutes);
   await app.register(rankingRoutes);
+  await app.register(scanRoutes);
   await app.register(meRoutes);
   await app.register(petRoutes);
 

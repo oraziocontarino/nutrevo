@@ -49,8 +49,12 @@ export const FAKE_NOT_FOUND_QUERY = "prodotto introvabile";
 /** A search the provider cannot answer at all. */
 export const FAKE_UNAVAILABLE_QUERY = "fornitore non raggiungibile";
 
-/** A search whose extraction comes back malformed. */
-export const FAKE_INVALID_ANSWER_QUERY = "risposta non valida";
+/**
+ * A search whose extraction comes back malformed. It names the candidate in full
+ * («Marca Dubbia Qualcosa»), because a search that does not is answered with a
+ * proposal and the extraction is never asked for.
+ */
+export const FAKE_INVALID_ANSWER_QUERY = "Marca Dubbia Qualcosa";
 
 /** Above this confidence, and alone, a candidate is an exact hit. */
 export const FAKE_EXACT_CONFIDENCE = 0.95;
@@ -191,7 +195,7 @@ const CATALOGUE: readonly FakeEntry[] = [
     },
   },
   {
-    triggers: [FAKE_INVALID_ANSWER_QUERY],
+    triggers: [FAKE_INVALID_ANSWER_QUERY.toLowerCase()],
     barcode: "8099999999992",
     candidate: {
       brand: "Marca Dubbia",

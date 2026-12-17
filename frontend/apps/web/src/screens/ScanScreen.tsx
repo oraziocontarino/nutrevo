@@ -18,6 +18,19 @@
  * barcodeDetector` puts a ZXing decoder where the component looks for one — and
  * what is left to say is only said when even that fails to load.
  *
+ * **The same frames are read twice.** The barcode decoder runs as it always has,
+ * and beside it `useOcrScan` reads the text printed on the front — the brand and
+ * the name — for the boxes whose code leads nowhere, which in Italy is most of
+ * them. Nobody chooses between the two: if a code appears it wins, because it is
+ * an exact datum and a reading is a probable one, and the reading in flight is
+ * abandoned.
+ *
+ * The recognition happens in this page: no frame is ever uploaded. Only the words
+ * it produced go to the server, to be tidied, and only where this installation
+ * can tidy them — `capabilities.textRefinement`. Where it cannot, nothing is read
+ * at all and nothing is said about it: a raw reading is our own noise, and a
+ * feature an installation does not have is not a fault to announce.
+ *
  * Turning a DOM error into one of the hook's reasons is web work: `DOMException`
  * and `NotAllowedError` do not exist on React Native, so the mapping lives here
  * and `useBarcodeScan` stays platform agnostic.
@@ -31,8 +44,13 @@ import {
   Button,
   Spinner,
 } from "@nutrevo/design-system/web";
-import { useBarcodeScan } from "@nutrevo/business-logic";
+import {
+  useBarcodeScan,
+  useCapabilities,
+  useOcrScan,
+} from "@nutrevo/business-logic";
 import type { ScanErrorReason } from "@nutrevo/business-logic";
+import { scanSearchForReading } from "@nutrevo/i18n";
 import { it, translate } from "../i18n/it";
 import { ensureBarcodeDetector } from "../platform/barcodeDetector";
 import { LookupPanel } from "../components/LookupPanel";
@@ -73,10 +91,26 @@ export function ScanScreen() {
     start,
     onDetected,
     retryWithName,
+    searchByName,
     onFailed,
     onPermissionDenied,
     reset,
   } = useBarcodeScan();
+  const { textRefinement } = useCapabilities();
+  /*
+   * Destructured, and that is not a style choice: `useOcrScan` returns a fresh
+   * object every render, while the callbacks inside it are stable. Depending on
+   * the object would make `handleDetected` change identity on every render, and
+   * `BarcodeScanner` lists `onDetected` among its effect's dependencies — the
+   * camera would be torn down and reopened on every single render.
+   */
+  const {
+    preview: reading,
+    suggestion,
+    onFrame: onCameraFrame,
+    abandon: abandonReading,
+    reset: resetReading,
+  } = useOcrScan({ enabled: textRefinement });
   const [isActive, setIsActive] = useState(false);
   const [isPreparing, setIsPreparing] = useState(true);
 
@@ -116,16 +150,28 @@ export function ScanScreen() {
   const handleDetected = useCallback(
     (barcode: string) => {
       setIsActive(false);
+      // The code wins: whatever the reading was about to propose is dropped.
+      abandonReading();
       onDetected(barcode);
     },
-    [onDetected],
+    [abandonReading, onDetected],
   );
+
+  /** The reading proposes a name, and the name starts the same search a code would. */
+  const searchForReading = useCallback(() => {
+    if (suggestion === null) return;
+    const words = [suggestion.brand, suggestion.name]
+      .filter((word) => word !== null)
+      .join(" ");
+    searchByName(words);
+  }, [searchByName, suggestion]);
 
   const startOver = useCallback(() => {
     setIsActive(false);
     reset();
+    resetReading();
     openCamera();
-  }, [openCamera, reset]);
+  }, [openCamera, reset, resetReading]);
 
   /**
    * The code has been read and the search has not yet said anything: this is the
@@ -198,9 +244,32 @@ export function ScanScreen() {
               onDetected={handleDetected}
               onError={handleError}
               videoLabel={it.scan.videoLabel}
-              hintLabel={it.scan.hint}
+              // The line under the window promises only what this installation
+              // actually does: where there is no refinement, the front of the
+              // pack is not read and the hint must not say it is.
+              hintLabel={
+                textRefinement ? it.scan.hintWithReading : it.scan.hint
+              }
+              onFrame={onCameraFrame}
             />
           </div>
+        ) : null}
+
+        {reading !== null && state.status === "scanning" ? (
+          <Card padding="lg">
+            <h2 className="nvw-Screen-sectionTitle">{it.scan.readingTitle}</h2>
+            {/* The tidied reading, which is what was asked for. Never a brand
+                the server would not vouch for: that arrives, or does not, as
+                `suggestion`. */}
+            <p className="nvw-Screen-text">{reading}</p>
+            {suggestion === null ? null : (
+              <div className="nvw-Screen-actions">
+                <Button variant="primary" onPress={searchForReading}>
+                  {scanSearchForReading(suggestion.brand, suggestion.name)}
+                </Button>
+              </div>
+            )}
+          </Card>
         ) : null}
 
         {isPreparing ? (

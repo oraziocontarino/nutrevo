@@ -44,4 +44,39 @@ export const scan = {
   detectedSpinnerLabel: "Ricerca del prodotto in corso",
   permissionDeniedTitle: "Fotocamera non autorizzata",
   errorTitle: "Scansione non riuscita",
+
+  /*
+   * Le parole della lettura del fronte della confezione.
+   *
+   * `hint` resta quello di sopra dove il raffinamento non c'è: la riga sotto il
+   * mirino non può promettere una lettura che in quella installazione non
+   * avviene. È la regola del progetto sulle promesse, applicata alla riga più
+   * piccola che ci sia.
+   */
+  hintWithReading:
+    "Inquadra il codice a barre, oppure il fronte della confezione",
+  /**
+   * Il titolo dell'anteprima.
+   *
+   * Dice «abbiamo letto», non «abbiamo riconosciuto»: quello che si mostra è il
+   * testo ripulito di ciò che la fotocamera ha visto, e nient'altro.
+   */
+  readingTitle: "Letto sulla confezione",
+  readingSpinnerLabel: "Lettura della confezione in corso",
 } as const;
+
+/**
+ * Il bottone che cerca il prodotto letto sul fronte.
+ *
+ * Mostra le parole proposte, perché chi preme deve poter vedere **prima** che
+ * cosa sta per cercare: se la lettura ha sbagliato, il posto in cui accorgersene
+ * è il bottone e non la pagina dei risultati.
+ */
+export function scanSearchForReading(
+  brand: string | null,
+  name: string | null,
+): string {
+  const words = [brand, name].filter((word) => word !== null).join(" ");
+
+  return `Cerca \u00ab${words}\u00bb`;
+}

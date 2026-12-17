@@ -10,6 +10,19 @@
  * already behind the component: `expo-camera` here, `BarcodeDetector` on the web.
  * `useBarcodeScan` is the same hook on both sides and knows nothing about either.
  *
+ * **The same frames are read twice**, exactly as on the web: the barcode decoder
+ * and, beside it, `useOcrScan` reading the text printed on the front, for the
+ * boxes whose code leads nowhere. A code always wins over a reading. Both screens
+ * are the same code because both hooks are the same hooks — the only thing that
+ * differs is inside `BarcodeScanner` and inside `ocr.native.ts`, and neither
+ * screen can tell.
+ *
+ * On a phone the reading is **not connected yet**: the recogniser needs native
+ * code that arrives with the development build, so `ocr.native.ts` answers «no
+ * text here» for every frame and this screen simply never shows a reading. It is
+ * wired exactly as the web one so that the day it does answer, nothing here
+ * changes.
+ *
  * Turning the camera's refusal into one of the hook's reasons is mobile work and
  * stays here, exactly as the `DOMException` mapping stays on the web. There is no
  * upload fallback on a phone: a phone that cannot open its camera is told to
@@ -23,8 +36,13 @@ import {
   Card,
   Spinner,
 } from "@nutrevo/design-system/mobile";
-import { useBarcodeScan } from "@nutrevo/business-logic";
+import {
+  useBarcodeScan,
+  useCapabilities,
+  useOcrScan,
+} from "@nutrevo/business-logic";
 import type { ScanErrorReason } from "@nutrevo/business-logic";
+import { scanSearchForReading } from "@nutrevo/i18n";
 import { it, translate } from "../i18n/it";
 import { LookupPanel } from "../components/LookupPanel";
 import { Paragraph, Screen, ScreenHeader, Section } from "../components/Screen";
@@ -45,10 +63,26 @@ export function ScanScreen() {
     start,
     onDetected,
     retryWithName,
+    searchByName,
     onFailed,
     onPermissionDenied,
     reset,
   } = useBarcodeScan();
+  const { textRefinement } = useCapabilities();
+  /*
+   * Destructured, and that is not a style choice: `useOcrScan` returns a fresh
+   * object every render, while the callbacks inside it are stable. Depending on
+   * the object would make `handleDetected` change identity on every render, and
+   * `BarcodeScanner` lists `onDetected` among its effect's dependencies — the
+   * camera would be torn down and reopened on every single render.
+   */
+  const {
+    preview: reading,
+    suggestion,
+    onFrame: onCameraFrame,
+    abandon: abandonReading,
+    reset: resetReading,
+  } = useOcrScan({ enabled: textRefinement });
   const [isActive, setIsActive] = useState(false);
 
   const openCamera = useCallback(() => {
@@ -76,16 +110,28 @@ export function ScanScreen() {
   const handleDetected = useCallback(
     (barcode: string) => {
       setIsActive(false);
+      // The code wins: whatever the reading was about to propose is dropped.
+      abandonReading();
       onDetected(barcode);
     },
-    [onDetected],
+    [abandonReading, onDetected],
   );
+
+  /** The reading proposes a name, and the name starts the same search a code would. */
+  const searchForReading = useCallback(() => {
+    if (suggestion === null) return;
+    const words = [suggestion.brand, suggestion.name]
+      .filter((word) => word !== null)
+      .join(" ");
+    searchByName(words);
+  }, [searchByName, suggestion]);
 
   const startOver = useCallback(() => {
     setIsActive(false);
     reset();
+    resetReading();
     openCamera();
-  }, [openCamera, reset]);
+  }, [openCamera, reset, resetReading]);
 
   /** Read, and the search has not spoken yet: see the web twin's note. */
   const isSearchingFromCode =
@@ -133,8 +179,23 @@ export function ScanScreen() {
             onDetected={handleDetected}
             onError={handleError}
             videoLabel={it.scan.videoLabel}
-            hintLabel={it.scan.hint}
+            // The line under the window promises only what this installation
+            // actually does.
+            hintLabel={textRefinement ? it.scan.hintWithReading : it.scan.hint}
+            onFrame={onCameraFrame}
           />
+        ) : null}
+
+        {reading !== null && state.status === "scanning" ? (
+          <Card padding="lg">
+            <Paragraph>{it.scan.readingTitle}</Paragraph>
+            <Paragraph tone="muted">{reading}</Paragraph>
+            {suggestion === null ? null : (
+              <Button variant="primary" onPress={searchForReading}>
+                {scanSearchForReading(suggestion.brand, suggestion.name)}
+              </Button>
+            )}
+          </Card>
         ) : null}
       </Section>
 

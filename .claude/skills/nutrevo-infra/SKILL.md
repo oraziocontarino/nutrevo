@@ -109,5 +109,19 @@ Conseguenza accettata: il typecheck legge le `lib` della 7, il `tsserver` dell'e
 | `esiste già un container nutrevo-nginx di un altro progetto` | nome occupato fuori da `nutrevo-dev` | risolverlo a mano: lo script si rifiuta di toccare ciò che non è suo |
 | modifiche al template nginx senza effetto | i template si rendono all'avvio | `tools/stack down && tools/stack up` |
 
+## L'app mobile non è più Expo Go
+
+Dal 17 dicembre 2026 il mobile è una **build di sviluppo**: `expo prebuild` genera i progetti nativi e
+qualunque libreria nativa è installabile. I moduli Expo restano — non è un eject — ma **il QR code di Expo
+Go non vale più**, e serve l'SDK Android sulla macchina.
+
+`android/` **non è committato**: la verità sta in `app.json` e nei plugin, e il progetto nativo si
+rigenera. Non modificarlo a mano, perché la prossima rigenerazione cancella quelle modifiche in silenzio.
+iOS non è configurato, per scelta: su questa macchina non c'è Xcode.
+
+**Tutto il resto, compresi i comandi e cosa installare, sta in [`docs/tech/ANDROID.md`](../../../docs/tech/ANDROID.md).**
+Leggilo prima di toccare qualunque cosa del mobile; qui non è duplicato apposta, perché una procedura
+scritta in due posti diverge.
+
 ## Prima di dire «fatto»
 `tools/stack up` che arriva sano, `tools/stack status` verde, `curl -s localhost:8445/api/health` che risponde (o il `503 problem+json` quando il backend è spento di proposito), e `docker ps` che mostra `casita-mongodb` e i container degli altri progetti **ancora in piedi e intatti**.

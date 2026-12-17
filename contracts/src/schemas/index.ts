@@ -1,4 +1,5 @@
 export * from "./common.js";
+export * from "./capabilities.js";
 export * from "./problem.js";
 export * from "./auth.js";
 export * from "./product.js";
@@ -12,3 +13,4 @@ export * from "./discovery.js";
 export * from "./me.js";
 export * from "./pet.js";
 export * from "./providerUsage.js";
+export * from "./scan.js";

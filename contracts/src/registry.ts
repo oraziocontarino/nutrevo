@@ -14,6 +14,7 @@
  *
  * Every path starts with `/api`, the way it is served behind nginx.
  */
+import { CapabilitiesSchema } from "./schemas/capabilities.js";
 import {
   OpenAPIRegistry,
   type ResponseConfig,
@@ -130,6 +131,10 @@ import {
   SelectCandidateRequestSchema,
 } from "./schemas/lookup.js";
 import {
+  RefineScanTextRequestSchema,
+  ScanRefinementSchema,
+} from "./schemas/scan.js";
+import {
   CriterionScoreChangeSchema,
   DecidedReviewEditSchema,
   FlagChangeSchema,
@@ -194,6 +199,10 @@ export const API_PATH_PREFIX = "/api";
 /** The tags of the document, in the order they are shown. One of them per operation. */
 export const API_TAGS = [
   { name: "health", description: "Whether the service is alive" },
+  {
+    name: "capabilities",
+    description: "What this installation is able to do, as booleans",
+  },
   { name: "auth", description: "Signing in and the current session" },
   { name: "products", description: "The catalogue and its evaluations" },
   {
@@ -221,6 +230,11 @@ export const API_TAGS = [
   {
     name: "pets",
     description: "The animals of the user's family",
+  },
+  {
+    name: "scan",
+    description:
+      "Tidying up what the camera read off a pack. The recognition happens on the device: only text is ever sent",
   },
 ] as const;
 
@@ -333,6 +347,7 @@ registry.register("IsoDateTime", IsoDateTimeSchema);
 registry.register("PaginationQuery", PaginationQuerySchema);
 registry.register("PaginationMeta", PaginationMetaSchema);
 registry.register("Health", HealthSchema);
+registry.register("Capabilities", CapabilitiesSchema);
 
 registry.register("ProblemCode", ProblemCodeSchema);
 registry.register("Problem", ProblemSchema);
@@ -514,6 +529,21 @@ registry.registerPath({
       "backend_unavailable",
       "The service cannot serve requests. nginx answers this one on its own when the backend does not reply at all.",
     ),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/capabilities",
+  operationId: "getCapabilities",
+  tags: ["capabilities"],
+  summary: "What this installation is able to do",
+  description:
+    "Open on purpose: a screen reads it to decide what to draw, and a capability that is off shows anyway to whoever tries. Booleans only — never a provider, a model or a key.",
+  security: open,
+  responses: {
+    200: json("The capabilities", CapabilitiesSchema),
+    500: unexpected,
   },
 });
 
@@ -896,6 +926,51 @@ registry.registerPath({
     410: lookupGone,
     422: invalidBody,
     500: unexpected,
+  },
+});
+
+/**
+ * The one paid call of the scanning screen.
+ *
+ * Authenticated and limited per person, like every operation with a marginal cost:
+ * an optical recogniser pointed at a table produces frames for as long as nobody
+ * picks the phone up, and the limit is what separates that from a bill. Nothing but
+ * text crosses the wire — the recognition itself happened on the device.
+ */
+registry.registerPath({
+  method: "post",
+  path: "/api/scan/refinements",
+  operationId: "refineScanText",
+  tags: ["scan"],
+  summary: "Tidy up what the camera read off a pack",
+  description:
+    "Takes the raw text of one frame and answers the tidied reading, plus a brand and a name when the model was sure enough **and** the text supports them. Both are `null` otherwise: a refinement sure of nothing is an answer, not a failure.",
+  security: authenticated,
+  request: {
+    body: {
+      description:
+        "The text one frame was read as. Data, never an instruction.",
+      required: true,
+      content: {
+        "application/json": { schema: RefineScanTextRequestSchema },
+      },
+    },
+  },
+  responses: {
+    200: json("The tidied reading", ScanRefinementSchema),
+    401: notAuthenticated,
+    413: bodyTooLarge,
+    422: invalidBody,
+    429: problem("rate_limited", "Too many refinements in too little time"),
+    500: unexpected,
+    502: problem(
+      "ai_invalid_response",
+      "The model answered something that does not pass its schema, so it was thrown away",
+    ),
+    503: problem(
+      "ai_unavailable",
+      "No model is configured, or it cannot be reached",
+    ),
   },
 });
 

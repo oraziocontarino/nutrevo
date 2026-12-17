@@ -14,6 +14,7 @@ export {
   BarcodeScanner,
   BarcodePicturePicker,
   type BarcodeScannerProps,
+  type ScannedFrame,
   type BarcodePicturePickerProps,
 } from "./BarcodeScanner";
 export {

@@ -13,6 +13,7 @@ import {
   adminScenario,
   anAdminSession,
   aProduct,
+  capabilitiesMock,
   createProductMock,
   duplicateProductMock,
   extractProductMock,
@@ -149,4 +150,49 @@ test("quello che si è scritto sopravvive a una pagina ricaricata", async ({
 
   await page.getByRole("button", { name: copy.discardDraft }).click();
   await expect(page.getByLabel(words.adminProduct.brandLabel)).toHaveValue("");
+});
+
+test("dove le pagine non si possono leggere il campo dell'indirizzo non c'è, e non c'è nessuna via per incollarne uno", async ({
+  page,
+  mock,
+}) => {
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/admin/products/extract") {
+      reads.push(request.url());
+    }
+  });
+
+  await seedSession(page, anAdminSession());
+  await mock([
+    ...adminScenario,
+    capabilitiesMock({ pageReading: false }),
+    createProductMock(),
+  ]);
+
+  await page.goto(paths.adminProductNew);
+
+  // Il modulo a mano c'è: la funzione spenta non porta via il resto.
+  await expect(page.getByLabel(words.adminProduct.brandLabel)).toBeVisible();
+  // E in nessun modo si arriva a un indirizzo: né campo, né bottone, né il segnaposto dell'indirizzo.
+  await expect(page.getByLabel(copy.addressLabel)).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: copy.addressRead }),
+  ).toHaveCount(0);
+  await expect(page.getByPlaceholder(copy.addressPlaceholder)).toHaveCount(0);
+  await expect(page.getByText(copy.addressOff)).toBeVisible();
+  expect(reads).toHaveLength(0);
+});
+
+test("dove le pagine si leggono il campo dell'indirizzo c'è", async ({
+  page,
+  mock,
+}) => {
+  await seedSession(page, anAdminSession());
+  await mock([...adminScenario, capabilitiesMock({ pageReading: true })]);
+
+  await page.goto(paths.adminProductNew);
+
+  await expect(page.getByLabel(copy.addressLabel)).toBeVisible();
+  await expect(page.getByText(copy.addressOff)).toHaveCount(0);
 });

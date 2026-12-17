@@ -183,7 +183,7 @@ describe("found, but not pet food: Â«non ci sembra un alimento per cani o gattiÂ
           analyticalConstituents: { basis: "per_100g" },
         }),
       }),
-      { query: "Lampadina" },
+      { query: "Marca Prodotto" },
     );
 
     expect(status).toBe(201);
@@ -202,7 +202,7 @@ describe("found: the sheet", () => {
         searchProduct: async () => [CANDIDATE],
         extractRecipe: async () => real,
       }),
-      { query: "Buona Crocchetta Adult Chicken" },
+      { query: "Marca Prodotto" },
     );
 
     expect(status).toBe(201);

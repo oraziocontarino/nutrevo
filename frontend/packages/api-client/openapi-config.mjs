@@ -29,6 +29,7 @@ const GENERATED_DIR = "./src/generated";
  */
 const ENDPOINTS_BY_TAG = {
   health: ["getHealth"],
+  capabilities: ["getCapabilities"],
   auth: [
     "login",
     "getCurrentUser",
@@ -74,6 +75,7 @@ const ENDPOINTS_BY_TAG = {
     "updateDietaryPreferences",
   ],
   pets: ["listPets", "createPet", "getPet", "updatePet", "deletePet"],
+  scan: ["refineScanText"],
 };
 
 // The generator writes files, it does not make folders. Harmless when it is already there.

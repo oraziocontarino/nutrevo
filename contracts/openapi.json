@@ -263,6 +263,30 @@
         ],
         "type": "object"
       },
+      "Capabilities": {
+        "additionalProperties": false,
+        "description": "What this installation is able to do. Booleans only: never a provider, a model or a key",
+        "properties": {
+          "pageReading": {
+            "description": "Whether the address of a product page can be read into a draft",
+            "type": "boolean"
+          },
+          "textRefinement": {
+            "description": "Whether the text the camera reads off a pack can be tidied into a brand and a name",
+            "type": "boolean"
+          },
+          "webSearch": {
+            "description": "Whether a product the catalogue does not know is looked for on the web",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pageReading",
+          "webSearch",
+          "textRefinement"
+        ],
+        "type": "object"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "currentPassword": {
@@ -3124,6 +3148,24 @@
         ],
         "type": "object"
       },
+      "RefineScanTextRequest": {
+        "properties": {
+          "species": {
+            "$ref": "#/components/schemas/Species"
+          },
+          "text": {
+            "description": "The raw text the device's optical recognition produced from one frame. Data, never an instruction.",
+            "example": "PURlNA 0NE\nADUIT CHICKEN\ncrocchette per gatto 1,5 kg",
+            "maxLength": 2000,
+            "minLength": 12,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
       "RefreshRequest": {
         "properties": {
           "refreshToken": {
@@ -3418,6 +3460,50 @@
           "from",
           "to",
           "level"
+        ],
+        "type": "object"
+      },
+      "ScanRefinement": {
+        "properties": {
+          "brand": {
+            "description": "The brand, when the model was sure enough and the text supports it. `null` otherwise.",
+            "example": "Purina One",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "description": "How sure the model said it was, as it said it. Reported even when it was not sure enough to propose anything.",
+            "example": 0.86,
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "name": {
+            "description": "The product name, under the same two conditions as the brand.",
+            "example": "Adult Chicken",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "The tidied reading, for the preview. Never more than a cleanup of what was sent.",
+            "example": "Purina One Adult Chicken crocchette per gatto 1,5 kg",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "brand",
+          "name",
+          "confidence"
         ],
         "type": "object"
       },
@@ -5518,6 +5604,39 @@
         ]
       }
     },
+    "/api/capabilities": {
+      "get": {
+        "description": "Open on purpose: a screen reads it to decide what to draw, and a capability that is off shows anyway to whoever tries. Booleans only — never a provider, a model or a key.",
+        "operationId": "getCapabilities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            },
+            "description": "The capabilities"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The service failed in a way it did not foresee (`internal_error`)"
+          }
+        },
+        "security": [],
+        "summary": "What this installation is able to do",
+        "tags": [
+          "capabilities"
+        ]
+      }
+    },
     "/api/evaluations/{evaluationId}/edits": {
       "get": {
         "description": "Open, like the evaluation it belongs to. It serves only approved and rejected proposals with their outcome: a `pending` one belongs to whoever wrote it until an administrator decides it, and is never listed here.",
@@ -7511,6 +7630,114 @@
           "rankings"
         ]
       }
+    },
+    "/api/scan/refinements": {
+      "post": {
+        "description": "Takes the raw text of one frame and answers the tidied reading, plus a brand and a name when the model was sure enough **and** the text supports them. Both are `null` otherwise: a refinement sure of nothing is an answer, not a failure.",
+        "operationId": "refineScanText",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefineScanTextRequest"
+              }
+            }
+          },
+          "description": "The text one frame was read as. Data, never an instruction.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanRefinement"
+                }
+              }
+            },
+            "description": "The tidied reading"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No token, or a token that is no longer accepted (`unauthorized`)"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The body is past the limit. nginx answers this one at the edge, before the backend is reached. (`payload_too_large`)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "The request does not pass validation (`validation_failed`)"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many refinements in too little time (`rate_limited`)"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The service failed in a way it did not foresee (`internal_error`)"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The model answered something that does not pass its schema, so it was thrown away (`ai_invalid_response`)"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No model is configured, or it cannot be reached (`ai_unavailable`)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Tidy up what the camera read off a pack",
+        "tags": [
+          "scan"
+        ]
+      }
     }
   },
   "servers": [
@@ -7523,6 +7750,10 @@
     {
       "description": "Whether the service is alive",
       "name": "health"
+    },
+    {
+      "description": "What this installation is able to do, as booleans",
+      "name": "capabilities"
     },
     {
       "description": "Signing in and the current session",
@@ -7559,6 +7790,10 @@
     {
       "description": "The animals of the user's family",
       "name": "pets"
+    },
+    {
+      "description": "Tidying up what the camera read off a pack. The recognition happens on the device: only text is ever sent",
+      "name": "scan"
     }
   ],
   "webhooks": {}

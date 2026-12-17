@@ -55,6 +55,17 @@ export interface BarcodeScan {
    * **keeping the code that was read**, so the product is filed under it.
    */
   retryWithName: (query: string) => void;
+  /**
+   * Search by words alone, with no code at all.
+   *
+   * This is the other way into the same search, and it is the one the camera
+   * takes when it has read the **front** of the pack rather than its barcode —
+   * the Italian case, where the code is printed and leads nowhere. It is not
+   * `retryWithName`: that one keeps a code that was really read, so the product
+   * is filed under it. Here there is no code, and inventing one to reuse the
+   * other path would file a product under a barcode nobody scanned.
+   */
+  searchByName: (query: string) => void;
   /** The scanner could not read anything, for a reason it knows and this hook does not. */
   onFailed: (reason: ScanErrorReason) => void;
   onPermissionDenied: () => void;
@@ -104,6 +115,23 @@ export function useBarcodeScan(species?: Species): BarcodeScan {
     [species, state, submit],
   );
 
+  const searchByName = useCallback(
+    (query: string) => {
+      const parsed = CreateLookupRequestSchema.safeParse({
+        query: query.trim(),
+        ...(species !== undefined && { species }),
+      });
+      // Nothing is sent for words the contract will not accept — empty, or
+      // whitespace. A reading can produce either, and a request that cannot
+      // succeed is only a cost.
+      if (!parsed.success) {
+        return;
+      }
+      submit(parsed.data);
+    },
+    [species, submit],
+  );
+
   const onFailed = useCallback((reason: ScanErrorReason) => {
     setState({ status: "error", reason });
   }, []);
@@ -123,6 +151,7 @@ export function useBarcodeScan(species?: Species): BarcodeScan {
     start,
     onDetected,
     retryWithName,
+    searchByName,
     onFailed,
     onPermissionDenied,
     reset,

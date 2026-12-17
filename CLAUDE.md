@@ -22,7 +22,7 @@ che stanno in mezzo perché appartengono a entrambi.
 | [`frontend/packages/design-system/`](frontend/packages/design-system/) | `@nutrevo/design-system` | Token condivisi e due implementazioni: `…/web` (react-aria-components) e `…/mobile` (React Native) |
 | [`frontend/packages/i18n/`](frontend/packages/i18n/) | `@nutrevo/i18n` | **Ogni parola che l'interfaccia mostra**, in italiano, condivisa da web e mobile: dizionario, formattazioni ed elenchi di opzioni, con le chiavi prese da `contracts`. Una foglia: non conosce api-client, business-logic né design-system |
 | [`frontend/apps/web/`](frontend/apps/web/) | `@nutrevo/web` | React + Vite. Monta gli hook di `business-logic` nei componenti di `design-system/web` |
-| [`frontend/apps/mobile/`](frontend/apps/mobile/) | `@nutrevo/mobile` | React Native (Expo). Monta gli **stessi** hook nei componenti di `design-system/mobile` |
+| [`frontend/apps/mobile/`](frontend/apps/mobile/) | `@nutrevo/mobile` | React Native (Expo **con build di sviluppo**, non più Expo Go). Monta gli **stessi** hook nei componenti di `design-system/mobile` |
 
 Alla radice restano `infra/` (compose, nginx, Mongo), `tools/` (`stack`, `codemods/`), `docs/tech/`,
 `.claude/`.
@@ -69,6 +69,29 @@ Dettagli: skill `nutrevo-contracts`.
   Niente stato di form in Redux, niente validazione scritta a mano.
 - **Schemi solo con Zod.** Niente Yup, Joi, class-validator, interfacce TypeScript scritte a mano per dati
   che viaggiano in rete: i tipi si ricavano con `z.infer`.
+- **Una differenza di piattaforma non cambia la firma, cambia il file.** Un pacchetto condiviso è
+  condiviso davvero: chi lo chiama — una pagina web o una schermata mobile — vede **la stessa interfaccia**,
+  sempre. Quando dietro serve qualcosa di nativo, non si espone una seconda funzione, non si aggiunge un
+  parametro «su mobile fai così» e non si mette un `if` sulla piattaforma dentro la logica: si scrivono
+  **`xxx.ts` e `xxx.native.ts`**, con lo stesso tipo esportato. Metro risolve `.native.ts` per iOS e
+  Android, Vite non lo conosce e prende l'altro: il punto d'ingresso resta uno solo e nessuno dei due
+  chiamanti sa che esiste una differenza.
+  La regola vale perché l'alternativa non si vede subito: due funzioni con due nomi divergono alla prima
+  modifica, e la divergenza non la trova nessun test, perché ciascuna passa la sua. Quindi **le due
+  implementazioni devono soddisfare lo stesso tipo dichiarato una volta sola**, e quel tipo sta in un terzo
+  file che entrambe importano — non copiato in cima a tutte e due.
+  Il comportamento di Metro è il predefinito, ma dopo il `prebuild` la configurazione del bundler è
+  nostra: la preferenza per `.native` è **misurata**, non data per buona, e la misura sta scritta in
+  fondo a `frontend/apps/mobile/metro.config.js`.
+- **Il mobile non gira più in Expo Go: è una build di sviluppo, e il progetto nativo è generato.**
+  `expo-dev-client` più `expo prebuild`: `android/` e `ios/` **non si committano** e stanno in
+  `.gitignore`, perché un progetto nativo tracciato diventa un secondo posto in cui la
+  configurazione vive, e dei due è sempre quello scritto a mano che il `prebuild` successivo
+  cancella in silenzio. La verità sta in `frontend/apps/mobile/app.json` e nei plugin: permessi,
+  `minSdkVersion` e moduli nativi si cambiano lì e si rigenerano. Una modifica nativa che non si può
+  esprimere in un plugin di configurazione è una decisione, non una riga: fermarsi e chiedere.
+  Oggi è preparato **solo Android** (su questa macchina non ci sono Xcode né CocoaPods); la
+  configurazione resta valida per iOS senza rimetterci mano. Istruzioni: `docs/tech/ANDROID.md`.
 - **La logica sta in `business-logic`.** Se una schermata web e la sua gemella mobile farebbero la stessa
   cosa, quella cosa è un hook condiviso. Nei componenti resta il montaggio.
 - **I componenti web sono react-aria-components.** Niente `<div onClick>` al posto di un bottone, niente
@@ -212,7 +235,9 @@ Dalla radice.
 | Test end-to-end (Playwright headless, API finte) | `npm run test:e2e` |
 | Grafo delle dipendenze fra pacchetti | `npm run graph` |
 | Web in sviluppo | `npm run dev:web` |
-| Mobile in sviluppo (Expo) | `npm run dev:mobile` |
+| Mobile in sviluppo (Metro per la build di sviluppo) | `npm run dev:mobile` |
+| Mobile: genera il progetto nativo Android (non si committa) | `npm run mobile:prebuild` |
+| Mobile: costruisce e installa la build di sviluppo Android | `npm run mobile:android` |
 | Backend in sviluppo | `npm run dev:backend` |
 | Stack locale (nginx + backend; Mongo è già su) | `tools/stack up` · `status` · `logs` · `down` |
 | Crea utente e collection in `db_nutrevo` (chiede la password di root) | `tools/stack mongo-init` |
@@ -376,11 +401,32 @@ link — manda all'accesso portandosi dietro da dove si veniva, e ci riporta sub
 regola che questo file ha avuto fino al 16 dicembre 2026, e il rovesciamento ha una ragione: quella regola
 difendeva chi *cliccava una voce visibile*, e quelle voci ora non ci sono più.
 
-La **scansione del codice a barre** è una via d'ingresso di primo livello, non una comodità: su mobile con la
+La **scansione** è una via d'ingresso di primo livello, non una comodità: su mobile con la
 fotocamera (`expo-camera`), sul web con `BarcodeDetector` e ripiego sul caricamento di un'immagine. Il
 componente si chiama `BarcodeScanner` su entrambe le piattaforme, con le stesse proprietà
-(`onDetected(barcode)`), e due implementazioni diverse — è l'unico caso in cui la differenza di piattaforma
-arriva fino al nome del file.
+(`onDetected(barcode)`, `onFrame(frame)`, dichiarate una volta sola in
+`design-system/src/scannerContract.ts`), e due implementazioni diverse.
+
+**La stessa inquadratura serve a due letture, e non c'è un interruttore fra le due.** Il lettore di codici
+gira sempre; accanto, `useOcrScan` legge il **testo stampato sul fronte** della confezione, perché per i
+prodotti italiani il codice spesso non porta a niente. Chi inquadra non deve dichiarare cosa sta
+inquadrando: **se compare un codice vince lui** — è un dato esatto, mentre una lettura ottica è una lettura
+probabile — e il riconoscimento in volo viene abbandonato.
+
+**Nessuna immagine lascia il dispositivo.** Il riconoscimento gira lì: `tesseract.js` nel browser
+(`business-logic/src/scan/ocr.ts`, caricato solo al primo fotogramma che vale la pena leggere), il
+riconoscitore nativo sul telefono (`ocr.native.ts`). Sulla rete viaggia **solo il testo**, e solo per
+essere ripulito dal modello: una rotta autenticata e limitata per persona, perché la chiave sta nel backend
+ed è lì che la chiamata entra nel registro dei consumi. L'anteprima mostra il testo ripulito, **mai una
+marca che l'OCR non ha letto**: il modello dichiara quanto è sicuro, sotto `SCAN_CONFIDENCE_THRESHOLD` non
+si propone niente, e quello che propone deve avere riscontro nel testo che gli è stato dato.
+
+Quello che costa è solo il raffinamento, e tre cancelli lo proteggono: l'inquadratura deve essere **ferma**
+per 900 ms ed essere abbastanza chiara e movimentata da contenere stampa (`frameGate.ts`), il testo deve
+essere **nuovo e non troppo povero** (`textGate.ts`), e dove l'installazione non sa raffinare
+(`capabilities.textRefinement`) **non si legge affatto** — in silenzio, perché una funzione spenta non è un
+guasto e un testo grezzo mostrato come «quello che ha visto la fotocamera» sarebbe il nostro rumore spacciato
+per una lettura.
 
 **Sulla pagina di scansione la fotocamera parte da sola e dentro l'inquadratura non c'è nessun comando.**
 Premere «Scansiona» nella navigazione *è* il consenso: un bottone «accendi la fotocamera» sulla pagina che

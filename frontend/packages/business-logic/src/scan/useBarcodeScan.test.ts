@@ -15,6 +15,39 @@ afterEach(() => {
 });
 
 describe("useBarcodeScan", () => {
+  it("searches by the words read off the pack, with no code at all", async () => {
+    // The box whose code leads nowhere is the case this exists for, and there is
+    // no barcode in that story: the reader framed the front and the text was
+    // tidied into a brand and a name.
+    const calls = installFetch(() =>
+      json(
+        { status: "not_found", lookupId: LOOKUP_ID, reason: "no_match" },
+        201,
+      ),
+    );
+
+    const { result } = renderHookWithStore(() => useBarcodeScan());
+
+    await act(async () => {
+      result.current.searchByName("Purina One Adult Chicken");
+      await Promise.resolve();
+    });
+
+    expect(calls[0]?.body).toEqual({ query: "Purina One Adult Chicken" });
+  });
+
+  it("does not start a search for words that say nothing", async () => {
+    const calls = installFetch(() => json({}, 201));
+    const { result } = renderHookWithStore(() => useBarcodeScan());
+
+    await act(async () => {
+      result.current.searchByName("   ");
+      await Promise.resolve();
+    });
+
+    expect(calls).toHaveLength(0);
+  });
+
   it("starts the search for a code the contract accepts", async () => {
     const calls = installFetch(() =>
       json(

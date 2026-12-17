@@ -16,11 +16,13 @@ import {
 } from "./callLedger.js";
 import { COLLECTIONS } from "./collections.js";
 
-/** The three things the AI is ever asked to do. */
+/** The four things the AI is ever asked to do. */
 export const AI_OPERATIONS = [
   "searchProduct",
   "extractRecipe",
   "writeRationale",
+  // The scanning screen: one dirty camera reading into a brand and a name.
+  "refineScanText",
 ] as const;
 
 export type AiOperation = (typeof AI_OPERATIONS)[number];

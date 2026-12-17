@@ -102,6 +102,34 @@ describe("the entries the project really has", () => {
     ).toBe(true);
   });
 
+  it("lets the scanning screen go quiet when a person has used their quota", () => {
+    // The refinement runs in the background while somebody holds a phone up to a
+    // box. Nobody asked for it, so nobody should be told it ran out.
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "refineScanText",
+          status: 429,
+          code: "rate_limited",
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("still alarms on a refinement that failed for an unforeseen reason", () => {
+    // 500 is not in the entry, and must not be: a server that broke is not «this
+    // installation has no model».
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "refineScanText",
+          status: 500,
+          code: "internal_error",
+        }),
+      ),
+    ).toBe(false);
+  });
+
   it("lets the search screen offer the AI search instead of an alert", () => {
     expect(
       isWhitelisted(

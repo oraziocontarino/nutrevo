@@ -34,6 +34,7 @@
  * No new dependency: browser APIs only.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { BarcodeScannerProps, ScannedFrame } from "../scannerContract";
 import { FileTrigger } from "react-aria-components";
 import "./BarcodeScanner.css";
 import { Button } from "./Button";
@@ -190,18 +191,85 @@ function decodePicture(
     });
 }
 
-export type BarcodeScannerProps = {
-  /** Called once, with the first barcode read. The scanner then stops. */
-  readonly onDetected: (barcode: string) => void;
-  /** Camera refused, decoding impossible, preview refused. */
-  readonly onError: (error: Error) => void;
-  /** The camera is asked for only while this is true. */
-  readonly isActive: boolean;
-  /** Accessible name of the live preview, e.g. "Inquadratura della fotocamera". */
-  readonly videoLabel: string;
-  /** The one line under the window, e.g. "Inquadra il codice a barre sulla confezione". */
-  readonly hintLabel: string;
-};
+/**
+ * The longest side of the picture handed to a text recogniser.
+ *
+ * Smaller than the stream, which is asked for at 1920: a recogniser reads a brand
+ * off a pack at this size perfectly well, and the serialisation and the reading
+ * both cost roughly the square of this number. Larger buys nothing and is paid
+ * for on every still frame.
+ */
+const CAPTURE_MAX_SIDE = 1024;
+
+/** The side of the grey thumbnail. 8, as `ScannedFrame` promises. */
+const THUMBNAIL_SIDE = 8;
+
+/**
+ * Luma out of RGB, in the proportions the eye actually uses.
+ *
+ * Rec. 601, the same weights every image library uses for grey. A plain average
+ * of the channels would call a saturated blue as bright as a pale yellow, and a
+ * frame gate reading those numbers would mistake a coloured pack for a dark one.
+ */
+function lumaOf(red: number, green: number, blue: number): number {
+  return 0.299 * red + 0.587 * green + 0.114 * blue;
+}
+
+/**
+ * The 8×8 grey thumbnail of a video frame.
+ *
+ * Drawn by the browser, which does the downscale on the GPU: this is why the
+ * frame gate can afford to look at every frame. `null` when the canvas refuses a
+ * context, which some privacy settings do.
+ */
+function thumbnailOf(
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement,
+): readonly number[] | null {
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (context === null) return null;
+
+  canvas.width = THUMBNAIL_SIDE;
+  canvas.height = THUMBNAIL_SIDE;
+  context.drawImage(video, 0, 0, THUMBNAIL_SIDE, THUMBNAIL_SIDE);
+
+  const { data } = context.getImageData(0, 0, THUMBNAIL_SIDE, THUMBNAIL_SIDE);
+  const values: number[] = [];
+  for (let at = 0; at < data.length; at += 4) {
+    values.push(lumaOf(data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0));
+  }
+
+  return values;
+}
+
+/**
+ * The frame as a JPEG data URL, at reading size. `null` when the canvas refuses.
+ *
+ * Called on the one still frame that is worth reading, never on the others:
+ * `ScannedFrame.capture` is a function for exactly this reason.
+ */
+function pictureOf(
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement,
+): string | null {
+  const context = canvas.getContext("2d");
+  if (context === null) return null;
+
+  const width = video.videoWidth;
+  const height = video.videoHeight;
+  if (width === 0 || height === 0) return null;
+
+  const scale = Math.min(1, CAPTURE_MAX_SIDE / Math.max(width, height));
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+  // JPEG and not PNG: a photograph of a pack compresses to a fraction of the
+  // size, and a recogniser reads it just as well.
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
+export type { BarcodeScannerProps, ScannedFrame };
 
 export function BarcodeScanner({
   onDetected,
@@ -209,10 +277,16 @@ export function BarcodeScanner({
   isActive,
   videoLabel,
   hintLabel,
+  onFrame,
 }: BarcodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const doneRef = useRef(false);
+  // Two canvases, made once and reused: one tiny one for the thumbnail of every
+  // frame, one at reading size for the rare frame somebody wants to read. They
+  // are never attached to the document — nothing here is drawn on screen.
+  const thumbnailCanvas = useRef<HTMLCanvasElement | null>(null);
+  const captureCanvas = useRef<HTMLCanvasElement | null>(null);
   const [isCameraLive, setIsCameraLive] = useState(false);
 
   const stopCamera = useCallback(() => {
@@ -261,6 +335,32 @@ export function BarcodeScanner({
       onDetected(first.rawValue);
     };
 
+    /**
+     * Hands one frame to whoever asked for frames. Cheap by construction: the
+     * thumbnail is computed here, the picture only if the caller asks for it.
+     *
+     * Nothing is captured at all when nobody passed `onFrame` — an installation
+     * without text refinement runs the camera exactly as it always did.
+     */
+    const offerFrame = (): void => {
+      if (onFrame === undefined || doneRef.current) return;
+
+      const video = videoRef.current;
+      if (video === null || video.readyState < 2) return;
+
+      thumbnailCanvas.current ??= document.createElement("canvas");
+      const luma = thumbnailOf(video, thumbnailCanvas.current);
+      if (luma === null) return;
+
+      onFrame({
+        luma,
+        capture: () => {
+          captureCanvas.current ??= document.createElement("canvas");
+          return pictureOf(video, captureCanvas.current);
+        },
+      });
+    };
+
     const start = async (): Promise<void> => {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: VIDEO_CONSTRAINTS,
@@ -296,6 +396,7 @@ export function BarcodeScanner({
         void readFrame().catch((reason: unknown) => {
           onError(reason instanceof Error ? reason : new Error(String(reason)));
         });
+        offerFrame();
       }, POLL_INTERVAL_MS);
     };
 
@@ -308,7 +409,7 @@ export function BarcodeScanner({
       if (timer !== undefined) clearInterval(timer);
       stopCamera();
     };
-  }, [isActive, onDetected, onError, stopCamera]);
+  }, [isActive, onDetected, onError, onFrame, stopCamera]);
 
   return (
     <div className="nv-BarcodeScanner">

@@ -36,6 +36,11 @@
       "!**/generated",
       "!**/.nx",
       "!**/.expo",
+      // Generati da `npm run mobile:prebuild`, mai scritti a mano e mai
+      // committati: formattarli o lintarli sarebbe rivedere l'uscita di un
+      // generatore che il prossimo prebuild riscrive.
+      "!frontend/apps/mobile/android",
+      "!frontend/apps/mobile/ios",
       "!**/playwright-report",
       "!**/test-results",
       "!**/package-lock.json",

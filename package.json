@@ -37,6 +37,8 @@
     "graph": "nx graph",
     "dev:web": "npm run dev -w @nutrevo/web",
     "dev:mobile": "npm run start -w @nutrevo/mobile",
+    "mobile:prebuild": "npm run prebuild -w @nutrevo/mobile",
+    "mobile:android": "npm run android -w @nutrevo/mobile",
     "dev:backend": "npm run dev -w @nutrevo/backend",
     "seed": "npm run seed -w @nutrevo/backend",
     "user:create": "npm run user:create -w @nutrevo/backend",

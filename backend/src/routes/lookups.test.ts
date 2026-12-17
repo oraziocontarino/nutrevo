@@ -125,7 +125,7 @@ describe("createLookup: what the AI finds", () => {
       method: "POST",
       url: "/api/lookups",
       headers: caller.headers,
-      payload: { query: "Buona Crocchetta adult chicken" },
+      payload: { query: "Buona Crocchetta Adult Chicken & Rice" },
     });
 
     expect(response.statusCode).toBe(201);
@@ -387,7 +387,7 @@ describe("who may read a search", () => {
     const response = await harness.app.inject({
       method: "POST",
       url: "/api/lookups",
-      payload: { query: "Buona Crocchetta adult chicken" },
+      payload: { query: "Buona Crocchetta Adult Chicken & Rice" },
     });
 
     expect(response.statusCode).toBe(401);
@@ -466,7 +466,7 @@ describe("the ledger", () => {
       method: "POST",
       url: "/api/lookups",
       headers: caller.headers,
-      payload: { query: "Buona Crocchetta adult chicken" },
+      payload: { query: "Buona Crocchetta Adult Chicken & Rice" },
     });
 
     const calls = await harness.app.repositories.aiCalls.recent(10);

@@ -17,7 +17,9 @@ import type { ProductDiscovery } from "./services/discovery/index.js";
 import type { DiscoveryService } from "./services/discoveryService.js";
 import type { LookupService } from "./services/lookupService.js";
 import type { MeService } from "./services/meService.js";
+import type { Capabilities } from "@nutrevo/contracts";
 import type { ProductAdminService } from "./services/productAdminService.js";
+import type { ScanService } from "./services/scanService.js";
 import type { ProductReportService } from "./services/productReportService.js";
 import type { ReviewEditService } from "./services/reviewEditService.js";
 import type { UsageReader } from "./services/usageService.js";
@@ -51,6 +53,10 @@ declare module "fastify" {
     readonly productReports: ProductReportService;
     /** Withdrawing and correcting a product, with the trace both leave. */
     readonly productAdmin: ProductAdminService;
+    /** The one paid call of the scanning screen. */
+    readonly scan: ScanService;
+    /** What this installation can do. Booleans, built once at boot. */
+    readonly capabilities: Capabilities;
     /** Alternatives and rankings: two reads that sort and do not judge. */
     readonly discovery: DiscoveryService;
     /** Favourites, history and dietary preferences of the signed in user. */

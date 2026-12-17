@@ -13,6 +13,7 @@
 import {
   addFavoriteMock,
   authProvidersMock,
+  capabilitiesMock,
   currentUserMock,
   deleteHistoryEntryMock,
   dietaryPreferencesMock,
@@ -40,6 +41,9 @@ export const baseScenario: readonly AnyMock[] = [
   loginMock(),
   authProvidersMock(),
   currentUserMock(aUser()),
+
+  // what the installation can do: public, read by whoever draws a feature
+  capabilitiesMock(),
 
   // catalogue
   listProductsMock([aProduct()]),

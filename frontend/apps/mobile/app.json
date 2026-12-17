@@ -13,13 +13,25 @@
     },
     "android": {
       "package": "app.nutrevo.mobile",
-      "edgeToEdgeEnabled": true
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
     },
     "plugins": [
       [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 24,
+            "compileSdkVersion": 37,
+            "targetSdkVersion": 36
+          }
+        }
+      ],
+      "expo-dev-client",
+      [
         "expo-camera",
         {
-          "cameraPermission": "Nutrevo usa la fotocamera per leggere il codice a barre di un prodotto."
+          "cameraPermission": "Nutrevo usa la fotocamera per leggere il codice a barre di un prodotto.",
+          "recordAudioAndroid": false
         }
       ],
       "expo-status-bar",

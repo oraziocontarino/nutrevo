@@ -33,6 +33,15 @@ test-results/
 *.tsbuildinfo
 **/.expo
 
+# I progetti nativi del mobile sono *generati*: `npm run mobile:prebuild` li
+# ricostruisce da app.json e dai plugin Expo. Non si committano, perché un
+# android/ tracciato diventa un secondo posto dove la configurazione vive — e
+# quello dei due che si modifica a mano è sempre quello che il prebuild
+# successivo cancella in silenzio. Una modifica nativa che serve davvero si
+# scrive come plugin di configurazione, non dentro queste cartelle.
+frontend/apps/mobile/android/
+frontend/apps/mobile/ios/
+
 # Local build area: only the placeholder is tracked
 build/*
 !build/logs

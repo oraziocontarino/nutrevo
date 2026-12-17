@@ -66,9 +66,27 @@ export const PASSWORD_RESET_SPEND_RATE_LIMIT: RateLimitRule = {
   windowSeconds: 60 * 60,
 };
 
+/**
+ * Refining a camera reading, **per person**.
+ *
+ * Thirty in ten minutes. This is the one limit of this file that does not protect
+ * an account: it protects the bill. The scanning screen refines only when the
+ * framing has been still for nearly a second and the reading has actually changed,
+ * so a person scanning a shelf of boxes spends a handful; thirty is well past a
+ * careful session and nowhere near what a phone left face up on a table would
+ * produce, which is the case this exists for.
+ *
+ * Per person and not per address on purpose: a limit by address is nginx's job and
+ * says nothing at all about one signed in phone with a camera pointed at nothing.
+ */
+export const SCAN_REFINE_RATE_LIMIT: RateLimitRule = {
+  limit: 30,
+  windowSeconds: 10 * 60,
+};
+
 /** What is being counted. The scope keeps two limits on one address apart. */
 export type RateLimitScope =
-  "login" | "password_reset" | "password_reset_spend";
+  "login" | "password_reset" | "password_reset_spend" | "scan_refine";
 
 /** What one attempt left behind. */
 export interface RateLimitVerdict {

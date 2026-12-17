@@ -46,6 +46,13 @@ export const API_ERROR_WHITELIST: readonly ApiErrorWhitelistEntry[] = [
       "Il form di accesso mostra l'errore sotto il campo password, dove l'utente sta guardando: un avviso di sistema direbbe la stessa cosa più lontano",
   },
   {
+    endpoint: "refineScanText",
+    status: 429,
+    code: "rate_limited",
+    reason:
+      "`useOcrScan` smette di leggere il testo e lascia lavorare il solo codice a barre, in silenzio: il raffinamento gira in sottofondo mentre l'utente inquadra, non l'ha chiesto nessuno, e un avviso di sistema sopra la fotocamera annuncerebbe un guasto dove guasto non c'è — qui in più il limite è per persona ed è previsto: chi ha inquadrato trenta volte in dieci minuti ha finito la sua quota, non ha rotto niente",
+  },
+  {
     endpoint: "createLookup",
     status: 404,
     code: "product_not_found",

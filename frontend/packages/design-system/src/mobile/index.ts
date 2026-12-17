@@ -17,7 +17,11 @@ export { ThemeProvider, type ThemeProviderProps } from "./ThemeProvider";
 export { useTheme } from "./themeContext";
 
 export { AdditiveCard, type AdditiveCardProps } from "./AdditiveCard";
-export { BarcodeScanner, type BarcodeScannerProps } from "./BarcodeScanner";
+export {
+  BarcodeScanner,
+  type BarcodeScannerProps,
+  type ScannedFrame,
+} from "./BarcodeScanner";
 export {
   Button,
   type ButtonProps,

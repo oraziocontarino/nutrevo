@@ -1,0 +1,80 @@
+/**
+ * The second guard: is this reading worth paying a refinement for?
+ *
+ * The frame gate upstream decides whether a picture is worth *reading*; the
+ * reading itself runs on the device and is free. This one stands in front of the
+ * only thing that costs money, and it answers one question: could this text buy an
+ * answer better than the one we already have?
+ *
+ * Two refusals, and they are the two the brief named:
+ *
+ *  - **Too poor.** A brand and a product name do not fit in a handful of
+ *    characters or in a single word. A reading under the floor cannot produce
+ *    either, so sending it buys a refusal at full price — the same reasoning that
+ *    keeps step 5 of the barcode chain from calling the model when the crop has no
+ *    composition in it.
+ *  - **Not substantially new.** The same box, read again, is the same box. A
+ *    reading that differs from the last one we sent by a comma, by whitespace or
+ *    by capitalisation has nothing in it we have not already paid to have tidied.
+ *
+ * «Substantially» is defined here, deliberately, as **at least one word that was
+ * not in the previous reading**. The alternative — a percentage of changed
+ * characters — sounds more careful and is worse: an optical reader re-reading an
+ * unmoved box flips two or three characters at random every frame, so any
+ * character-level measure drifts above any threshold eventually and the guard
+ * quietly stops guarding. Words are stable where characters are not.
+ *
+ * A consequence worth stating, because it is a decision and not an accident: a
+ * reading that is a **subset** of the last one is refused. The framing slipped and
+ * we now know less; paying again to learn less is the worst trade available.
+ */
+import { MIN_SCAN_TEXT_LENGTH } from "@nutrevo/contracts";
+
+/** The least distinct words a reading must hold to name a product at all. */
+export const MIN_SCAN_TEXT_WORDS = 2;
+
+/**
+ * The words of a reading, as this file compares them: lower case, accents
+ * dropped, anything that is not a letter or a digit treated as a separator.
+ *
+ * That is exactly what makes «the same text plus a comma» the same text.
+ */
+export function wordsOf(text: string): ReadonlySet<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-z0-9]+/g, " ")
+      .split(" ")
+      .filter((word) => word.length > 0),
+  );
+}
+
+/**
+ * Whether this reading should be sent for refinement.
+ *
+ * `lastSent` is the last reading that was actually sent — not the last one that
+ * was read. Comparing against what was sent is what makes a burst of rejected
+ * frames free: twenty readings of the same box all measure themselves against the
+ * one that was paid for, and none of them is new.
+ */
+export function isWorthRefining(
+  text: string,
+  lastSent: string | null,
+): boolean {
+  const words = wordsOf(text);
+
+  if (words.size < MIN_SCAN_TEXT_WORDS) return false;
+
+  // Measured on the letters, not on the raw string: a reading padded out with
+  // newlines and punctuation is not a longer reading.
+  const weight = [...words].reduce((total, word) => total + word.length, 0);
+  if (weight < MIN_SCAN_TEXT_LENGTH) return false;
+
+  if (lastSent === null) return true;
+
+  const already = wordsOf(lastSent);
+
+  return [...words].some((word) => !already.has(word));
+}

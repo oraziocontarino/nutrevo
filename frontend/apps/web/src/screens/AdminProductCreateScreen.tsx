@@ -144,41 +144,45 @@ export function AdminProductCreateScreen() {
       ) : null}
 
       {/* La scorciatoia: un indirizzo, e il modulo si compila. */}
-      <section className="nvw-Screen-section">
-        <h2 className="nvw-Screen-sectionTitle">{copy.addressTitle}</h2>
-        <p className="nvw-Screen-text">{copy.addressDescription}</p>
-        <div className="nvw-Screen-form">
-          <TextField
-            label={copy.addressLabel}
-            type="url"
-            placeholder={copy.addressPlaceholder}
-            value={address}
-            onChange={setAddress}
-          />
-          <div className="nvw-Screen-actions">
-            <Button
-              variant="secondary"
-              isPending={form.extraction.status === "reading"}
-              isDisabled={address.trim() === ""}
-              onPress={() => {
-                void form.extractFromAddress(address);
-              }}
-            >
-              {copy.addressRead}
-            </Button>
-          </div>
-          {form.extraction.status === "filled" ? (
-            <Alert tone="success" title={copy.addressFilled} />
-          ) : null}
-          {form.extraction.status === "failed" &&
-          form.extraction.failure !== undefined ? (
-            <Alert
-              tone="warning"
-              title={copy.addressFailures[form.extraction.failure]}
+      {form.canReadPages ? (
+        <section className="nvw-Screen-section">
+          <h2 className="nvw-Screen-sectionTitle">{copy.addressTitle}</h2>
+          <p className="nvw-Screen-text">{copy.addressDescription}</p>
+          <div className="nvw-Screen-form">
+            <TextField
+              label={copy.addressLabel}
+              type="url"
+              placeholder={copy.addressPlaceholder}
+              value={address}
+              onChange={setAddress}
             />
-          ) : null}
-        </div>
-      </section>
+            <div className="nvw-Screen-actions">
+              <Button
+                variant="secondary"
+                isPending={form.extraction.status === "reading"}
+                isDisabled={address.trim() === ""}
+                onPress={() => {
+                  void form.extractFromAddress(address);
+                }}
+              >
+                {copy.addressRead}
+              </Button>
+            </div>
+            {form.extraction.status === "filled" ? (
+              <Alert tone="success" title={copy.addressFilled} />
+            ) : null}
+            {form.extraction.status === "failed" &&
+            form.extraction.failure !== undefined ? (
+              <Alert
+                tone="warning"
+                title={copy.addressFailures[form.extraction.failure]}
+              />
+            ) : null}
+          </div>
+        </section>
+      ) : form.pageReadingKnown ? (
+        <p className="nvw-Screen-text">{copy.addressOff}</p>
+      ) : null}
 
       <form className="nvw-Screen-form" onSubmit={submit}>
         {/* Il voto prima di salvare: è quello che si sta creando. */}

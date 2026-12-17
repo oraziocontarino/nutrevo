@@ -152,6 +152,34 @@ export {
   type BarcodeScanState,
   type ScanErrorReason,
 } from "./scan/useBarcodeScan.js";
+export {
+  useOcrScan,
+  type CapturedFrame,
+  type OcrScan,
+  type OcrScanOptions,
+  type ScanSuggestion,
+} from "./scan/useOcrScan.js";
+export {
+  frameVerdict,
+  MAX_STILL_DRIFT,
+  MIN_LUMA_SPREAD,
+  MIN_MEAN_LUMA,
+  STILLNESS_WINDOW_MS,
+  type FrameVerdict,
+  type Luma,
+} from "./scan/frameGate.js";
+export { isWorthRefining, MIN_SCAN_TEXT_WORDS } from "./scan/textGate.js";
+/*
+ * The reader itself is **not** re-exported. It is reached through `useOcrScan`,
+ * which is the only thing that knows when it is worth running; a screen that
+ * imported `recognizeText` straight would be a screen that had its own opinion
+ * about when to spend, and there would then be two.
+ */
+export type {
+  OcrImplementation,
+  RecognizeText,
+  StopRecognizer,
+} from "./scan/ocrContract.js";
 
 /* admin */
 export {
@@ -165,6 +193,10 @@ export {
   type AdminProductReportQueue,
   type AdminProductReportQueueOptions,
 } from "./admin/useAdminProductReportQueue.js";
+export {
+  useCapabilities,
+  type CapabilitiesView,
+} from "./capabilities/useCapabilities.js";
 export {
   useAdminProviderUsage,
   USAGE_POLLING_MS,

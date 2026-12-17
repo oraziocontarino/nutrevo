@@ -114,8 +114,10 @@ describe("starting from an address", () => {
     expect(result.current.brand.field.value).toBe(aProduct().brand);
     expect(result.current.recipe.fields).toHaveLength(3);
 
-    // The only thing that went to the server is the reading itself.
-    expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+    // The only write that went to the server is the reading itself (the form also
+    // asks what the installation can do, which is a read).
+    const writes = calls.filter((call) => call.method !== "GET");
+    expect(writes.map((call) => `${call.method} ${call.path}`)).toEqual([
       "POST /api/admin/products/extract",
     ]);
   });
@@ -376,5 +378,41 @@ describe("what was typed survives", () => {
     expect(state.value).toBeNull();
     expect(result.current.brand.field.value).toBe("");
     expect(result.current.form.restored).toBe(false);
+  });
+});
+
+describe("useProductCreateForm: the address field only exists where pages can be read", () => {
+  /** The form, with the capabilities of the installation as the server says them. */
+  function renderWith(capabilities: Record<string, boolean>) {
+    installFetch((request) =>
+      request.path === "/api/capabilities" ? json(capabilities) : undefined,
+    );
+    return renderHookWithStore(() => useProductCreateForm());
+  }
+
+  it("offers the address when the installation reads pages", async () => {
+    const { result } = renderWith({
+      pageReading: true,
+      webSearch: false,
+      textRefinement: false,
+    });
+
+    await waitFor(() => {
+      expect(result.current.canReadPages).toBe(true);
+    });
+  });
+
+  it("does not offer it when reading pages is off, and never while it is not known", async () => {
+    const { result } = renderWith({
+      pageReading: false,
+      webSearch: false,
+      textRefinement: false,
+    });
+
+    expect(result.current.canReadPages).toBe(false);
+    await waitFor(() => {
+      expect(result.current.pageReadingKnown).toBe(true);
+    });
+    expect(result.current.canReadPages).toBe(false);
   });
 });

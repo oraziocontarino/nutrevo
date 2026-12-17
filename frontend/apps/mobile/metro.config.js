@@ -69,4 +69,24 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   return context.resolveRequest(context, moduleName, platform);
 };
 
+// The platform-file rule of CLAUDE.md, measured instead of trusted.
+//
+// `xxx.ts` and `xxx.native.ts` only work if Metro prefers the `.native` one on
+// iOS and Android. That is Metro's default, but after `expo prebuild` the
+// native projects are ours, this file is ours, and the custom `resolveRequest`
+// above sits in the middle of exactly that lookup: it hands Metro a specifier
+// with the extension stripped, which is the moment platform extensions are
+// chosen. A default plus a rewrite is not a guarantee.
+//
+// Measured on 2026-12-17, with `android/` generated: a pair of probe files in
+// `business-logic/src`, imported from the app with the `.js` spelling that goes
+// through `resolveRequest`, then `npx expo export --platform android`. The
+// marker of the `.native.ts` file is in the bundle; the marker of the plain
+// `.ts` file is not. Nothing below sets `resolver.sourceExts` or
+// `resolver.platforms`, so the preference is the one Expo ships.
+//
+// If that ever has to be pinned down, it is `config.resolver.platforms` and the
+// `native` entry of the platform extension list — but pin it only after a
+// measurement shows the default has moved, not before.
+
 module.exports = config;

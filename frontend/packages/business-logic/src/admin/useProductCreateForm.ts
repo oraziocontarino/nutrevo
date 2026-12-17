@@ -61,6 +61,7 @@ import {
   type ProductDraftStorage,
   type ProductDraftValues,
 } from "./productCreate.js";
+import { useCapabilities } from "../capabilities/useCapabilities.js";
 import type { ScoreSnapshot } from "./productEdit.js";
 
 export interface ProductCreateFormOptions {
@@ -128,6 +129,7 @@ export function useProductCreateForm(options: ProductCreateFormOptions = {}) {
   const { storage } = options;
   const [createProduct, { isLoading: isSaving }] = useCreateProductMutation();
   const [extractProduct] = useExtractProductMutation();
+  const capabilities = useCapabilities();
 
   const [created, setCreated] = useState<CreateProductResponse | undefined>(
     undefined,
@@ -389,6 +391,13 @@ export function useProductCreateForm(options: ProductCreateFormOptions = {}) {
     preview,
     extraction,
     extractFromAddress,
+    /**
+     * Whether the address field is drawn at all. Off when this installation cannot read
+     * pages — and while that is not yet known — because a field that takes an address
+     * and then says «not here» is three steps to a fact we had at the start.
+     */
+    canReadPages: capabilities.pageReading,
+    pageReadingKnown: capabilities.isKnown,
     sourceMode,
     setSourceMode,
     barcodeCheck,

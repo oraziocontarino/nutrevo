@@ -7,7 +7,7 @@
  * Fastify, collects what they declared through the `onRoute` hook, and compares.
  *
  * The surface is closed on both sides: the service must declare **exactly** the
- * forty-four operations of the document, no more and no fewer. An endpoint that is
+ * forty-five operations of the document, no more and no fewer. An endpoint that is
  * not in `contracts/src/registry.ts` does not exist, and one that is in it and is
  * not served is a hook the frontend already generated against nothing.
  */
@@ -22,6 +22,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { OPENAPI_DOCUMENT_PATH } from "../app.js";
 import { adminRoutes } from "./admin.js";
 import { authRoutes } from "./auth.js";
+import { capabilitiesRoutes } from "./capabilities.js";
 import { healthRoutes } from "./health.js";
 import { lookupRoutes } from "./lookups.js";
 import { meRoutes } from "./me.js";
@@ -29,11 +30,13 @@ import { petRoutes } from "./pets.js";
 import { productReportRoutes } from "./productReports.js";
 import { productRoutes } from "./products.js";
 import { rankingRoutes } from "./rankings.js";
+import { scanRoutes } from "./scan.js";
 import { reviewEditRoutes } from "./reviewEdits.js";
 
 /** Every operation of the API the service serves today. */
 const IMPLEMENTED_OPERATION_IDS = [
   "getHealth",
+  "getCapabilities",
   "login",
   "refreshSession",
   "getCurrentUser",
@@ -57,6 +60,7 @@ const IMPLEMENTED_OPERATION_IDS = [
   "retireProduct",
   "updateProduct",
   "getProviderUsage",
+  "refineScanText",
   "listRankingCategories",
   "getRanking",
   "listFavorites",
@@ -92,7 +96,7 @@ const IMPLEMENTED_OPERATION_IDS = [
 const NOT_YET_SERVED: readonly string[] = [];
 
 /** The document describes this many operations. */
-const TOTAL_OPERATIONS = 46;
+const TOTAL_OPERATIONS = 48;
 
 /** One operation as the service declares it. */
 interface DeclaredRoute {
@@ -199,6 +203,7 @@ async function readDeclaredRoutes(): Promise<DeclaredRoute[]> {
   // reads while it registers, and a handler reaches for `app.lookups` only when it
   // runs. This instance is readied and closed without a single request.
   await app.register(healthRoutes);
+  await app.register(capabilitiesRoutes);
   await app.register(authRoutes);
   await app.register(productRoutes);
   await app.register(lookupRoutes);
@@ -206,6 +211,7 @@ async function readDeclaredRoutes(): Promise<DeclaredRoute[]> {
   await app.register(productReportRoutes);
   await app.register(adminRoutes);
   await app.register(rankingRoutes);
+  await app.register(scanRoutes);
   await app.register(meRoutes);
   await app.register(petRoutes);
   await app.ready();

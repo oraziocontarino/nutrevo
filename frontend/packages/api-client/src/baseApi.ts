@@ -35,6 +35,7 @@ import { StoredSessionSchema } from "./tokenStorage.js";
  */
 export const PUBLIC_ENDPOINTS: ReadonlySet<string> = new Set([
   "getHealth",
+  "getCapabilities",
   "login",
   "refreshSession",
   "register",

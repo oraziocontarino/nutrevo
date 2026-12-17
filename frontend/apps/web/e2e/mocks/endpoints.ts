@@ -41,6 +41,8 @@ import {
   PasswordResetRequestedSchema,
   ProductChangeSchema,
   ProductReportSchema,
+  CapabilitiesSchema,
+  type Capabilities,
   ProviderUsageReportSchema,
   type ProviderUsageReport,
   ProductSchema,
@@ -124,6 +126,30 @@ function answers<T>(
     buildResponseBody: () => Promise.resolve(build()),
     responseSchema,
   };
+}
+
+/**
+ * What the installation can do. **Everything on by default**: the world the suite
+ * starts from is the one with every door open, and a test about a door that is shut
+ * says so, with the one capability it turns off.
+ */
+export function capabilitiesMock(
+  overrides: Partial<Capabilities> = {},
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "GET",
+    "/api/capabilities",
+    CapabilitiesSchema,
+    () => ({
+      pageReading: true,
+      webSearch: true,
+      textRefinement: true,
+      ...overrides,
+    }),
+    200,
+    options,
+  );
 }
 
 /** A mock that answers nothing: the `204` of a deletion. */

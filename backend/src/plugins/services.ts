@@ -34,6 +34,11 @@ import { createMeService } from "../services/meService.js";
 import { createProductAdminService } from "../services/productAdminService.js";
 import { createProductReportService } from "../services/productReportService.js";
 import { createReviewEditService } from "../services/reviewEditService.js";
+import { createScanService } from "../services/scanService.js";
+import {
+  createScanRefinerFrom,
+  type ScanRefiner,
+} from "../services/scan/index.js";
 import { createUsageService } from "../services/usageService.js";
 import {
   deferredTaskRunner,
@@ -60,6 +65,8 @@ export interface ServicesOptions {
   readonly fetchImpl?: typeof fetch;
   /** The reader of a product page; `null` is «no model configured». */
   readonly pageExtractor?: RecipeFromPage | null;
+  /** The refiner of a camera reading; `null` is «no model configured». */
+  readonly scanRefiner?: ScanRefiner | null;
 }
 
 /**
@@ -175,6 +182,52 @@ export function registerServices(
     }),
   );
   app.decorate("productReports", createProductReportService(repositories));
+  // Built once: what the administrator's form can do and what `getCapabilities`
+  // says it can do are the same fact, read from the same object.
+  const pageExtractor =
+    options.pageExtractor !== undefined
+      ? options.pageExtractor
+      : createPageExtractor(config, {
+          aiCalls: repositories.aiCalls,
+          onLedgerError,
+          ...(fetchImpl === undefined ? {} : { fetchImpl }),
+          log: (message, detail) => {
+            app.log.info(detail ?? {}, message);
+          },
+        });
+
+  // Built from the same configuration as the page extractor, and `null` for the
+  // same reason: no model, no refinement. The scanning screen reads the capability
+  // and simply does not start its optical reader, which is why this has to be a
+  // fact published at boot and not an error discovered after somebody has framed a
+  // box.
+  const scanRefiner =
+    options.scanRefiner !== undefined
+      ? options.scanRefiner
+      : createScanRefinerFrom(config, {
+          aiCalls: repositories.aiCalls,
+          onLedgerError,
+          ...(fetchImpl === undefined ? {} : { fetchImpl }),
+          log: (message, detail) => {
+            app.log.info(detail ?? {}, message);
+          },
+        });
+
+  app.decorate(
+    "scan",
+    createScanService({
+      refiner: scanRefiner,
+      rateLimits: repositories.rateLimits,
+    }),
+  );
+
+  app.decorate("capabilities", {
+    pageReading: pageExtractor !== null,
+    textRefinement: scanRefiner !== null,
+    // Step 5 is a search *and* one call to the model: one without the other finds nothing.
+    webSearch:
+      config.search.provider !== "none" && config.ai.provider !== "none",
+  });
   app.decorate(
     "productAdmin",
     createProductAdminService({
@@ -183,17 +236,7 @@ export function registerServices(
       // The same reader step 5 uses, built from the same configuration and written to
       // the same ledger of the model: a page an administrator pastes costs what a
       // page the chain found costs, and shows up in the same place.
-      pageExtractor:
-        options.pageExtractor !== undefined
-          ? options.pageExtractor
-          : createPageExtractor(config, {
-              aiCalls: repositories.aiCalls,
-              onLedgerError,
-              ...(fetchImpl === undefined ? {} : { fetchImpl }),
-              log: (message, detail) => {
-                app.log.info(detail ?? {}, message);
-              },
-            }),
+      pageExtractor,
       ...(fetchImpl === undefined ? {} : { fetchImpl }),
       // Same hook, for the same reason: withdrawing a product and correcting one
       // both make every cached answer about its barcode a lie.

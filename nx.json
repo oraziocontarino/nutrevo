@@ -3,7 +3,12 @@
   "defaultBase": "master",
   "plugins": [],
   "namedInputs": {
-    "default": ["{projectRoot}/**/*", "sharedGlobals"],
+    "default": [
+      "{projectRoot}/**/*",
+      "sharedGlobals",
+      "!{projectRoot}/android/**/*",
+      "!{projectRoot}/ios/**/*"
+    ],
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
       "{workspaceRoot}/biome.jsonc",
@@ -62,6 +67,15 @@
     },
     "android": {
       "continuous": true,
+      "cache": false
+    },
+    "prebuild": {
+      "cache": false
+    },
+    "prebuild:clean": {
+      "cache": false
+    },
+    "prebuild:ios": {
       "cache": false
     },
     "ios": {

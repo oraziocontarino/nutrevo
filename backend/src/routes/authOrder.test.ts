@@ -34,6 +34,7 @@ import { OPENAPI_DOCUMENT_PATH } from "../app.js";
 import { startTestApp, type TestApp } from "../test/app.js";
 import { adminRoutes } from "./admin.js";
 import { authRoutes } from "./auth.js";
+import { capabilitiesRoutes } from "./capabilities.js";
 import { healthRoutes } from "./health.js";
 import { lookupRoutes } from "./lookups.js";
 import { meRoutes } from "./me.js";
@@ -41,6 +42,7 @@ import { petRoutes } from "./pets.js";
 import { productReportRoutes } from "./productReports.js";
 import { productRoutes } from "./products.js";
 import { rankingRoutes } from "./rankings.js";
+import { scanRoutes } from "./scan.js";
 import { reviewEditRoutes } from "./reviewEdits.js";
 
 /**
@@ -52,7 +54,7 @@ const A_BAD_ID = "not-an-id";
 const A_BAD_BODY = { trespassing: true };
 
 /** The document describes this many operations; none may be skipped in silence. */
-const TOTAL_OPERATIONS = 46;
+const TOTAL_OPERATIONS = 48;
 
 /**
  * The two operations that declare a `401` and are nevertheless **open**, with the
@@ -132,6 +134,7 @@ async function readDeclarations(): Promise<
   });
 
   await app.register(healthRoutes);
+  await app.register(capabilitiesRoutes);
   await app.register(authRoutes);
   await app.register(productRoutes);
   await app.register(lookupRoutes);
@@ -139,6 +142,7 @@ async function readDeclarations(): Promise<
   await app.register(productReportRoutes);
   await app.register(adminRoutes);
   await app.register(rankingRoutes);
+  await app.register(scanRoutes);
   await app.register(meRoutes);
   await app.register(petRoutes);
   await app.ready();
@@ -221,7 +225,7 @@ describe("the protected surface, enumerated from the contract", () => {
     expect(isProtected).toEqual(shouldBeProtected);
     // Twenty-two the day this was written, and the number is here so that a change
     // that emptied both sets at once could not pass by testing nothing.
-    expect(isProtected).toHaveLength(30);
+    expect(isProtected).toHaveLength(31);
   });
 
   it("declares a 401 in the document for everything it protects", () => {

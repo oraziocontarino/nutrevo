@@ -13,7 +13,9 @@
  * (a pack size, «croccantini») do not matter; a missing word does. «Acme» alone is
  * not «Acme Manzo Adult», however few products carry that brand: the person left out
  * the part that says which one, and guessing it is how a wrong product ends up with
- * a grade next to it. When in doubt, ask — three names to somebody who wanted one is
+ * a grade next to it. **The same function decides for the AI's candidates**
+ * (`lookupService`): a confidence declared by the proposer is an opinion, not a check.
+ * When in doubt, ask — three names to somebody who wanted one is
  * an annoyance, the wrong product served as the answer is damage.
  */
 import type { Product, ProductCandidate } from "@nutrevo/contracts";
@@ -34,8 +36,14 @@ export function wordsOf(text: string): string[] {
     .filter((word) => word !== "");
 }
 
+/** Anything with a brand and a name: a stored product or a candidate of the AI. */
+export interface Named {
+  readonly brand: string;
+  readonly name: string;
+}
+
 /** The share of a product's own words (brand and name) that the text contains. */
-export function coverage(query: string, product: Product): number {
+export function coverage(query: string, product: Named): number {
   const typed = new Set(wordsOf(query));
   const own = [...new Set(wordsOf(`${product.brand} ${product.name}`))];
   if (own.length === 0) {
@@ -45,7 +53,7 @@ export function coverage(query: string, product: Product): number {
 }
 
 /** Whether the text names this product's brand and name, every word of both. */
-export function namesInFull(query: string, product: Product): boolean {
+export function namesInFull(query: string, product: Named): boolean {
   return coverage(query, product) === 1;
 }
 

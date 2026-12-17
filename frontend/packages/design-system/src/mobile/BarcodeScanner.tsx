@@ -30,20 +30,10 @@ import {
   type BarcodeType,
 } from "expo-camera";
 import { borderWidths, radii, spacing, typography } from "../tokens";
+import type { BarcodeScannerProps, ScannedFrame } from "../scannerContract";
 import { useTheme } from "./themeContext";
 
-export type BarcodeScannerProps = {
-  /** Called once, with the first barcode read. The scanner then stops. */
-  readonly onDetected: (barcode: string) => void;
-  /** Camera refused, or unreadable. */
-  readonly onError: (error: Error) => void;
-  /** The camera is asked for only while this is true. */
-  readonly isActive: boolean;
-  /** Accessible name of the live preview, e.g. "Inquadratura della fotocamera". */
-  readonly videoLabel: string;
-  /** The one line under the window, e.g. "Inquadra il codice a barre sulla confezione". */
-  readonly hintLabel: string;
-};
+export type { BarcodeScannerProps, ScannedFrame };
 
 /** The five symbologies a pet-food label carries. Same five as the web twin. */
 const FORMATS: readonly BarcodeType[] = [
@@ -121,7 +111,24 @@ export function BarcodeScanner({
   isActive,
   videoLabel,
   hintLabel,
+  onFrame,
 }: BarcodeScannerProps) {
+  /*
+   * `onFrame` is accepted and, for now, never called.
+   *
+   * The prop is part of the shared signature and has to be here: the screens of
+   * the two platforms are the same code, and a prop that existed on one side
+   * only would be the exact drift `scannerContract.ts` was written to stop.
+   *
+   * What is missing is underneath it. Capturing a frame here means
+   * `takePictureAsync` on the camera, and the only consumer of those frames is
+   * the text recogniser of `ocr.native.ts`, which answers `null` for everything
+   * until the development build exists. Capturing four pictures a second to feed
+   * a reader that cannot read is a flat battery and nothing else, so this stays
+   * quiet until there is something at the other end — and the day there is, the
+   * change is inside this file and no caller moves.
+   */
+  void onFrame;
   const theme = useTheme();
   const [permission, requestPermission] = useCameraPermissions();
   const doneRef = useRef(false);

@@ -38,6 +38,7 @@ import {
   candidateOf,
   catalogueProductId,
   isUnequivocal,
+  namesInFull,
 } from "./catalogueSearch.js";
 import { isReadableBarcode, petFoodEvidence } from "@nutrevo/contracts";
 import type {
@@ -630,7 +631,17 @@ export function createLookupService(
       }
 
       const only = candidates.length === 1 ? candidates[0] : undefined;
-      if (only !== undefined && only.confidence >= EXACT_MATCH_CONFIDENCE) {
+      // The text typed must name this candidate in full, by the rule of the catalogue
+      // (`catalogueSearch.ts`): a model's own confidence is not a check. A scan by
+      // barcode alone has no text to compare, so there the confidence still decides.
+      const isTheOneTyped =
+        only !== undefined &&
+        (request.query === undefined || namesInFull(request.query, only));
+      if (
+        only !== undefined &&
+        isTheOneTyped &&
+        only.confidence >= EXACT_MATCH_CONFIDENCE
+      ) {
         let extraction: AiExtraction;
         try {
           extraction = await ai.extractRecipe(only);
