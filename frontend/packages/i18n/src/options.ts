@@ -11,12 +11,15 @@ import {
   ADDITIVE_RISK_ORDER,
   INGREDIENT_CATEGORIES,
   LifeStageSchema,
+  PetCoatColorSchema,
+  PetIconKeySchema,
   ProductCategorySchema,
   ProductFormSchema,
   ProductTargetSchema,
   SCORE_CRITERIA,
   SpeciesSchema,
 } from "@nutrevo/contracts";
+import { petCoatColors, petIcons } from "./lexicon/pets.js";
 import { productTargets } from "./lexicon/product.js";
 import { translate } from "./translate.js";
 
@@ -70,3 +73,9 @@ export const INGREDIENT_CATEGORY_ITEMS: readonly OptionItem[] =
 export const CRITERION_ITEMS: readonly OptionItem[] = SCORE_CRITERIA.map(
   (id) => ({ id, label: translate.criterion(id) }),
 );
+
+export const PET_ICON_ITEMS: readonly OptionItem[] =
+  PetIconKeySchema.options.map((id) => ({ id, label: petIcons[id] }));
+
+export const PET_COAT_COLOR_ITEMS: readonly OptionItem[] =
+  PetCoatColorSchema.options.map((id) => ({ id, label: petCoatColors[id] }));

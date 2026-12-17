@@ -93,6 +93,13 @@ Dettagli: skill `nutrevo-contracts`.
 - Conseguenza accettata del workaround: il typecheck legge le `lib` della 7, il `tsserver` dell'editor
   quelle della 6. `tsconfig.base.json` non ha `baseUrl` (la 7 l'ha rimosso): i `paths` sono relativi a
   quel file.
+- **Si lavora in TDD: il test si scrive prima del codice.** Prima il test, **poi lo si vede fallire**, poi
+  il codice che lo fa passare. Un test che non è mai stato rosso non prova niente: prova solo che il codice
+  fa quello che fa. Dove un test nasce per forza dopo — una correzione su codice che c'è già — si prova
+  **per mutazione**: si rimette il difetto e si verifica che il test diventi rosso, e nel rapporto si dice
+  quale test ha fallito e come. Questo progetto ha già pagato l'ordine inverso più di una volta: ogni
+  difetto trovato accendendo lo stack era un comportamento che nessun test descriveva, perché i test erano
+  stati scritti intorno al codice esistente invece che intorno al comportamento voluto.
 - **Test end-to-end con Playwright headless, con tutte le API finte** (skill `nutrevo-mocks`). Nessun test
   parla con un backend vero.
 - **Niente redux-saga.** Gli effetti stanno in RTK Query; quel poco che resta usa `createListenerMiddleware`.
@@ -114,6 +121,11 @@ Dettagli: skill `nutrevo-contracts`.
   terminale. La password dell'utente applicativo sta solo in `infra/.env`, ignorato da git.
 - **L'AI si chiama solo dal backend**, dietro l'interfaccia `AiProvider`. Il frontend non conosce né
   fornitore né chiave. Tre fornitori: **`none`** (il predefinito), **`fake`** e **`http`**.
+  **`http` non cerca niente da sé**: un modello senza accesso al web non può cercare sul web, e a
+  provarci inventa pagine mai lette (osservato su Cerebras). Il suo `searchProduct` risponde sempre
+  l'elenco vuoto, senza chiamare il modello; `http` serve a `extractRecipe` e `writeRationale` su ciò
+  che la catena a sei gradini gli mette davanti. Un guasto della ricerca AI è comunque un `not_found`,
+  mai un `failed`.
   **Il finto non risponde mai a una persona vera.** È deterministico e serve ai test e allo sviluppo, ma
   il suo catalogo di tre voci, servito a chi scansiona una scatola, è un prodotto inventato presentato
   come trovato — che è peggio di nessun prodotto. Senza licenza gira `none`: cerca davvero, non trova
@@ -275,6 +287,17 @@ Il vocabolario sta in `contracts/src/schemas/`; qui solo la forma del ragionamen
   altro sia dentro. I limiti sui tentativi sono **per obiettivo** (email, token), non per chiamante:
   quello per indirizzo lo fa già nginx e non ferma chi prova mille password da mille indirizzi.
   Senza chiavi il giro funziona lo stesso: parte il fornitore OAuth finto, come per l'AI.
+- **Pet** — un animale di famiglia, di chi lo ha registrato e di nessun altro (`/api/pets`, collection
+  `nv_pets`): nome, specie (`dog`/`cat`), **data di nascita**, peso e **`targets`**, che sono gli stessi
+  `ProductTarget` con cui si filtra il catalogo — l'enum è uno e non si copia. **La nascita è un fatto, non un'età**
+  (un'età scritta oggi è sbagliata fra due anni): si memorizza `YYYY-MM-DD`, `YYYY-MM` o `YYYY`, quanto la persona
+  sa, e l'età si calcola con `petAgeOn` in `contracts/src/domain/pet.ts`, identica su web e mobile; «più o meno
+  tre anni» diventa un anno con `birthDateFromApproximateAge`. **L'icona è un riferimento**: `{ key, color }`, la
+  chiave di un disegno (`dog_1`, `cat_1`, `paw_1`) e il **nome** di un colore di pelo dei token del design system,
+  mai un colore libero (un colore qualunque può finire illeggibile sul fondo scuro). Domani i disegni saranno uno
+  per razza con il pelo modificabile: è più voci nella tabella, nessun documento da migrare. L'animale di un altro
+  risponde **404 `pet_not_found`**, mai 403, perché la query chiede `{ _id, userId }` insieme. Non è legato ai filtri
+  del catalogo, per ora: non è stato chiesto, ma la forma del dato lo rende facile.
 - **Attorno alla valutazione** vivono quattro cose che non la cambiano ma che fanno l'app: le **alternative**
   (stessa categoria, voto migliore), le **classifiche** per categoria, la **cronologia** di ciò che si è
   guardato e i **preferiti**, più le **preferenze alimentari** dell'utente. Nessuna di queste tocca il

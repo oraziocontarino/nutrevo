@@ -11,3 +11,4 @@ export * from "./domain/ingredients.js";
 export * from "./domain/petFood.js";
 export * from "./domain/grade.js";
 export * from "./domain/scoring.js";
+export * from "./domain/pet.js";

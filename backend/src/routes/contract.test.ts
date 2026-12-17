@@ -7,7 +7,7 @@
  * Fastify, collects what they declared through the `onRoute` hook, and compares.
  *
  * The surface is closed on both sides: the service must declare **exactly** the
- * thirty-three operations of the document, no more and no fewer. An endpoint that is
+ * forty-three operations of the document, no more and no fewer. An endpoint that is
  * not in `contracts/src/registry.ts` does not exist, and one that is in it and is
  * not served is a hook the frontend already generated against nothing.
  */
@@ -25,6 +25,7 @@ import { authRoutes } from "./auth.js";
 import { healthRoutes } from "./health.js";
 import { lookupRoutes } from "./lookups.js";
 import { meRoutes } from "./me.js";
+import { petRoutes } from "./pets.js";
 import { productReportRoutes } from "./productReports.js";
 import { productRoutes } from "./products.js";
 import { rankingRoutes } from "./rankings.js";
@@ -63,6 +64,11 @@ const IMPLEMENTED_OPERATION_IDS = [
   "deleteHistoryEntry",
   "getDietaryPreferences",
   "updateDietaryPreferences",
+  "listPets",
+  "createPet",
+  "getPet",
+  "updatePet",
+  "deletePet",
   "register",
   "requestPasswordReset",
   "resetPassword",
@@ -83,7 +89,7 @@ const IMPLEMENTED_OPERATION_IDS = [
 const NOT_YET_SERVED: readonly string[] = [];
 
 /** The document describes this many operations. */
-const TOTAL_OPERATIONS = 38;
+const TOTAL_OPERATIONS = 43;
 
 /** One operation as the service declares it. */
 interface DeclaredRoute {
@@ -198,6 +204,7 @@ async function readDeclaredRoutes(): Promise<DeclaredRoute[]> {
   await app.register(adminRoutes);
   await app.register(rankingRoutes);
   await app.register(meRoutes);
+  await app.register(petRoutes);
   await app.ready();
   await app.close();
 

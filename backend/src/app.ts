@@ -35,6 +35,7 @@ import { healthRoutes } from "./routes/health.js";
 import { lookupRoutes } from "./routes/lookups.js";
 import { meRoutes } from "./routes/me.js";
 import { fakeOAuthRoutes } from "./routes/oauthFake.js";
+import { petRoutes } from "./routes/pets.js";
 import { productReportRoutes } from "./routes/productReports.js";
 import { productRoutes } from "./routes/products.js";
 import { rankingRoutes } from "./routes/rankings.js";
@@ -228,6 +229,7 @@ export async function buildApp(
   await app.register(adminRoutes);
   await app.register(rankingRoutes);
   await app.register(meRoutes);
+  await app.register(petRoutes);
 
   // The stand-in authorization page, and only where there are no real keys: in
   // `fake` mode the whole provider round has to be walkable, and that round needs a

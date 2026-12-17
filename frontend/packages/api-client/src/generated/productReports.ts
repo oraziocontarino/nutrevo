@@ -70,6 +70,7 @@ export type ProblemCode =
   | "ranking_not_found"
   | "favorite_already_exists"
   | "history_entry_not_found"
+  | "pet_not_found"
   | "conflict"
   | "duplicate_product"
   | "rate_limited"

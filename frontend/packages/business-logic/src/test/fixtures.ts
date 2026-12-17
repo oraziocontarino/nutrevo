@@ -11,6 +11,7 @@ import type {
   CriterionScale,
   CriterionScore,
   Evaluation,
+  Pet,
   Product,
   ProductCandidate,
   ScoreCriterion,
@@ -159,6 +160,22 @@ export function aProduct(overrides: Partial<Product> = {}): Product {
     sources: [],
     createdAt: "2026-03-14T08:00:00.000Z",
     updatedAt: "2026-03-14T08:00:00.000Z",
+    ...overrides,
+  };
+}
+
+/** A pet of the family, as the server returns it. */
+export function aPet(overrides: Partial<Pet> = {}): Pet {
+  return {
+    id: "6710f2b1c8a4e2b9d1f0a3a1",
+    name: "Briciola",
+    species: "cat",
+    birthDate: "2019-05-14",
+    weightKg: 4.2,
+    targets: ["neutered"],
+    icon: { key: "cat_1", color: "ginger" },
+    createdAt: "2026-12-01T10:00:00.000Z",
+    updatedAt: "2026-12-01T10:00:00.000Z",
     ...overrides,
   };
 }

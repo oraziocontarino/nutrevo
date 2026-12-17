@@ -32,6 +32,7 @@ import { LookupScreen } from "../screens/LookupScreen";
 import { MethodScreen } from "../screens/MethodScreen";
 import { MineScreen } from "../screens/MineScreen";
 import { OAuthCallbackScreen } from "../screens/OAuthCallbackScreen";
+import { PetsScreen } from "../screens/PetsScreen";
 import { PreferencesScreen } from "../screens/PreferencesScreen";
 import { ProductScreen } from "../screens/ProductScreen";
 import { ProfileScreen } from "../screens/ProfileScreen";
@@ -87,6 +88,15 @@ export const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <PreferencesScreen />
+          </RequireAuth>
+        ),
+      },
+
+      {
+        path: paths.pets,
+        element: (
+          <RequireAuth>
+            <PetsScreen />
           </RequireAuth>
         ),
       },

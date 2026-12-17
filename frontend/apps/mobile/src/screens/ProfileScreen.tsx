@@ -74,6 +74,14 @@ export function ProfileScreen() {
             <Button
               variant="secondary"
               onPress={() => {
+                navigation.navigate("Pets");
+              }}
+            >
+              {it.nav.pets}
+            </Button>
+            <Button
+              variant="secondary"
+              onPress={() => {
                 navigation.navigate("Preferences");
               }}
             >

@@ -27,6 +27,8 @@ export {
   formatMeasurement,
   formatNumber,
   formatWeight,
+  petAgeLabel,
+  petBirthLabel,
   productCount,
   productTitle,
   rankPosition,

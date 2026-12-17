@@ -43,6 +43,7 @@ export const apiErrors: Readonly<Record<ApiErrorMessageKey, string>> = {
   "apiError.code.favorite_already_exists": "È già fra i preferiti.",
   "apiError.code.history_entry_not_found":
     "Questa voce di cronologia non esiste più.",
+  "apiError.code.pet_not_found": "Questo animale non c'è più.",
   "apiError.code.conflict": "Qualcun altro ha cambiato questi dati nel mentre.",
   "apiError.code.duplicate_product": "Questo prodotto è già a catalogo.",
   "apiError.code.email_taken":

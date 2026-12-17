@@ -32,6 +32,8 @@ export const paths = {
   profile: "/profilo",
   preferences: "/profilo/preferenze",
   changePassword: "/profilo/password",
+  /** The animals of the family: private, one level under the profile. */
+  pets: "/profilo/animali",
 
   method: "/metodo",
   admin: "/amministrazione",

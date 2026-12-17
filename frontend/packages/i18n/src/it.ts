@@ -32,6 +32,7 @@ import {
   register,
   resetPassword,
 } from "./text/auth.js";
+import { pets } from "./text/pets.js";
 import { filters } from "./text/filters.js";
 import { auth, mine, profile } from "./text/account.js";
 
@@ -50,6 +51,7 @@ export const it = {
   history,
   favorites,
   preferences,
+  pets,
   login,
   register,
   forgotPassword,

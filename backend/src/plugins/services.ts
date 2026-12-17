@@ -120,8 +120,10 @@ export function registerServices(
       cache,
       misses: repositories.lookupMisses,
       ...(fetchImpl === undefined ? {} : { fetchImpl }),
+      // `info`, not `debug`: the logger runs at `info`, and a chain nobody can read
+      // is how a scan that found nothing took a session of reading Mongo to explain.
       log: (message, detail) => {
-        app.log.debug(detail ?? {}, message);
+        app.log.info(detail ?? {}, message);
       },
     });
 
@@ -149,6 +151,9 @@ export function registerServices(
       discovery: productDiscovery,
       taskRunner,
       lookups: config.lookups,
+      log: (message, detail) => {
+        app.log.info(detail ?? {}, message);
+      },
     }),
   );
   app.decorate(

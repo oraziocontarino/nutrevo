@@ -31,6 +31,8 @@ export const nav = {
   mine: "I miei prodotti",
   /** Account, dietary preferences, method, theme, administration. */
   profile: "Profilo",
+  /** The animals of the family: reached from the account, never drawn for a guest. */
+  pets: "I miei animali",
   register: "Registrati",
   favorites: "Preferiti",
   preferences: "Preferenze alimentari",

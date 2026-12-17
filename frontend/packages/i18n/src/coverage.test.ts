@@ -30,6 +30,8 @@ import {
   LookupFailureReasonSchema,
   LookupNotFoundReasonSchema,
   MeasureUnitSchema,
+  PetCoatColorSchema,
+  PetIconKeySchema,
   ProblemCodeSchema,
   ProductCategorySchema,
   ProductChangeActionSchema,
@@ -63,6 +65,7 @@ import {
 } from "./lexicon/product.js";
 import { additiveCategories, additiveRisks } from "./lexicon/additives.js";
 import { alternativeReasons, historySources } from "./lexicon/discovery.js";
+import { petCoatColors, petIcons } from "./lexicon/pets.js";
 import {
   productChangeActions,
   productReportStatuses,
@@ -75,6 +78,8 @@ import {
   LIFE_STAGE_ITEMS,
   PRODUCT_CATEGORY_ITEMS,
   PRODUCT_FORM_ITEMS,
+  PET_COAT_COLOR_ITEMS,
+  PET_ICON_ITEMS,
   PRODUCT_TARGET_ITEMS,
   SPECIES_ITEMS,
 } from "./options.js";
@@ -165,6 +170,12 @@ const DICTIONARIES: ReadonlyArray<{
     name: "HistorySource",
     values: HistorySourceSchema.options,
     entries: historySources,
+  },
+  { name: "PetIconKey", values: PetIconKeySchema.options, entries: petIcons },
+  {
+    name: "PetCoatColor",
+    values: PetCoatColorSchema.options,
+    entries: petCoatColors,
   },
   {
     name: "ProductReportStatus",
@@ -278,6 +289,16 @@ describe("gli elenchi di opzioni seguono l'ordine del contratto", () => {
       name: "PRODUCT_FORM_ITEMS",
       items: PRODUCT_FORM_ITEMS,
       values: ProductFormSchema.options,
+    },
+    {
+      name: "PET_ICON_ITEMS",
+      items: PET_ICON_ITEMS,
+      values: PetIconKeySchema.options,
+    },
+    {
+      name: "PET_COAT_COLOR_ITEMS",
+      items: PET_COAT_COLOR_ITEMS,
+      values: PetCoatColorSchema.options,
     },
     {
       name: "PRODUCT_CATEGORY_ITEMS",

@@ -11,4 +11,5 @@ export * from "./productReports";
 export * from "./admin";
 export * from "./rankings";
 export * from "./me";
+export * from "./pets";
 export * from "./tags";

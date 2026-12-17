@@ -48,6 +48,7 @@ gestito dal componente. Le voci qui sotto sono quelle previste: le scrive l'onda
 | `ranking_not_found`       | 404  | Non esiste una classifica per quella categoria                                                                 | middleware                                                                                      |
 | `favorite_already_exists` | 409  | Il prodotto è già fra i preferiti                                                                              | **whitelist** — per l'interruttore dei preferiti è già lo stato voluto                          |
 | `history_entry_not_found` | 404  | Nessuna riga di cronologia con quell'identificatore                                                            | **whitelist** — la lista si ricarica, la riga era già sparita                                   |
+| `pet_not_found`           | 404  | Nessun animale con quell'identificatore **fra i propri**: quello di un altro legge come uno che non esiste (404, mai 403) | **whitelist** su `deletePet` — l'animale era già sparito; middleware altrove |
 | `conflict`                | 409  | Conflitto generico di scrittura che non ha un codice suo                                                       | middleware                                                                                      |
 | `duplicate_product`       | 409  | Il censimento trova un prodotto già presente (indice unico su `barcode`)                                       | middleware                                                                                      |
 | `rate_limited`            | 429  | Troppi tentativi. Lo emette **nginx** per indirizzo e il backend **per obiettivo**: oggi solo `login`, per email, con `Retry-After`. `requestPasswordReset` ha il suo limite ma non lo fa vedere (resta `202`). | **whitelist** su `login` — il form lo mostra sotto i campi e rispetta `Retry-After`; altrove middleware |
@@ -107,6 +108,11 @@ decide un agente.
 | DELETE | `/api/me/history/{entryId}`                      | `deleteHistoryEntry`        | `me`          | autenticato        |
 | GET    | `/api/me/preferences`                            | `getDietaryPreferences`     | `me`          | autenticato        |
 | PUT    | `/api/me/preferences`                            | `updateDietaryPreferences`  | `me`          | autenticato        |
+| GET    | `/api/pets`                                      | `listPets`                  | `pets`        | autenticato        |
+| POST   | `/api/pets`                                      | `createPet`                 | `pets`        | autenticato        |
+| GET    | `/api/pets/{petId}`                              | `getPet`                    | `pets`        | autenticato        |
+| PUT    | `/api/pets/{petId}`                              | `updatePet`                 | `pets`        | autenticato        |
+| DELETE | `/api/pets/{petId}`                              | `deletePet`                 | `pets`        | autenticato        |
 
 **Chi può chiamare cosa**, e perché:
 

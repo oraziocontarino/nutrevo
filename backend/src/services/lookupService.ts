@@ -94,6 +94,15 @@ export interface LookupServiceOptions {
   readonly discovery: ProductDiscovery;
   readonly taskRunner: TaskRunner;
   readonly lookups: LookupConfig;
+  /**
+   * Where the service says what happened: the step the catalogue answered at, the
+   * AI search that broke, and how every lookup was settled. Never a key and never a
+   * URL with one in it; a barcode is fine, it is printed on the box.
+   */
+  readonly log?: (
+    message: string,
+    detail?: Readonly<Record<string, unknown>>,
+  ) => void;
 }
 
 /** Everything the routes of the `lookups` tag do. */
@@ -172,6 +181,29 @@ export function createLookupService(
   options: LookupServiceOptions,
 ): LookupService {
   const { repositories, ai, discovery, taskRunner } = options;
+  const log = options.log ?? (() => undefined);
+
+  /**
+   * Settles a lookup as «we did not find it», and says so in the log.
+   *
+   * One place, so that every road to `not_found` leaves the same line: which reason,
+   * and for which barcode. Without it a «non l'abbiamo trovato» is only readable by
+   * opening Mongo.
+   */
+  async function settleNotFound(
+    lookupId: string,
+    request: CreateLookupRequest,
+    reason: LookupNotFoundReason,
+  ): Promise<void> {
+    await repositories.lookups.settle(lookupId, {
+      status: "not_found",
+      notFoundReason: reason,
+    });
+    log("lookup settled: not_found", {
+      reason,
+      ...(request.barcode === undefined ? {} : { barcode: request.barcode }),
+    });
+  }
 
   /** When a lookup opened now would be dropped. */
   function expiryFrom(now: Date): Date {
@@ -453,11 +485,16 @@ export function createLookupService(
       // decisions about a brand (CLAUDE.md, «Non dire mai all'utente una cosa che
       // non è successa»).
       if (known.kind === "retired") {
-        await repositories.lookups.settle(lookupId, {
-          status: "not_found",
-          notFoundReason: "no_match",
-        });
+        await settleNotFound(lookupId, request, "no_match");
         return;
+      }
+
+      if (known.kind === "miss") {
+        log("step 2: the catalogue did not know it", {
+          ...(request.barcode === undefined
+            ? {}
+            : { barcode: request.barcode }),
+        });
       }
 
       // Step 6, read first. A barcode we already came up empty on is answered
@@ -467,10 +504,7 @@ export function createLookupService(
         request.barcode !== undefined &&
         (await discovery.isKnownMiss(request.barcode))
       ) {
-        await repositories.lookups.settle(lookupId, {
-          status: "not_found",
-          notFoundReason: "no_match",
-        });
+        await settleNotFound(lookupId, request, "no_match");
         return;
       }
 
@@ -487,10 +521,7 @@ export function createLookupService(
         // it was.
         if (registration.kind === "refused") {
           await rememberMissOf(request);
-          await repositories.lookups.settle(lookupId, {
-            status: "not_found",
-            notFoundReason: registration.reason,
-          });
+          await settleNotFound(lookupId, request, registration.reason);
           return;
         }
 
@@ -499,32 +530,54 @@ export function createLookupService(
           productId: registration.resolved.product.id,
           evaluationId: registration.resolved.evaluation.id,
         });
+        log("lookup settled: resolved", {});
         return;
       }
 
-      const candidates = await ai.searchProduct(request);
+      // The AI search is the last resort, and a last resort that breaks has not
+      // found anything: the person is owed «non l'abbiamo trovato», not a report on
+      // which of our suppliers answered nonsense. The reason goes in the log, where
+      // someone who can act on it will read it.
+      let candidates: ProductCandidate[];
+      try {
+        candidates = await ai.searchProduct(request);
+      } catch (error) {
+        const reason = failureReasonOf(error);
+        log("the AI search failed, so nothing was found", { reason });
+        // A fault is not knowledge: only a clean «nothing» is remembered as a hole.
+        if (reason !== "ai_unavailable") {
+          await rememberMissOf(request);
+        }
+        await settleNotFound(lookupId, request, "no_match");
+        return;
+      }
 
       if (candidates.length === 0) {
         // Step 6, written. Nothing anywhere: remember it, so the next scan of the
         // same box is free.
         await rememberMissOf(request);
-        await repositories.lookups.settle(lookupId, {
-          status: "not_found",
-          notFoundReason: "no_match",
-        });
+        await settleNotFound(lookupId, request, "no_match");
         return;
       }
 
       const only = candidates.length === 1 ? candidates[0] : undefined;
       if (only !== undefined && only.confidence >= EXACT_MATCH_CONFIDENCE) {
-        const registration = await registerCandidate(only);
+        let extraction: AiExtraction;
+        try {
+          extraction = await ai.extractRecipe(only);
+        } catch (error) {
+          log("the AI could not read the candidate, so nothing was found", {
+            reason: failureReasonOf(error),
+          });
+          await settleNotFound(lookupId, request, "no_match");
+          return;
+        }
+
+        const registration = await register(toNewProduct(extraction));
 
         if (registration.kind === "refused") {
           await rememberMissOf(request);
-          await repositories.lookups.settle(lookupId, {
-            status: "not_found",
-            notFoundReason: registration.reason,
-          });
+          await settleNotFound(lookupId, request, registration.reason);
           return;
         }
 
@@ -533,6 +586,7 @@ export function createLookupService(
           productId: registration.resolved.product.id,
           evaluationId: registration.resolved.evaluation.id,
         });
+        log("lookup settled: resolved", {});
         return;
       }
 
@@ -543,9 +597,11 @@ export function createLookupService(
         candidates: candidates.slice(0, 3),
       });
     } catch (error) {
+      const failureReason = failureReasonOf(error);
+      log("lookup settled: failed", { failureReason });
       await repositories.lookups.settle(lookupId, {
         status: "failed",
-        failureReason: failureReasonOf(error),
+        failureReason,
       });
     }
   }
@@ -695,6 +751,10 @@ export function createLookupService(
 
         // The choice was made and the registration broke: that is `failed` with its
         // reason, never «nothing found». The user picked a product that exists.
+        // Kept as it is on purpose: with the `http` provider `searchProduct` is
+        // always empty, so no candidates are offered and this branch cannot be
+        // reached today. It stays for a provider that really searches, and no
+        // behaviour has been invented for a path nothing exercises.
         return { status: "failed", lookupId, failureReason };
       }
     },

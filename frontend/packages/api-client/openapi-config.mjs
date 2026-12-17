@@ -70,6 +70,7 @@ const ENDPOINTS_BY_TAG = {
     "getDietaryPreferences",
     "updateDietaryPreferences",
   ],
+  pets: ["listPets", "createPet", "getPet", "updatePet", "deletePet"],
 };
 
 // The generator writes files, it does not make folders. Harmless when it is already there.

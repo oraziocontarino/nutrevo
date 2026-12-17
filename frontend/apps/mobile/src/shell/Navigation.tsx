@@ -77,6 +77,7 @@ import { LoginScreen } from "../screens/LoginScreen";
 import { LookupScreen } from "../screens/LookupScreen";
 import { MethodScreen } from "../screens/MethodScreen";
 import { MineScreen } from "../screens/MineScreen";
+import { PetsScreen } from "../screens/PetsScreen";
 import { PreferencesScreen } from "../screens/PreferencesScreen";
 import { ProductScreen } from "../screens/ProductScreen";
 import { ProfileScreen } from "../screens/ProfileScreen";
@@ -419,6 +420,11 @@ export function Navigation() {
           name="Preferences"
           component={PreferencesScreen}
           options={{ title: it.nav.preferences }}
+        />
+        <Stack.Screen
+          name="Pets"
+          component={PetsScreen}
+          options={{ title: it.nav.pets }}
         />
         <Stack.Screen
           name="Admin"

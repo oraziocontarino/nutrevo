@@ -128,6 +128,23 @@ export {
 } from "./me/useDietaryPreferences.js";
 export { useRecordProductView } from "./me/useRecordProductView.js";
 
+/* pets */
+export {
+  usePets,
+  type PetRemoval,
+  type Pets,
+  type PetsOptions,
+  type PetView,
+} from "./pets/usePets.js";
+export {
+  birthDateInMode,
+  birthModeOf,
+  localDateOf,
+  parseWeightInput,
+  weightInputOf,
+  type BirthMode,
+} from "./pets/petInput.js";
+
 /* scan */
 export {
   useBarcodeScan,
@@ -224,8 +241,10 @@ export {
   additiveRiskOf,
   criterionOf,
   lifeStageOf,
+  petIconKeyOf,
   productCategoryOf,
   productFormOf,
+  productTargetOf,
   speciesOf,
 } from "./forms/selectOption.js";
 export { useLoginForm, type LoginFormOptions } from "./forms/useLoginForm.js";
@@ -251,6 +270,7 @@ export {
   useDietaryPreferencesForm,
   type DietaryPreferencesFormOptions,
 } from "./forms/useDietaryPreferencesForm.js";
+export { usePetForm, type PetFormOptions } from "./forms/usePetForm.js";
 export {
   useReviewEditForm,
   type ReviewEditChangeKind,

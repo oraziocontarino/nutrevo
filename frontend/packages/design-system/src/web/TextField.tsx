@@ -14,7 +14,18 @@ export type TextFieldProps = {
   readonly value?: string;
   readonly defaultValue?: string;
   readonly onChange?: (value: string) => void;
-  readonly type?: "text" | "email" | "password" | "tel" | "url";
+  /**
+   * `date` and `month` are the browser's own pickers: they hand back `YYYY-MM-DD` and
+   * `YYYY-MM`, which is what the contracts store, and they are accessible for free.
+   */
+  readonly type?:
+    | "text"
+    | "email"
+    | "password"
+    | "tel"
+    | "url"
+    | "date"
+    | "month";
   readonly placeholder?: string;
   /** Helper text under the control. */
   readonly description?: string;

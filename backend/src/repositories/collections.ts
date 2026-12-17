@@ -29,6 +29,7 @@ export const COLLECTIONS = {
   favorites: "nv_favorites",
   history: "nv_history",
   preferences: "nv_preferences",
+  pets: "nv_pets",
 } as const satisfies Readonly<Record<string, `nv_${string}`>>;
 
 /** The key a collection is known by inside the backend. */

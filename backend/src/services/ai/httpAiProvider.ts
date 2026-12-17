@@ -29,9 +29,7 @@ import { AppError } from "../../plugins/errorHandler.js";
 import {
   AiExtractionSchema,
   AiRationaleResponseSchema,
-  AiSearchResponseSchema,
   parseAiAnswer,
-  toCandidates,
   type AiProvider,
   type AiSearchQuery,
 } from "./aiProvider.js";
@@ -229,31 +227,19 @@ export function createHttpAiProvider(
     model: options.model,
     rationaleSource: "ai",
 
-    async searchProduct(query: AiSearchQuery) {
-      const asked = [
-        query.query === undefined ? null : `name: ${query.query}`,
-        query.barcode === undefined ? null : `barcode: ${query.barcode}`,
-        query.species === undefined ? null : `species: ${query.species}`,
-      ]
-        .filter((line) => line !== null)
-        .join("\n");
-
-      const answer = await chat(
-        "Find the pet food products that match what is asked below. " +
-          'Answer {"candidates":[{"brand","name","species","form","imageUrl","sourceUrl","confidence","matchReason"}]}, ' +
-          "confidence between 0 and 1, sourceUrl an absolute URL, at most 5 candidates, " +
-          "an empty list when nothing matches.\n\n" +
-          asked,
-        "searchProduct",
-      );
-
-      const parsed = parseAiAnswer(
-        AiSearchResponseSchema,
-        "searchProduct",
-        asJson(answer.content, "searchProduct"),
-      );
-
-      return toCandidates(parsed.candidates);
+    /**
+     * Always the empty list, and never a call.
+     *
+     * A chat model with no access to the web cannot search the web: asked to, it
+     * answers URLs it never read and products it never saw (observed against the
+     * real provider: a barcode «found» on a page nobody opened). A candidate made up
+     * is worse than no candidate, so this says «nothing» and leaves the searching to
+     * the chain of `services/discovery/`, which really reads pages and calls the
+     * model once, on the text. The method stays on `AiProvider` for the day a
+     * provider that searches is bought or wired in.
+     */
+    async searchProduct(_query: AiSearchQuery) {
+      return [];
     },
 
     async extractRecipe(candidate: ProductCandidate) {

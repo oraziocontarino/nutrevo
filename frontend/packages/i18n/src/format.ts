@@ -64,3 +64,61 @@ export function rankPosition(position: number): string {
 export function productCount(count: number): string {
   return `${formatInteger(count)} ${it.rankings.productCount}`;
 }
+
+/** What `petAgeOn` answers, as far as the sentence needs it. */
+export interface PetAgeParts {
+  readonly years: number;
+  readonly months: number;
+  readonly precision: "day" | "month" | "year";
+}
+
+function yearsOf(years: number): string {
+  return years === 1 ? "1 anno" : `${formatInteger(years)} anni`;
+}
+
+function monthsOf(months: number): string {
+  return months === 1 ? "1 mese" : `${formatInteger(months)} mesi`;
+}
+
+/**
+ * «6 anni e 9 mesi», «5 mesi», «Circa 3 anni».
+ *
+ * With only the year known the age is a difference of calendar years, so it is said as
+ * an approximation: pretending to count months from a date nobody wrote would be telling
+ * the reader something that did not happen.
+ */
+export function petAgeLabel(age: PetAgeParts): string {
+  if (age.precision === "year") {
+    return age.years === 0 ? "Nato quest'anno" : `Circa ${yearsOf(age.years)}`;
+  }
+  if (age.years === 0) {
+    return age.months === 0 ? "Meno di un mese" : monthsOf(age.months);
+  }
+  return age.months === 0
+    ? yearsOf(age.years)
+    : `${yearsOf(age.years)} e ${monthsOf(age.months)}`;
+}
+
+const birthDay = new Intl.DateTimeFormat("it-IT", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const birthMonth = new Intl.DateTimeFormat("it-IT", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** A birth date as it was written, with the precision it has: «14 maggio 2019», «maggio 2019», «2019». */
+export function petBirthLabel(birthDate: string): string {
+  const [year, month, day] = birthDate.split("-");
+  if (year === undefined || month === undefined) {
+    return birthDate;
+  }
+  const at = new Date(
+    Date.UTC(Number(year), Number(month) - 1, Number(day ?? "1")),
+  );
+  return day === undefined ? birthMonth.format(at) : birthDay.format(at);
+}

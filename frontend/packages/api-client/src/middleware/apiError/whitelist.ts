@@ -66,6 +66,8 @@ export const API_ERROR_WHITELIST: readonly ApiErrorWhitelistEntry[] = [
       "rejectReviewEdit",
       "retireProduct",
       "updateProduct",
+      "createPet",
+      "updatePet",
     ],
     status: 422,
     code: "validation_failed",
@@ -148,6 +150,13 @@ export const API_ERROR_WHITELIST: readonly ApiErrorWhitelistEntry[] = [
     code: "history_entry_not_found",
     reason:
       "La riga di cronologia era già sparita, che è ciò che l'utente ha chiesto: `useHistory` toglie il segno di attesa e la lista si ricarica",
+  },
+  {
+    endpoint: "deletePet",
+    status: 404,
+    code: "pet_not_found",
+    reason:
+      "L'animale era già sparito, che è ciò che l'utente ha chiesto: `usePets` toglie il segno di attesa e l'elenco si ricarica da solo",
   },
   {
     endpoint: ["approveReviewEdit", "rejectReviewEdit"],

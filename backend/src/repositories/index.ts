@@ -44,6 +44,7 @@ import {
   createPasswordResetRepository,
   type PasswordResetRepository,
 } from "./passwordResetRepository.js";
+import { createPetRepository, type PetRepository } from "./petRepository.js";
 import {
   createPreferencesRepository,
   type PreferencesRepository,
@@ -125,6 +126,7 @@ export type {
   NewLookup,
   OwnedLookup,
 } from "./lookupRepository.js";
+export type { NewPet, PetRepository } from "./petRepository.js";
 export type { PreferencesRepository } from "./preferencesRepository.js";
 export { EMPTY_PREFERENCES } from "./preferencesRepository.js";
 export type {
@@ -189,6 +191,8 @@ export interface Repositories {
   readonly favorites: FavoriteRepository;
   readonly history: HistoryRepository;
   readonly preferences: PreferencesRepository;
+  /** The animals of each user's family. Always asked with the owner. */
+  readonly pets: PetRepository;
   readonly aiCalls: AiCallRepository;
 }
 
@@ -212,6 +216,7 @@ export function createRepositories(db: Db): Repositories {
     favorites: createFavoriteRepository(db),
     history: createHistoryRepository(db),
     preferences: createPreferencesRepository(db),
+    pets: createPetRepository(db),
     aiCalls: createAiCallRepository(db),
   };
 }

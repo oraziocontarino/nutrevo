@@ -106,6 +106,7 @@ const destinationsFor = (isAuthenticated: boolean): readonly Destination[] => [
  */
 const ACCOUNT_PATHS: Readonly<Record<string, string>> = {
   profile: paths.profile,
+  pets: paths.pets,
   admin: paths.admin,
   login: paths.login,
   register: paths.register,
@@ -186,6 +187,7 @@ export function AppLayout() {
   const accountItems: readonly MenuItemSpec[] = isAuthenticated
     ? [
         { key: "profile", label: it.nav.profile, icon: "user" },
+        { key: "pets", label: it.nav.pets, icon: "heart" },
         ...adminItems,
         {
           key: "logout",

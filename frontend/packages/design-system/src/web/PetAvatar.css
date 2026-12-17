@@ -1,0 +1,39 @@
+/* PetAvatar — a silhouette on a disc. The outline is what must read; the coat is colour. */
+
+.nv-PetAvatar {
+  flex: none;
+  display: inline-block;
+}
+
+.nv-PetAvatar--sm {
+  width: var(--nv-control-size-sm);
+  height: var(--nv-control-size-sm);
+}
+
+.nv-PetAvatar--md {
+  width: var(--nv-control-size-md);
+  height: var(--nv-control-size-md);
+}
+
+.nv-PetAvatar--lg {
+  width: var(--nv-control-size-lg);
+  height: var(--nv-control-size-lg);
+}
+
+.nv-PetAvatar-disc {
+  fill: var(--nv-color-pet-disc);
+}
+
+.nv-PetAvatar-coat {
+  stroke: var(--nv-color-pet-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.nv-PetAvatar-mark {
+  fill: none;
+  stroke: var(--nv-color-pet-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

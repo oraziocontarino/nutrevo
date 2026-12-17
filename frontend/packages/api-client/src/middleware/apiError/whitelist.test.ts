@@ -122,6 +122,8 @@ describe("the entries the project really has", () => {
     "submitReviewEdit",
     "createLookup",
     "updateDietaryPreferences",
+    "createPet",
+    "updatePet",
   ])("lets the form of %s place its own 422 issues", (endpoint) => {
     expect(
       isWhitelisted(
@@ -268,6 +270,28 @@ describe("the entries the project really has", () => {
         }),
       ),
     ).toBe(true);
+  });
+
+  it("keeps quiet about a pet that was already gone, and about nothing else of the pets", () => {
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "deletePet",
+          status: 404,
+          code: "pet_not_found",
+        }),
+      ),
+    ).toBe(true);
+    // Editing a pet that is gone is a real surprise: the middleware says so.
+    expect(
+      isWhitelisted(
+        httpError({
+          endpoint: "updatePet",
+          status: 404,
+          code: "pet_not_found",
+        }),
+      ),
+    ).toBe(false);
   });
 
   it("does not stretch the deleted history entry", () => {

@@ -44,6 +44,13 @@ export function ProfileScreen() {
       <ul className="nvw-Profile-list">
         {isAuthenticated ? (
           <li className="nvw-Profile-item">
+            <Link className="nvw-Profile-link" to={paths.pets}>
+              {it.nav.pets}
+            </Link>
+          </li>
+        ) : null}
+        {isAuthenticated ? (
+          <li className="nvw-Profile-item">
             <Link className="nvw-Profile-link" to={paths.preferences}>
               {it.nav.preferences}
             </Link>

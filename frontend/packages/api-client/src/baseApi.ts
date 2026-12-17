@@ -239,6 +239,7 @@ export const baseApi = createApi({
     "Favorite",
     "History",
     "DietaryPreferences",
+    "Pet",
   ],
   endpoints: () => ({}),
 });

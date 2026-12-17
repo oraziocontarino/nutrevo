@@ -158,6 +158,16 @@ import {
   UpdateProductReportStatusRequestSchema,
 } from "./schemas/productReport.js";
 import {
+  CreatePetRequestSchema,
+  ListPetsResponseSchema,
+  PetCoatColorSchema,
+  PetIconKeySchema,
+  PetIconSchema,
+  PetPathParamsSchema,
+  PetSchema,
+  UpdatePetRequestSchema,
+} from "./schemas/pet.js";
+import {
   ProductChangeActionSchema,
   ProductChangeSchema,
   ProductEditSchema,
@@ -200,6 +210,10 @@ export const API_TAGS = [
   {
     name: "me",
     description: "Favourites, history and dietary preferences of the user",
+  },
+  {
+    name: "pets",
+    description: "The animals of the user's family",
   },
 ] as const;
 
@@ -450,6 +464,14 @@ registry.register("RankingQuery", RankingQuerySchema);
 registry.register("Favorite", FavoriteSchema);
 registry.register("ListFavoritesResponse", ListFavoritesResponseSchema);
 registry.register("FavoritePathParams", FavoritePathParamsSchema);
+registry.register("PetIconKey", PetIconKeySchema);
+registry.register("PetCoatColor", PetCoatColorSchema);
+registry.register("PetIcon", PetIconSchema);
+registry.register("Pet", PetSchema);
+registry.register("ListPetsResponse", ListPetsResponseSchema);
+registry.register("CreatePetRequest", CreatePetRequestSchema);
+registry.register("UpdatePetRequest", UpdatePetRequestSchema);
+registry.register("PetPathParams", PetPathParamsSchema);
 registry.register("HistorySource", HistorySourceSchema);
 registry.register("HistoryEntry", HistoryEntrySchema);
 registry.register("ListHistoryResponse", ListHistoryResponseSchema);
@@ -1338,6 +1360,107 @@ registry.registerPath({
     200: json("The preferences as they are now", DietaryPreferencesSchema),
     401: notAuthenticated,
     422: invalidBody,
+    500: unexpected,
+  },
+});
+
+/* ---------------------------------------------------------------------- pets */
+
+const petMissing = problem(
+  "pet_not_found",
+  "No pet with this identifier among the user's own: somebody else's reads exactly like one that does not exist",
+);
+
+registry.registerPath({
+  method: "get",
+  path: "/api/pets",
+  operationId: "listPets",
+  tags: ["pets"],
+  summary: "The animals of the user's family",
+  security: authenticated,
+  responses: {
+    200: json("Every pet of the user, oldest first", ListPetsResponseSchema),
+    401: notAuthenticated,
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/pets",
+  operationId: "createPet",
+  tags: ["pets"],
+  summary: "Add an animal to the family",
+  security: authenticated,
+  request: {
+    body: {
+      description: "The pet to add",
+      required: true,
+      content: { "application/json": { schema: CreatePetRequestSchema } },
+    },
+  },
+  responses: {
+    201: json("The pet that was added", PetSchema),
+    401: notAuthenticated,
+    422: invalidBody,
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/pets/{petId}",
+  operationId: "getPet",
+  tags: ["pets"],
+  summary: "One animal of the family",
+  security: authenticated,
+  request: { params: PetPathParamsSchema },
+  responses: {
+    200: json("The pet", PetSchema),
+    401: notAuthenticated,
+    404: petMissing,
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/api/pets/{petId}",
+  operationId: "updatePet",
+  tags: ["pets"],
+  summary: "Change an animal of the family",
+  description:
+    "The whole pet is replaced: what the body leaves out is not kept.",
+  security: authenticated,
+  request: {
+    params: PetPathParamsSchema,
+    body: {
+      description: "The pet as it should be from now on",
+      required: true,
+      content: { "application/json": { schema: UpdatePetRequestSchema } },
+    },
+  },
+  responses: {
+    200: json("The pet as it is now", PetSchema),
+    401: notAuthenticated,
+    404: petMissing,
+    422: invalidBody,
+    500: unexpected,
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/pets/{petId}",
+  operationId: "deletePet",
+  tags: ["pets"],
+  summary: "Take an animal out of the family",
+  security: authenticated,
+  request: { params: PetPathParamsSchema },
+  responses: {
+    204: { description: "The pet is gone" },
+    401: notAuthenticated,
+    404: petMissing,
     500: unexpected,
   },
 });

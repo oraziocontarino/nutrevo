@@ -37,6 +37,7 @@ import { authRoutes } from "./auth.js";
 import { healthRoutes } from "./health.js";
 import { lookupRoutes } from "./lookups.js";
 import { meRoutes } from "./me.js";
+import { petRoutes } from "./pets.js";
 import { productReportRoutes } from "./productReports.js";
 import { productRoutes } from "./products.js";
 import { rankingRoutes } from "./rankings.js";
@@ -51,7 +52,7 @@ const A_BAD_ID = "not-an-id";
 const A_BAD_BODY = { trespassing: true };
 
 /** The document describes this many operations; none may be skipped in silence. */
-const TOTAL_OPERATIONS = 38;
+const TOTAL_OPERATIONS = 43;
 
 /**
  * The two operations that declare a `401` and are nevertheless **open**, with the
@@ -139,6 +140,7 @@ async function readDeclarations(): Promise<
   await app.register(adminRoutes);
   await app.register(rankingRoutes);
   await app.register(meRoutes);
+  await app.register(petRoutes);
   await app.ready();
   await app.close();
 
@@ -219,7 +221,7 @@ describe("the protected surface, enumerated from the contract", () => {
     expect(isProtected).toEqual(shouldBeProtected);
     // Twenty-two the day this was written, and the number is here so that a change
     // that emptied both sets at once could not pass by testing nothing.
-    expect(isProtected).toHaveLength(22);
+    expect(isProtected).toHaveLength(27);
   });
 
   it("declares a 401 in the document for everything it protects", () => {

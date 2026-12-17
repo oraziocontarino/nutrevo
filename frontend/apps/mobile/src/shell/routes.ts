@@ -67,6 +67,8 @@ export type RootStackParamList = {
   Login: undefined;
   Register: undefined;
   Preferences: undefined;
+  // The animals of the family: private, entered from «Profilo».
+  Pets: undefined;
   Admin: undefined;
   AdminProduct: { productId: string };
 };

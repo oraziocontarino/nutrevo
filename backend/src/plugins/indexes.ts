@@ -252,6 +252,12 @@ export const INDEX_DECLARATIONS: readonly IndexDeclaration[] = [
     why: "The history is read newest first, for one user at a time.",
   },
   {
+    collection: COLLECTIONS.pets,
+    name: "nv_pets_user_created",
+    key: { userId: 1, createdAt: 1 },
+    why: "The family is read for one user at a time, the oldest member first.",
+  },
+  {
     collection: COLLECTIONS.preferences,
     name: "nv_preferences_user_unique",
     key: { userId: 1 },

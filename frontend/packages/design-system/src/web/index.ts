@@ -76,6 +76,17 @@ export { TextField, type TextFieldProps } from "./TextField";
  */
 export { AppBar, type AppBarProps } from "./AppBar";
 export { Avatar, type AvatarProps } from "./Avatar";
+export { PetAvatar, type PetAvatarProps } from "./PetAvatar";
+export {
+  PetCard,
+  type PetCardAction,
+  type PetCardProps,
+} from "./PetCard";
+export {
+  PetIconPicker,
+  type PetIconOption,
+  type PetIconPickerProps,
+} from "./PetIconPicker";
 export { ChipGroup, type ChipGroupProps } from "./ChipGroup";
 export {
   Divider,

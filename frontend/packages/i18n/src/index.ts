@@ -31,6 +31,8 @@ export {
 } from "./numbers.js";
 export {
   formatMeasurement,
+  petAgeLabel,
+  petBirthLabel,
   productCount,
   productTitle,
   rankPosition,
@@ -44,6 +46,8 @@ export {
   LIFE_STAGE_ITEMS,
   PRODUCT_CATEGORY_ITEMS,
   PRODUCT_FORM_ITEMS,
+  PET_COAT_COLOR_ITEMS,
+  PET_ICON_ITEMS,
   PRODUCT_TARGET_ITEMS,
   SPECIES_ITEMS,
   type OptionItem,
@@ -67,6 +71,7 @@ export {
   productTargets,
   species,
 } from "./lexicon/product.js";
+export { petCoatColors, petIcons } from "./lexicon/pets.js";
 export {
   additiveCategories,
   additiveDescriptions,

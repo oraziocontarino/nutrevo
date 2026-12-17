@@ -32,6 +32,20 @@ export type StatusColors = {
   readonly text: string;
 };
 
+/** The coat colours of a pet's drawing, named as the contract names them. */
+export type PetCoat = "black" | "white" | "grey" | "brown" | "ginger" | "cream";
+
+/**
+ * What a pet's drawing is painted with. `coat` is the fill, never measured: the
+ * outline (`ink`) over the `disc` is what must read at 3:1, and the name of the animal
+ * is always written beside the drawing.
+ */
+export type PetColors = {
+  readonly disc: string;
+  readonly ink: string;
+  readonly coat: Readonly<Record<PetCoat, string>>;
+};
+
 export type ThemeColors = {
   /** The page background. */
   readonly surface: string;
@@ -85,6 +99,8 @@ export type ThemeColors = {
   readonly grade: Readonly<Record<GradeKey, string>>;
   /** The quiet tones of a status message: surface, border and text per tone. */
   readonly status: Readonly<Record<StatusTone, StatusColors>>;
+  /** The drawing of a pet: the disc behind it, its outline and the coat colours. */
+  readonly pet: PetColors;
 };
 
 export const lightColors: ThemeColors = {
@@ -131,6 +147,18 @@ export const lightColors: ThemeColors = {
     warning: { surface: "#fbf0dc", border: "#8a5a00", text: "#6e4700" },
     danger: { surface: "#fbeceb", border: "#b3261e", text: "#8f1e17" },
   },
+  pet: {
+    disc: "#dfe8e3",
+    ink: "#16211c",
+    coat: {
+      black: "#2b2f2d",
+      white: "#ffffff",
+      grey: "#9aa5a0",
+      brown: "#8a5a36",
+      ginger: "#e08a2e",
+      cream: "#f1e2bf",
+    },
+  },
 };
 
 export const darkColors: ThemeColors = {
@@ -176,6 +204,18 @@ export const darkColors: ThemeColors = {
     success: { surface: "#13251c", border: "#5fd29a", text: "#8fe2b8" },
     warning: { surface: "#27200f", border: "#e5b35c", text: "#efcb8e" },
     danger: { surface: "#2a1715", border: "#ff8e82", text: "#ffb0a6" },
+  },
+  pet: {
+    disc: "#2a3531",
+    ink: "#e8efeb",
+    coat: {
+      black: "#1c211f",
+      white: "#f4f6f5",
+      grey: "#8b9791",
+      brown: "#8a5a36",
+      ginger: "#e08a2e",
+      cream: "#e6d5ad",
+    },
   },
 };
 

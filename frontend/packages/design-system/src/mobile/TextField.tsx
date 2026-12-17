@@ -20,7 +20,12 @@ import { fieldStyles } from "./fieldStyles";
 import { FormField } from "./FormField";
 import { useTheme } from "./themeContext";
 
-export type TextFieldType = "text" | "email" | "password" | "tel" | "url";
+/**
+ * `date` and `month` are pickers on the web; here they are a numeric keyboard, and the
+ * person types `YYYY-MM-DD` or `YYYY-MM` — the placeholder says so.
+ */
+export type TextFieldType =
+  "text" | "email" | "password" | "tel" | "url" | "date" | "month";
 
 export type TextFieldProps = {
   readonly label: string;
@@ -47,6 +52,8 @@ const KEYBOARDS: Readonly<Record<TextFieldType, KeyboardTypeOptions>> = {
   password: "default",
   tel: "phone-pad",
   url: "url",
+  date: "numbers-and-punctuation",
+  month: "numbers-and-punctuation",
 };
 
 export function TextField({

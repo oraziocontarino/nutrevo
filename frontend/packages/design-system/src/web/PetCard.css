@@ -1,0 +1,59 @@
+/* PetCard — a raised row: drawing, text, actions. It folds onto two lines when narrow. */
+
+.nv-PetCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nv-space-md);
+  box-sizing: border-box;
+  padding: var(--nv-space-md) var(--nv-space-lg);
+  border: var(--nv-border-width-hairline) solid var(--nv-color-border);
+  border-radius: var(--nv-radius-lg);
+  background-color: var(--nv-color-surface-raised);
+  box-shadow: var(--nv-shadow-sm);
+  color: var(--nv-color-text);
+  font-family: var(--nv-type-family-sans);
+}
+
+.nv-PetCard-body {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: var(--nv-space-xxs);
+  min-width: 0;
+}
+
+.nv-PetCard-name {
+  margin: 0;
+  font-size: var(--nv-type-size-lg);
+  font-weight: var(--nv-type-weight-semibold);
+}
+
+.nv-PetCard-details,
+.nv-PetCard-none {
+  margin: 0;
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-sm);
+}
+
+.nv-PetCard-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nv-space-xs);
+  margin: var(--nv-space-xs) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nv-PetCard-target {
+  padding: var(--nv-space-xxs) var(--nv-space-md);
+  border: var(--nv-border-width-hairline) solid var(--nv-color-border-strong);
+  border-radius: var(--nv-radius-pill);
+  background-color: var(--nv-color-surface-sunken);
+  font-size: var(--nv-type-size-sm);
+}
+
+.nv-PetCard-actions {
+  display: flex;
+  gap: var(--nv-space-sm);
+}

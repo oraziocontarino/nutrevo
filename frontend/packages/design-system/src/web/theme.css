@@ -106,6 +106,14 @@
   --nv-color-status-danger-surface: #fbeceb;
   --nv-color-status-danger-border: #b3261e;
   --nv-color-status-danger-text: #8f1e17;
+  --nv-color-pet-disc: #dfe8e3;
+  --nv-color-pet-ink: #16211c;
+  --nv-color-pet-coat-black: #2b2f2d;
+  --nv-color-pet-coat-white: #ffffff;
+  --nv-color-pet-coat-grey: #9aa5a0;
+  --nv-color-pet-coat-brown: #8a5a36;
+  --nv-color-pet-coat-ginger: #e08a2e;
+  --nv-color-pet-coat-cream: #f1e2bf;
 }
 
 [data-theme="dark"] {
@@ -147,4 +155,12 @@
   --nv-color-status-danger-surface: #2a1715;
   --nv-color-status-danger-border: #ff8e82;
   --nv-color-status-danger-text: #ffb0a6;
+  --nv-color-pet-disc: #2a3531;
+  --nv-color-pet-ink: #e8efeb;
+  --nv-color-pet-coat-black: #1c211f;
+  --nv-color-pet-coat-white: #f4f6f5;
+  --nv-color-pet-coat-grey: #8b9791;
+  --nv-color-pet-coat-brown: #8a5a36;
+  --nv-color-pet-coat-ginger: #e08a2e;
+  --nv-color-pet-coat-cream: #e6d5ad;
 }

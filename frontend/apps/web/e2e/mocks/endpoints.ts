@@ -25,6 +25,8 @@ import {
   HistoryEntrySchema,
   ListAlternativesResponseSchema,
   ListFavoritesResponseSchema,
+  ListPetsResponseSchema,
+  PetSchema,
   ListHistoryResponseSchema,
   ListProductsResponseSchema,
   ListRankingCategoriesResponseSchema,
@@ -50,6 +52,7 @@ import {
   type LookupResult,
   type OAuthProvider,
   type OAuthStart,
+  type Pet,
   type AdminProductReport,
   type Problem,
   type Product,
@@ -69,6 +72,7 @@ import {
   emptyDietaryPreferences,
 } from "./factories/me";
 import { aProblem, ProblemResponseSchema } from "./factories/problem";
+import { aPet } from "./factories/pets";
 import { aProduct } from "./factories/product";
 import { aReviewEdit } from "./factories/reviewEdit";
 import {
@@ -981,6 +985,65 @@ export function favoritesMocks(favorite: Favorite = aFavorite()): AnyMock[] {
   };
 
   return [list, add, remove];
+}
+
+/**
+ * The family of the user, as one little store the four operations share.
+ *
+ * The same shape and the same reason as `favoritesMocks`: a `MockType` cannot read
+ * the identifier out of the URL nor the body out of the request, so the three writes
+ * answer with the pet the test hands over — what the form really sent is read in the
+ * test, off the request — and the list answers from what was last written.
+ * `family` starts empty unless the test says otherwise, which is what the first visit
+ * of a new account looks like.
+ */
+export function petsMocks(
+  answersOf: { created?: Pet; updated?: Pet; family?: readonly Pet[] } = {},
+): AnyMock[] {
+  let family: Pet[] = [...(answersOf.family ?? [])];
+
+  const list = answers("GET", "/api/pets", ListPetsResponseSchema, () => ({
+    items: [...family],
+  }));
+
+  const create: SchemaAwareMock<Pet> = {
+    method: "POST",
+    matchUrl: "/api/pets",
+    priority: PRIORITY.BASE,
+    status: () => Promise.resolve(201),
+    buildResponseBody: () => {
+      const pet = answersOf.created ?? aPet();
+      family = [...family, pet];
+      return Promise.resolve(pet);
+    },
+    responseSchema: PetSchema,
+  };
+
+  const update: SchemaAwareMock<Pet> = {
+    method: "PUT",
+    matchUrl: "/api/pets/:petId",
+    priority: PRIORITY.BASE,
+    status: () => Promise.resolve(200),
+    buildResponseBody: () => {
+      const pet = answersOf.updated ?? aPet();
+      family = family.map((member) => (member.id === pet.id ? pet : member));
+      return Promise.resolve(pet);
+    },
+    responseSchema: PetSchema,
+  };
+
+  const remove: SchemaAwareMock<undefined> = {
+    method: "DELETE",
+    matchUrl: "/api/pets/:petId",
+    priority: PRIORITY.BASE,
+    status: () => Promise.resolve(204),
+    buildResponseBody: () => {
+      family = [];
+      return Promise.resolve(undefined);
+    },
+  };
+
+  return [list, create, update, remove];
 }
 
 export function listHistoryMock(

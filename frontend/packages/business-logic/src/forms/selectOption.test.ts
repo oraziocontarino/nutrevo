@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   AdditiveRiskSchema,
   LifeStageSchema,
+  PetIconKeySchema,
+  ProductTargetSchema,
   ScoreCriterionSchema,
   SpeciesSchema,
 } from "@nutrevo/contracts";
@@ -9,6 +11,8 @@ import {
   additiveRiskOf,
   criterionOf,
   lifeStageOf,
+  petIconKeyOf,
+  productTargetOf,
   speciesOf,
 } from "./selectOption.js";
 
@@ -26,6 +30,18 @@ describe("selectOption", () => {
     for (const value of AdditiveRiskSchema.options) {
       expect(additiveRiskOf(value)).toBe(value);
     }
+  });
+
+  it("riconosce le esigenze e i disegni degli animali", () => {
+    for (const value of ProductTargetSchema.options) {
+      expect(productTargetOf(value)).toBe(value);
+    }
+    for (const value of PetIconKeySchema.options) {
+      expect(petIconKeyOf(value)).toBe(value);
+    }
+    expect(productTargetOf("vegano")).toBeUndefined();
+    expect(petIconKeyOf("drago_1")).toBeUndefined();
+    expect(petIconKeyOf(null)).toBeUndefined();
   });
 
   it("scarta ciò che il contratto non conosce", () => {

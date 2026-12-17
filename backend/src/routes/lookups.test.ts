@@ -183,7 +183,7 @@ describe("createLookup: what the AI finds", () => {
     expect(LookupResultSchema.parse(response.json()).status).toBe("not_found");
   });
 
-  it("answers ai_unavailable when the provider cannot be reached", async () => {
+  it("answers not_found, and not a fault, when the provider cannot be reached", async () => {
     const caller = await signIn(harness.app);
 
     const response = await harness.app.inject({
@@ -193,13 +193,18 @@ describe("createLookup: what the AI finds", () => {
       payload: { query: FAKE_UNAVAILABLE_QUERY },
     });
 
-    expect(response.statusCode).toBe(503);
-    expect(ProblemSchema.parse(response.json()).code).toBe("ai_unavailable");
+    // The person asked for a product we could not find: that is what they are told.
+    // Which of our suppliers was down is for the log, and for the ledger.
+    expect(response.statusCode).toBe(201);
+    expect(LookupResultSchema.parse(response.json())).toMatchObject({
+      status: "not_found",
+      reason: "no_match",
+    });
   });
 });
 
 describe("an AI answer that does not pass its schema", () => {
-  it("is thrown away as ai_invalid_response and leaves the database clean", async () => {
+  it("is thrown away, ends not_found and leaves the database clean", async () => {
     const caller = await signIn(harness.app);
 
     const response = await harness.app.inject({
@@ -209,10 +214,11 @@ describe("an AI answer that does not pass its schema", () => {
       payload: { query: FAKE_INVALID_ANSWER_QUERY },
     });
 
-    expect(response.statusCode).toBe(502);
-    expect(ProblemSchema.parse(response.json()).code).toBe(
-      "ai_invalid_response",
-    );
+    expect(response.statusCode).toBe(201);
+    expect(LookupResultSchema.parse(response.json())).toMatchObject({
+      status: "not_found",
+      reason: "no_match",
+    });
 
     // Nothing of a malformed answer reaches the catalogue.
     expect(await harness.app.repositories.products.count()).toBe(0);
@@ -226,10 +232,9 @@ describe("an AI answer that does not pass its schema", () => {
     ).toBe(true);
   });
 
-  it("tells a search that found nothing apart from one that gave up", async () => {
-    // The two share one `LookupResult` on the way out of `getLookup`, which is why
-    // the stored rows must not share a status: `not_found` is an answer, `failed`
-    // is a failure with a reason on it.
+  it("ends the search that found nothing and the one whose AI answered nonsense in the same way", async () => {
+    // Both are «non l'abbiamo trovato» to the person. The difference — a clean
+    // nothing, or a supplier that broke — lives in the ledger and in the log.
     const caller = await signIn(harness.app);
 
     const empty = await harness.app.inject({
@@ -246,7 +251,7 @@ describe("an AI answer that does not pass its schema", () => {
       headers: caller.headers,
       payload: { query: FAKE_INVALID_ANSWER_QUERY },
     });
-    expect(broken.statusCode).toBe(502);
+    expect(broken.statusCode).toBe(201);
 
     const rows = await harness.mongo.db
       .collection("nv_lookups")
@@ -256,10 +261,9 @@ describe("an AI answer that does not pass its schema", () => {
 
     expect(rows.map((row) => row["status"])).toStrictEqual([
       "not_found",
-      "failed",
+      "not_found",
     ]);
-    expect(rows[0]?.["failureReason"]).toBeUndefined();
-    expect(rows[1]?.["failureReason"]).toBe("ai_invalid_response");
+    expect(rows[1]?.["failureReason"]).toBeUndefined();
   });
 });
 

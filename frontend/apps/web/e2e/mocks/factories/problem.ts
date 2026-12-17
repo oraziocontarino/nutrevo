@@ -32,6 +32,7 @@ const TITLES: Readonly<Partial<Record<ProblemCode, string>>> = {
   ranking_not_found: "Ranking not found",
   favorite_already_exists: "Already a favourite",
   history_entry_not_found: "History entry not found",
+  pet_not_found: "Pet not found",
   conflict: "Conflict",
   duplicate_product: "Duplicate product",
   rate_limited: "Too many requests",

@@ -150,6 +150,21 @@ export function searchQueryOf(
   return null;
 }
 
+/**
+ * A page as the log may name it: host and path, never the query string.
+ *
+ * A search engine hands back links with whatever tracking the page owner appended,
+ * and a log is read by people who were never meant to see it.
+ */
+function pageOf(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return "(unreadable address)";
+  }
+}
+
 /** Builds the chain. */
 export function createProductDiscovery(
   options: ProductDiscoveryOptions,
@@ -177,12 +192,14 @@ export function createProductDiscovery(
       CachedEmptySchema.safeParse(candidate).success ? true : null,
     );
     if (empty === true) {
+      log("step 3: Open Pet Food Facts had nothing (remembered)", { barcode });
       return null;
     }
 
     const product = await openPetFoodFacts.byBarcode(barcode);
     if (product === null) {
       await writeCached(cache, key, { empty: true }, EXTERNAL_TTL_SECONDS);
+      log("step 3: Open Pet Food Facts had nothing", { barcode });
       return null;
     }
 
@@ -203,7 +220,13 @@ export function createProductDiscovery(
     });
 
     if (cached !== null) {
-      return "empty" in cached ? null : cached;
+      if ("empty" in cached) {
+        log("step 4: the directory did not know the barcode (remembered)", {
+          barcode,
+        });
+        return null;
+      }
+      return cached;
     }
 
     const name = await barcodeDirectory.byBarcode(barcode);
@@ -216,6 +239,8 @@ export function createProductDiscovery(
 
     if (name !== null) {
       log("step 4: the directory named the barcode", { barcode });
+    } else {
+      log("step 4: the directory did not know the barcode", { barcode });
     }
 
     return name;
@@ -228,6 +253,10 @@ export function createProductDiscovery(
     // Switched off is switched off, and it is **silent**. Nobody who scanned a box
     // should read an error about a search this deployment never configured.
     if (search === null || extractor === null) {
+      log("step 5: switched off", {
+        search: search !== null,
+        model: extractor !== null,
+      });
       return null;
     }
 
@@ -235,10 +264,14 @@ export function createProductDiscovery(
       request.barcode === undefined ? null : await nameOf(request.barcode);
     const query = searchQueryOf(request, name);
     if (query === null) {
+      log("step 5: nothing to search for", {});
       return null;
     }
 
     const hits = await search.search(query, MAX_SEARCH_RESULTS);
+    if (hits.length === 0) {
+      log("step 5: the search found no page", { search: search.name });
+    }
     let read = 0;
 
     for (const hit of hits) {
@@ -266,7 +299,7 @@ export function createProductDiscovery(
         // No composition anywhere on this page. **The model is not called**: a call
         // that cannot succeed is pure cost.
         log("step 5: no composition on the page, not calling the model", {
-          url: hit.url,
+          url: pageOf(hit.url),
         });
         continue;
       }
@@ -279,7 +312,7 @@ export function createProductDiscovery(
       const evidence = petFoodPageEvidence(text);
       if (!evidence.looksLikePetFood) {
         log("step 5: the page is not about pet food, not calling the model", {
-          url: hit.url,
+          url: pageOf(hit.url),
           matched: evidence.matched,
         });
         continue;
@@ -292,9 +325,20 @@ export function createProductDiscovery(
       });
 
       if (product !== null) {
-        log("step 5: the model read the label", { url: hit.url });
+        log("step 5: the model read the label", { url: pageOf(hit.url) });
         return product;
       }
+
+      log("step 5: the model did not give a product for the page", {
+        url: pageOf(hit.url),
+      });
+    }
+
+    if (hits.length > 0) {
+      log("step 5: no page gave a product", {
+        hits: hits.length,
+        pagesRead: read,
+      });
     }
 
     return null;

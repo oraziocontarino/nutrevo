@@ -14,14 +14,18 @@
 import {
   AdditiveRiskSchema,
   LifeStageSchema,
+  PetIconKeySchema,
   ProductCategorySchema,
   ProductFormSchema,
+  ProductTargetSchema,
   ScoreCriterionSchema,
   SpeciesSchema,
   type AdditiveRisk,
   type LifeStage,
+  type PetIconKey,
   type ProductCategory,
   type ProductForm,
+  type ProductTarget,
   type ScoreCriterion,
   type Species,
 } from "@nutrevo/contracts";
@@ -60,5 +64,18 @@ export function productCategoryOf(
 
 export function additiveRiskOf(value: string | null): AdditiveRisk | undefined {
   const parsed = AdditiveRiskSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** The conditions of a pet are the catalogue's own `targets`: one list, two uses. */
+export function productTargetOf(
+  value: string | null,
+): ProductTarget | undefined {
+  const parsed = ProductTargetSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+export function petIconKeyOf(value: string | null): PetIconKey | undefined {
+  const parsed = PetIconKeySchema.safeParse(value);
   return parsed.success ? parsed.data : undefined;
 }

@@ -16,6 +16,8 @@ export {
   darkColors,
   lightColors,
   type GradeKey,
+  type PetColors,
+  type PetCoat,
   type Level,
   type StatusColors,
   type StatusTone,
@@ -121,3 +123,15 @@ export const themes: Readonly<Record<ThemeName, Theme>> = {
   light: lightTheme,
   dark: darkTheme,
 };
+export {
+  isPetCoat,
+  isPetDrawingKey,
+  PET_COATS,
+  PET_DRAWING_KEYS,
+  PET_DRAWING_VIEW_BOX,
+  petCoatOf,
+  petDrawingOf,
+  petDrawings,
+  type PetDrawing,
+  type PetDrawingKey,
+} from "./petDrawings";

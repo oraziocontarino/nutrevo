@@ -52,6 +52,7 @@ const collections = [
   "nv_favorites",
   "nv_history",
   "nv_preferences",
+  "nv_pets",
 ];
 
 // Nothing outside nutrevo, whatever the environment says. One name, checked literally: db_runecat

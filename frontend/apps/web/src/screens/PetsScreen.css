@@ -1,0 +1,9 @@
+.nvw-Pets-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-md);
+  max-inline-size: 48rem;
+  margin: var(--nv-space-lg) var(--nv-space-none) var(--nv-space-none);
+  padding: var(--nv-space-none);
+  list-style: none;
+}
