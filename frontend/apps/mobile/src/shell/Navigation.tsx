@@ -55,12 +55,7 @@ import {
 } from "@react-navigation/native-stack";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  AppBar,
-  Avatar,
-  TabBar,
-  useTheme,
-} from "@nutrevo/design-system/mobile";
+import { AppBar, TabBar, useTheme } from "@nutrevo/design-system/mobile";
 import type { IconName } from "@nutrevo/design-system/mobile";
 import { radii, spacing, typography } from "@nutrevo/design-system/tokens";
 import type { Theme as NutrevoTheme } from "@nutrevo/design-system/tokens";
@@ -281,18 +276,10 @@ function AppTabBar({ state, navigation }: BottomTabBarProps) {
   );
 }
 
-/** One or two letters for the avatar: the name itself is read out next to it. */
-function initialsOf(displayName: string): string {
-  return displayName
-    .split(" ")
-    .filter((part) => part.length > 0)
-    .slice(0, 2)
-    .map((part) => part.slice(0, 1).toUpperCase())
-    .join("");
-}
-
 /**
- * The bar across the top of the five destinations.
+ * The bar across the top of the five destinations: the name of the application and
+ * nothing to press. The account is the fifth tab, where a thumb reaches; a picture of
+ * the person up here that did nothing when touched was a control that is not one.
  *
  * The tab screens carry no navigator header — each draws its own heading, and
  * two headings is one too many — so this is what reserves the notch. It is the
@@ -301,23 +288,10 @@ function initialsOf(displayName: string): string {
  */
 function Tabs() {
   const insets = useSafeAreaInsets();
-  const { isAuthenticated, user } = useSession();
 
   return (
     <View style={styles.tabs}>
-      <AppBar
-        safeAreaInset={insets.top}
-        title={it.app.name}
-        end={
-          isAuthenticated && user !== null ? (
-            <Avatar
-              initials={initialsOf(user.displayName)}
-              label={user.displayName}
-              size="sm"
-            />
-          ) : null
-        }
-      />
+      <AppBar safeAreaInset={insets.top} title={it.app.name} />
       <TabsNavigator />
     </View>
   );
