@@ -20,8 +20,10 @@ export { AdditiveCard, type AdditiveCardProps } from "./AdditiveCard";
 export {
   BarcodeScanner,
   type BarcodeScannerProps,
+  type CapturedPicture,
   type ScannedFrame,
 } from "./BarcodeScanner";
+export { CAPTURE_DETAIL_SIDE } from "../scannerContract";
 export {
   Button,
   type ButtonProps,

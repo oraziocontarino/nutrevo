@@ -34,19 +34,41 @@ import { MIN_SCAN_TEXT_LENGTH } from "@nutrevo/contracts";
 export const MIN_SCAN_TEXT_WORDS = 2;
 
 /**
- * The words of a reading, as this file compares them: lower case, accents
- * dropped, anything that is not a letter or a digit treated as a separator.
+ * One word, reduced to what makes two spellings the same word: lower case,
+ * accents dropped, anything that is not a letter or a digit treated as a
+ * separator and squeezed out.
  *
- * That is exactly what makes «the same text plus a comma» the same text.
+ * That is exactly what makes «the same text plus a comma» the same text. Exported
+ * because `mergeReadings.ts` has to agree with this file on what a word is: two
+ * normalisations would be two answers to «have we already paid for this», and the
+ * cheaper one would win silently.
+ *
+ * Returns the empty string for a token with no letters or digits in it at all,
+ * which every caller treats as «not a word».
+ */
+export function normalizeWord(word: string): string {
+  return word
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "");
+}
+
+/**
+ * The words of a reading, as this file compares them.
  */
 export function wordsOf(text: string): ReadonlySet<string> {
   return new Set(
     text
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .replace(/[^a-z0-9]+/g, " ")
-      .split(" ")
+      .split(/\s+/)
+      .flatMap((chunk) =>
+        chunk
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[̀-ͯ]/g, "")
+          .replace(/[^a-z0-9]+/g, " ")
+          .split(" "),
+      )
       .filter((word) => word.length > 0),
   );
 }

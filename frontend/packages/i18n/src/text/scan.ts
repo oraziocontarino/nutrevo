@@ -117,5 +117,18 @@ export const scanViewfinder = {
   too_dark: "Troppo buio",
   move_closer: "Avvicinati alla confezione",
   hold_still: "Tieni fermo",
+  /**
+   * «Ho guardato e non ci ho capito niente», che non è «tieni fermo».
+   *
+   * Finché questa riga non c'è stata, chi teneva una scatola perfettamente ferma
+   * davanti a un lettore che non ne ricavava nulla si vedeva «sto leggendo…», e
+   * poi di nuovo, e poi di nuovo. Due situazioni diverse con la stessa frase: una
+   * si risolve stando fermi, l'altra stando fermi non si risolve mai.
+   *
+   * Dice l'esito e la cosa da fare, e non dice perché: la stampa può essere
+   * piccola, lontana, riflettente o storta, e da qui non lo sappiamo. «Avvicinati»
+   * è l'unica mossa che le migliora quasi tutte.
+   */
+  illegible: "Non riesco a leggere l'etichetta: avvicinati",
   reading: "Sto leggendo…",
 } as const;

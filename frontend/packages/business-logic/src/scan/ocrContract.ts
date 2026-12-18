@@ -22,6 +22,37 @@
  */
 
 /**
+ * One word a recogniser believes it read, and how much it believes it.
+ *
+ * `confidence` is 0 to 100, which is `tesseract`'s own scale and ML Kit's after
+ * the trivial rescale: it is **reported**, never invented, and a platform that
+ * genuinely cannot say reports 0 rather than a flattering guess.
+ *
+ * The confidence is here because a burst of frames is only worth taking if the
+ * readings can be weighed against each other. Without it `mergeReadings.ts` could
+ * do nothing better than take the longest one.
+ */
+export interface RecognizedWord {
+  readonly text: string;
+  /** 0 to 100, as the platform's recogniser reports it. */
+  readonly confidence: number;
+}
+
+/**
+ * What one frame came back with.
+ *
+ * `text` is the whole reading as the recogniser laid it out, newlines and all,
+ * and is what a human would be shown. `words` is the same reading taken apart,
+ * and is what the merge works on. Both, rather than one derived from the other,
+ * because the layout is the recogniser's and splitting it back up would be us
+ * guessing where it put its line breaks.
+ */
+export interface Reading {
+  readonly text: string;
+  readonly words: readonly RecognizedWord[];
+}
+
+/**
  * Reads the text printed in one frame.
  *
  * `imageUri` is whatever the platform's camera component produced and the
@@ -42,7 +73,7 @@
 export type RecognizeText = (
   imageUri: string,
   signal?: AbortSignal,
-) => Promise<string | null>;
+) => Promise<Reading | null>;
 
 /**
  * Whether this device has an optical reader, and whether it arrived.

@@ -2,9 +2,15 @@
    Nothing to press: the controls live outside, in the screen. */
 
 .nv-BarcodeScanner {
-  /* The window: a code is wider than it is tall, and the reader has to be able to
-     come close enough for the digits to be in focus. */
-  --nv-BarcodeScanner-window-inline: min(78%, 22rem);
+  /* `--nv-BarcodeScanner-window-inline` and `--nv-BarcodeScanner-window-aspect`
+     are NOT declared here, and that absence is deliberate. The window the reader
+     sees and the crop handed to the text recogniser have to be one rectangle;
+     the crop is arithmetic on a canvas and cannot read a stylesheet, so the
+     geometry lives in `viewfinderWindow.ts` and arrives as two inline custom
+     properties. A fallback here would be the second copy of the number, and it
+     would keep the window looking right on the day the two stopped agreeing —
+     which is exactly the failure that made this feature read the table instead
+     of the label. Without them the window collapses, loudly, on the first look. */
   --nv-BarcodeScanner-corner: var(--nv-space-xxl);
 
   position: relative;
@@ -34,6 +40,8 @@
   opacity: 0;
 }
 
+/* `place-items: center` is load bearing: `viewfinderCrop` assumes the window is
+   centred in the element, and takes the middle of the stream accordingly. */
 .nv-BarcodeScanner-viewfinder {
   position: absolute;
   inset: 0;
@@ -44,7 +52,7 @@
 .nv-BarcodeScanner-window {
   position: relative;
   inline-size: var(--nv-BarcodeScanner-window-inline);
-  aspect-ratio: 3 / 2;
+  aspect-ratio: var(--nv-BarcodeScanner-window-aspect);
   border-radius: var(--nv-radius-md);
   /* The veil, in one stroke: everything outside the window is darkened by the
      window's own shadow, so the free area stays genuinely free — no second

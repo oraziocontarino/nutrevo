@@ -30,10 +30,14 @@ import {
   type BarcodeType,
 } from "expo-camera";
 import { borderWidths, radii, spacing, typography } from "../tokens";
-import type { BarcodeScannerProps, ScannedFrame } from "../scannerContract";
+import type {
+  BarcodeScannerProps,
+  CapturedPicture,
+  ScannedFrame,
+} from "../scannerContract";
 import { useTheme } from "./themeContext";
 
-export type { BarcodeScannerProps, ScannedFrame };
+export type { BarcodeScannerProps, CapturedPicture, ScannedFrame };
 
 /** The five symbologies a pet-food label carries. Same five as the web twin. */
 const FORMATS: readonly BarcodeType[] = [

@@ -34,7 +34,13 @@
  * No new dependency: browser APIs only.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { BarcodeScannerProps, ScannedFrame } from "../scannerContract";
+import type {
+  BarcodeScannerProps,
+  CapturedPicture,
+  ScannedFrame,
+} from "../scannerContract";
+import { CAPTURE_DETAIL_SIDE } from "../scannerContract";
+import { viewfinderCrop, viewfinderWindowStyle } from "./viewfinderWindow";
 import { FileTrigger } from "react-aria-components";
 import "./BarcodeScanner.css";
 import { Button } from "./Button";
@@ -194,12 +200,42 @@ function decodePicture(
 /**
  * The longest side of the picture handed to a text recogniser.
  *
- * Smaller than the stream, which is asked for at 1920: a recogniser reads a brand
- * off a pack at this size perfectly well, and the serialisation and the reading
- * both cost roughly the square of this number. Larger buys nothing and is paid
- * for on every still frame.
+ * **Sixteen hundred, and the 1024 it replaces was measuring the wrong thing.**
+ * That number was the longest side of the *whole frame*: a 1920-wide stream came
+ * down to 1024, so every letter on the pack lost nearly half its pixels, and a
+ * product name that was fourteen pixels tall in the sensor's own picture arrived
+ * at the recogniser seven pixels tall, which is below anything `tesseract` can
+ * read. What makes 1024 «plenty» in the abstract is an assumption that the text
+ * fills the picture, and here it never did: the text filled the window, and the
+ * window is a bit over three quarters of one dimension of the frame.
+ *
+ * Now the longest side is the **crop's**, so the same product name arrives at
+ * about fifteen pixels instead of seven — twice the linear size, four times the
+ * area, on a recogniser whose accuracy on small type falls off a cliff. That is
+ * the entire reason this number went up rather than a wish for more detail.
  */
-const CAPTURE_MAX_SIDE = 1024;
+const CAPTURE_TARGET_SIDE = 1600;
+
+/**
+ * And how far the crop may be blown up to reach it.
+ *
+ * Twice, never more. Interpolating past that adds no information — the sensor
+ * never recorded it — while the picture, the JPEG and the recognition all grow
+ * with the square of the number. A reader standing far enough back that their
+ * crop is under eight hundred pixels across needs to come closer, and the
+ * viewfinder now tells them so.
+ */
+const MAX_UPSCALE = 2;
+
+/**
+ * JPEG quality for the crop. Higher than the 0.85 used before.
+ *
+ * The compression artefacts of a JPEG cluster exactly where the contrast is
+ * steepest, which after the stretch below is every letter edge in the picture —
+ * the one place a recogniser is looking. At this size the file is nobody's
+ * problem: it never leaves the device.
+ */
+const CAPTURE_QUALITY = 0.92;
 
 /** The side of the grey thumbnail. 8, as `ScannedFrame` promises. */
 const THUMBNAIL_SIDE = 8;
@@ -242,34 +278,132 @@ function thumbnailOf(
   return values;
 }
 
-/**
- * The frame as a JPEG data URL, at reading size. `null` when the canvas refuses.
- *
- * Called on the one still frame that is worth reading, never on the others:
- * `ScannedFrame.capture` is a function for exactly this reason.
- */
-function pictureOf(
-  video: HTMLVideoElement,
-  canvas: HTMLCanvasElement,
-): string | null {
-  const context = canvas.getContext("2d");
-  if (context === null) return null;
+/** What one rem is worth on this page, so the window's cap can be applied. */
+function rootFontSize(): number {
+  const root = globalThis.document.documentElement;
+  const size = Number.parseFloat(
+    globalThis.getComputedStyle(root).fontSize || "16",
+  );
 
-  const width = video.videoWidth;
-  const height = video.videoHeight;
-  if (width === 0 || height === 0) return null;
-
-  const scale = Math.min(1, CAPTURE_MAX_SIDE / Math.max(width, height));
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
-  context.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-  // JPEG and not PNG: a photograph of a pack compresses to a fraction of the
-  // size, and a recogniser reads it just as well.
-  return canvas.toDataURL("image/jpeg", 0.85);
+  return Number.isFinite(size) && size > 0 ? size : 16;
 }
 
-export type { BarcodeScannerProps, ScannedFrame };
+/**
+ * Grey, in place — and the grid the focus score reads.
+ *
+ * **Grey, and deliberately nothing else.** The first version of this change also
+ * stretched the contrast and then thresholded it adaptively (Sauvola), on the
+ * reasoning that a glossy tin under a ceiling light arrives with its whole label
+ * squeezed into a third of the available range. The bench in
+ * `business-logic/src/scan/capturePipeline.test.ts` measured all three over the
+ * same frames and said the opposite, clearly: an enlarged crop with no treatment
+ * recovered **14** packs of 24, the contrast stretch **11**, Sauvola **10** —
+ * against **1** for the whole frame shrunk to 1024, which is what shipped.
+ *
+ * The reason is not mysterious once it is measured. `tesseract` binarises for
+ * itself, locally, before it reads anything; so does any recogniser worth
+ * swapping it for. Stretching the range first throws away levels it was going to
+ * use, and thresholding first takes the decision out of its hands with less
+ * information than it has. **The crop and the enlargement are the whole gain.**
+ *
+ * Greyscaling stays, and is the one treatment that is not a guess: the
+ * recogniser works in luminance regardless, Rec. 601 is the conversion it would
+ * do, and doing it here lets the JPEG spend its bits on the letters instead of
+ * on chroma nobody reads.
+ */
+function greyAndMeasure(
+  image: ImageData,
+  width: number,
+  height: number,
+): readonly number[] {
+  const { data } = image;
+  const detail = new Array<number>(
+    CAPTURE_DETAIL_SIDE * CAPTURE_DETAIL_SIDE,
+  ).fill(0);
+  const counts = new Array<number>(
+    CAPTURE_DETAIL_SIDE * CAPTURE_DETAIL_SIDE,
+  ).fill(0);
+
+  for (let row = 0; row < height; row += 1) {
+    const cellRow = Math.min(
+      CAPTURE_DETAIL_SIDE - 1,
+      Math.floor((row * CAPTURE_DETAIL_SIDE) / height),
+    );
+    for (let column = 0; column < width; column += 1) {
+      const at = (row * width + column) * 4;
+      const value = lumaOf(data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0);
+      data[at] = value;
+      data[at + 1] = value;
+      data[at + 2] = value;
+
+      const cell =
+        cellRow * CAPTURE_DETAIL_SIDE +
+        Math.min(
+          CAPTURE_DETAIL_SIDE - 1,
+          Math.floor((column * CAPTURE_DETAIL_SIDE) / width),
+        );
+      detail[cell] = (detail[cell] ?? 0) + value;
+      counts[cell] = (counts[cell] ?? 0) + 1;
+    }
+  }
+
+  return detail.map((total, cell) => total / Math.max(1, counts[cell] ?? 1));
+}
+
+/**
+ * The window the reader was asked to fill, cropped out, enlarged and greyed.
+ *
+ * `null` when the canvas refuses a context, or before the stream has a size.
+ * Called on the handful of frames of a burst, never on the others:
+ * `ScannedFrame.capture` is a function for exactly this reason.
+ */
+function captureOf(
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement,
+): CapturedPicture | null {
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (context === null) return null;
+
+  const box = video.getBoundingClientRect();
+  // The same geometry the stylesheet draws from, which is the whole point of
+  // `viewfinderWindow.ts`: there is no second number here to keep in step.
+  const crop = viewfinderCrop({
+    elementWidth: box.width,
+    elementHeight: box.height,
+    videoWidth: video.videoWidth,
+    videoHeight: video.videoHeight,
+    remPx: rootFontSize(),
+  });
+  if (crop === null || crop.width === 0 || crop.height === 0) return null;
+
+  const scale = Math.min(
+    MAX_UPSCALE,
+    CAPTURE_TARGET_SIDE / Math.max(crop.width, crop.height),
+  );
+  canvas.width = Math.max(1, Math.round(crop.width * scale));
+  canvas.height = Math.max(1, Math.round(crop.height * scale));
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(
+    video,
+    crop.x,
+    crop.y,
+    crop.width,
+    crop.height,
+    0,
+    0,
+    canvas.width,
+    canvas.height,
+  );
+
+  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+  const detail = greyAndMeasure(image, canvas.width, canvas.height);
+  context.putImageData(image, 0, 0);
+
+  return { imageUri: canvas.toDataURL("image/jpeg", CAPTURE_QUALITY), detail };
+}
+
+export type { BarcodeScannerProps, CapturedPicture, ScannedFrame };
 
 export function BarcodeScanner({
   onDetected,
@@ -357,7 +491,8 @@ export function BarcodeScanner({
         luma,
         capture: () => {
           captureCanvas.current ??= document.createElement("canvas");
-          return pictureOf(video, captureCanvas.current);
+
+          return captureOf(video, captureCanvas.current);
         },
       });
     };
@@ -413,7 +548,10 @@ export function BarcodeScanner({
   }, [isActive, onDetected, onError, onFrame, stopCamera]);
 
   return (
-    <div className="nv-BarcodeScanner">
+    /* The window's geometry comes down from `viewfinderWindow.ts` as two custom
+       properties, because the stylesheet and the crop have to be the same
+       rectangle and only one of them can be written in CSS. */
+    <div className="nv-BarcodeScanner" style={viewfinderWindowStyle()}>
       <video
         ref={videoRef}
         className="nv-BarcodeScanner-video"

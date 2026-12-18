@@ -33,6 +33,7 @@
  */
 import type {
   PrepareRecognizer,
+  RecognizedWord,
   RecognizeText,
   StopRecognizer,
 } from "./ocrContract.js";
@@ -105,12 +106,54 @@ export const prepareRecognizer: PrepareRecognizer = async (signal) => {
 };
 
 /**
+ * The words out of a page, with the confidence `tesseract` attached to each.
+ *
+ * The engine hands back a tree — blocks, then paragraphs, then lines, then words
+ * — and only the leaves carry a confidence. `blocks` is `null` when the page
+ * output was turned off, which it is not here; the guard is there because the
+ * type says it can be and a reading with no words is a reading, not a crash.
+ */
+function wordsOf(page: {
+  readonly blocks:
+    | readonly {
+        readonly paragraphs: readonly {
+          readonly lines: readonly {
+            readonly words: readonly {
+              readonly text: string;
+              readonly confidence: number;
+            }[];
+          }[];
+        }[];
+      }[]
+    | null;
+}): readonly RecognizedWord[] {
+  const words: RecognizedWord[] = [];
+  for (const block of page.blocks ?? []) {
+    for (const paragraph of block.paragraphs) {
+      for (const line of paragraph.lines) {
+        for (const word of line.words) {
+          const text = word.text.trim();
+          if (text.length === 0) continue;
+          words.push({ text, confidence: word.confidence });
+        }
+      }
+    }
+  }
+
+  return words;
+}
+
+/**
  * Reads the text in one frame, or answers `null`.
  *
  * Never rejects: a camera pointed at the world mostly sees things with no text on
  * them, and that is the ordinary case rather than a failure. A reader that threw
  * on every unreadable frame would force a `try` around every frame, and that
  * `try` would swallow the real failures along with the ordinary ones.
+ *
+ * The words come back with it, and that is what lets a burst be merged: two
+ * frames of the same pack disagree about most of what they saw, and the
+ * confidences are the only evidence available for settling the argument.
  */
 export const recognizeText: RecognizeText = async (imageUri, signal) => {
   if (signal?.aborted ?? false) return null;
@@ -125,8 +168,9 @@ export const recognizeText: RecognizeText = async (imageUri, signal) => {
     if (signal?.aborted ?? false) return null;
 
     const text = result.data.text.trim();
+    if (text.length === 0) return null;
 
-    return text.length === 0 ? null : text;
+    return { text, words: wordsOf(result.data) };
   } catch {
     return null;
   }

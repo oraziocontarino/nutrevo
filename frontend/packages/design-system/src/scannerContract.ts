@@ -25,31 +25,74 @@
  * URI on a phone — plus a very coarse grey thumbnail. Everything above this
  * treats the URI as opaque, which is what lets one piece of logic serve both.
  */
+/**
+ * The side of the grey grid that travels with a capture, for the focus score.
+ *
+ * Declared here and not in the business logic because the **platform** has to
+ * draw it: it is pixels, and pixels never cross this boundary. The shared side
+ * imports the same constant from `@nutrevo/business-logic`'s `sharpness.ts`, and
+ * the two are held together by `scannerParity.test.ts` — a grid drawn at one
+ * size and read at another would be scored as noise and the burst would pick its
+ * frames at random, silently.
+ */
+export const CAPTURE_DETAIL_SIDE = 64;
+
+/** One picture, cropped to the window and ready for this platform's recogniser. */
+export interface CapturedPicture {
+  /**
+   * The crop, rendered as something this platform's text recogniser reads — a
+   * `data:` URL in a browser, a file URI on a phone.
+   *
+   * **The crop, and not the frame.** We draw a window and tell the reader to put
+   * the label in it; handing a recogniser the whole scene afterwards — table,
+   * hands, shelf — is a promise we made and then broke ourselves, and it is the
+   * reason the first version of this feature read nothing useful off anything.
+   */
+  readonly imageUri: string;
+  /**
+   * A grey grid of the **same crop**, `CAPTURE_DETAIL_SIDE` square, row by row.
+   *
+   * It is not the thumbnail below and could not be: at 8×8 every edge in the
+   * picture has already been averaged away, and edges are the entire difference
+   * between a frame in focus and one that is not.
+   */
+  readonly detail: readonly number[];
+}
+
+/**
+ * One frame of the camera, reduced to the two things the shared logic can use.
+ *
+ * **Never pixels, and never a picture.** A platform hands over an `imageUri`
+ * that its own text recogniser understands — a `data:` URL in a browser, a file
+ * URI on a phone — plus two coarse grey grids. Everything above this treats the
+ * URI as opaque, which is what lets one piece of logic serve both.
+ */
 export interface ScannedFrame {
   /**
-   * Renders the full frame as something this platform's text recogniser can
-   * read — a `data:` URL in a browser, a file URI on a phone — or `null` when
-   * the frame can no longer be produced.
+   * Renders the part of the frame the reader was asked to fill — cropped to the
+   * viewfinder window, treated so a recogniser can read it — or `null` when the
+   * frame can no longer be produced.
    *
    * **A function and not a value, and that is the whole economy of this
    * feature.** The thumbnail below is nearly free and is computed for every
-   * frame; serialising a full picture is not, and it is wanted on perhaps one
-   * frame in twenty — the one where the framing has been still long enough to
-   * be worth reading. A `ScannedFrame` that carried a finished data URL would
-   * spend that cost four times a second, under a live camera, to throw away
-   * nineteen of them.
+   * frame; cropping, scaling, stretching and serialising a picture is not, and
+   * it is wanted on a handful of frames in a burst — the ones taken once the
+   * framing has been still long enough to be worth reading. A `ScannedFrame`
+   * that carried a finished picture would spend that cost four times a second,
+   * under a live camera, to throw nearly all of them away.
    *
    * Valid only while the frame is being handled: the next frame overwrites what
    * it draws from. Call it, or let it go.
    */
-  readonly capture: () => string | null;
+  readonly capture: () => CapturedPicture | null;
   /**
    * An 8×8 grey thumbnail of the frame, 64 values from 0 to 255, row by row.
    *
    * Enough to answer «is this bright enough, busy enough, and has it stopped
    * moving» and far too little to be a picture of anybody's kitchen. Fixed at
    * 8×8 so the two platforms produce the same thing and the thresholds that read
-   * it mean the same on both.
+   * it mean the same on both. Deliberately **not** the grid focus is measured
+   * on: see `CapturedPicture.detail`.
    */
   readonly luma: readonly number[];
 }

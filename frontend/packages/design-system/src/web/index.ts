@@ -14,9 +14,11 @@ export {
   BarcodeScanner,
   BarcodePicturePicker,
   type BarcodeScannerProps,
+  type CapturedPicture,
   type ScannedFrame,
   type BarcodePicturePickerProps,
 } from "./BarcodeScanner";
+export { CAPTURE_DETAIL_SIDE } from "../scannerContract";
 export {
   Button,
   type ButtonProps,

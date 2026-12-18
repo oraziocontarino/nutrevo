@@ -46,7 +46,12 @@
  * ## When it is connected
  *
  * Only the body of `recognizeText` changes: take `imageUri`, hand it to the
- * recogniser, join the blocks it returns, answer `null` when there is nothing.
+ * recogniser, and answer a `Reading` — its joined text, plus one `RecognizedWord`
+ * per word with the recogniser's own confidence on the 0–100 scale. ML Kit
+ * reports a per-element confidence, so nothing has to be invented; where a
+ * platform genuinely cannot say, the honest value is 0 and the merge simply
+ * leans on agreement instead. `null` when there is nothing.
+ *
  * The signature, the callers and every test above this file stay exactly as they
  * are — which is the point of the file pair.
  */

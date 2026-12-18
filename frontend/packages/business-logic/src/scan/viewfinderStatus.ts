@@ -52,6 +52,7 @@ export type ViewfinderStatus =
   | "too_dark"
   | "move_closer"
   | "hold_still"
+  | "illegible"
   | "reading";
 
 export interface ViewfinderInput {
@@ -62,6 +63,20 @@ export interface ViewfinderInput {
   readonly isReading: boolean;
   /** What the last frame was, or `null` before the first one arrives. */
   readonly frame: FrameVerdict | null;
+  /**
+   * The last burst was read and came back with nothing usable.
+   *
+   * It is a separate input and not a verdict of `frameGate.ts` because the gate
+   * cannot know it: the gate judges the picture, and this is what happened
+   * *after* the picture was judged good enough and handed to the recogniser.
+   *
+   * It exists because «non riesco a leggere» and «tieni fermo» are different
+   * sentences and the screen could only say the second. A reader holding a tin
+   * perfectly still in front of a recogniser that gets nothing off it was told
+   * «sto leggendo…», and then told it again, for as long as they stood there.
+   * Cleared the moment the framing moves: the next pack is owed a fresh start.
+   */
+  readonly illegible?: boolean;
 }
 
 /**
@@ -98,6 +113,13 @@ export function viewfinderStatus(input: ViewfinderInput): ViewfinderStatus {
     case "moving":
       return "hold_still";
     case "still":
+      // The framing is good and the last attempt at it produced nothing: the
+      // reader is doing their part and the print is simply too small or too far,
+      // and «avvicinati» is the one thing left that helps. Below `moving` and
+      // `too_dark` on purpose — those are about the frame in front of us now,
+      // this is about the one before it.
+      if (input.illegible ?? false) return "illegible";
+
       // The still window has closed and the frame is on its way to the reader:
       // `isReading` has not been set yet in the same tick, and the reader should
       // not see «tieni fermo» at the moment we stopped needing them to.

@@ -70,4 +70,35 @@ describe("viewfinderStatus", () => {
       }),
     ).toBe("preparing");
   });
+
+  /**
+   * «Non riesco a leggere» is not «tieni fermo», and until now the screen had no
+   * way to say the first. A reader holding a tin perfectly still while the
+   * recogniser gets nothing off it was told «sto leggendo…», for ever.
+   */
+  it("says it cannot read the label, rather than that it is still reading it", () => {
+    expect(viewfinderStatus({ ...base, frame: "still", illegible: true })).toBe(
+      "illegible",
+    );
+    expect(
+      viewfinderStatus({ ...base, frame: "still", illegible: false }),
+    ).toBe("reading");
+  });
+
+  it("does not let a past failure hide what the frame is doing wrong now", () => {
+    // The framing has moved on, or the light has gone: those are things the
+    // reader can act on this instant, and they outrank the last burst's verdict.
+    expect(
+      viewfinderStatus({ ...base, frame: "moving", illegible: true }),
+    ).toBe("hold_still");
+    expect(
+      viewfinderStatus({ ...base, frame: "too_dark", illegible: true }),
+    ).toBe("too_dark");
+  });
+
+  it("does not say it cannot read while it is reading", () => {
+    expect(
+      viewfinderStatus({ ...base, isReading: true, illegible: true }),
+    ).toBe("reading");
+  });
 });
