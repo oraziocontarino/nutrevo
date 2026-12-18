@@ -26,6 +26,8 @@ import { DETAIL_SIDE } from "./sharpness.js";
 import type { Reading } from "./ocrContract.js";
 import {
   BURST_FRAMES,
+  PREPARE_DEADLINE_MS,
+  PREPARE_SLOW_MS,
   useOcrScan,
   type CapturedFrame,
   type CapturedPicture,
@@ -432,6 +434,39 @@ describe("useOcrScan", () => {
  * report of it could not be diagnosed: the gates were refusing every frame and
  * the screen looked exactly like a screen that was working.
  */
+/**
+ * The identity of `onFrame`, which is a camera that stays open.
+ *
+ * `BarcodeScanner` lists its frame callback among an effect's dependencies, so
+ * a new identity tears the camera down and opens it again. `enabled` comes from
+ * `GET /api/capabilities`, which answers **after** mount: it flips from false to
+ * true a moment after the screen appears, and the camera was being restarted
+ * right then, every single time. On WebKit the interrupted `play()` rejects and
+ * the screen said «la fotocamera non è disponibile».
+ */
+describe("the frame callback", () => {
+  it("keeps the same identity when the installation's capabilities arrive", () => {
+    installFetch(() => json(REFINEMENT));
+    // Hoisted, because the real screen passes neither: they default to the
+    // platform's own module-level functions, which never change identity. An
+    // inline arrow here would be the test making its own churn and then
+    // measuring it.
+    const recognize = async () => says(RAW);
+    const prepare = async () => "ready" as const;
+
+    const rendered = renderHookWithStore(
+      (props: { readonly enabled: boolean }) =>
+        useOcrScan({ enabled: props.enabled, recognize, prepare }),
+      { initialProps: { enabled: false } },
+    );
+
+    const before = rendered.result.current.onFrame;
+    rendered.rerender({ enabled: true });
+
+    expect(rendered.result.current.onFrame).toBe(before);
+  });
+});
+
 describe("what the viewfinder says", () => {
   it("asks for a steady hand while the framing moves", async () => {
     const { result } = mount({});
@@ -490,6 +525,67 @@ describe("what the viewfinder says", () => {
     await waitFor(() => {
       expect(result.current.status).toBe("unavailable");
     });
+  });
+
+  /**
+   * The wait that could not end.
+   *
+   * `prepareRecognizer` downloads a WebAssembly engine and a dictionary. A
+   * request that is *refused* rejects and was handled; one that is **blocked** —
+   * a browser's own shields, a shop with one bar — neither resolves nor rejects,
+   * and the screen said «sto preparando il lettore…» for ever while the hook
+   * stayed busy and dropped every frame after it. This is almost certainly what
+   * the first report of this feature actually was.
+   */
+  it("says it is being slow, then gives up, instead of waiting for ever", async () => {
+    const { result } = mount({
+      prepare: async () => new Promise<"ready">(() => undefined),
+    });
+
+    await feed(result.current.onFrame, steadyBurst());
+    expect(result.current.status).toBe("preparing");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PREPARE_SLOW_MS);
+    });
+    expect(result.current.status).toBe("preparing_slowly");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PREPARE_DEADLINE_MS - PREPARE_SLOW_MS);
+    });
+    expect(result.current.status).toBe("unavailable");
+  });
+
+  it("lets the reader be tried again without throwing the scan away", async () => {
+    // Telling somebody it is broken and giving them nothing to do is worse than
+    // saying nothing. The way out is one button, and it must not restart the
+    // barcode scan underneath it.
+    let attempts = 0;
+    const { result } = mount({
+      prepare: async () => {
+        attempts += 1;
+
+        return attempts === 1 ? "unavailable" : "ready";
+      },
+    });
+
+    await feed(result.current.onFrame, steadyBurst());
+    await waitFor(() => {
+      expect(result.current.status).toBe("unavailable");
+    });
+
+    act(() => {
+      result.current.retryReader();
+    });
+
+    await feed(
+      result.current.onFrame,
+      steadyBurst().map((frame) => ({ ...frame, at: frame.at + 10_000 })),
+    );
+    await waitFor(() => {
+      expect(result.current.status).not.toBe("unavailable");
+    });
+    expect(attempts).toBe(2);
   });
 
   it("says nothing at all where there is no reader on this platform", async () => {

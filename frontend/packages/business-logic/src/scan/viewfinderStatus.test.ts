@@ -29,6 +29,30 @@ describe("viewfinderStatus", () => {
     );
   });
 
+  it("says it is still coming before it says it is not coming", () => {
+    /*
+     * «Lento» and «rotto» are different sentences and the screen could only say
+     * the second — after saying nothing at all for as long as the wait lasted.
+     * A first download of four megabytes on a shop's network is slow and is
+     * going to work, and a reader who is told nothing about it puts the phone
+     * down well before it arrives.
+     */
+    expect(viewfinderStatus({ ...base, reader: "preparing_slowly" })).toBe(
+      "preparing_slowly",
+    );
+  });
+
+  it("puts a slow reader above the reading it is holding up", () => {
+    expect(
+      viewfinderStatus({
+        ...base,
+        reader: "preparing_slowly",
+        isReading: true,
+        frame: "still",
+      }),
+    ).toBe("preparing_slowly");
+  });
+
   it("says so out loud when the reader did not load", () => {
     // The silence this replaces is the defect: the reader failed to download, the
     // screen said nothing, and nobody — reader or author — could tell that from

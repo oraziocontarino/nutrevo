@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Nutrevo \u2014 the application logic as platform agnostic hooks, shared by web and mobile",
+  "description": "Nutrevo — the application logic as platform agnostic hooks, shared by web and mobile",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -20,6 +20,7 @@
     "@hookform/resolvers": "7.0.20",
     "@nutrevo/api-client": "0.0.0",
     "@nutrevo/contracts": "0.0.0",
+    "@tesseract.js-data/ita": "1.0.0",
     "react-hook-form": "7.93.0",
     "tesseract.js": "7.0.0",
     "zod": "4.6.7"

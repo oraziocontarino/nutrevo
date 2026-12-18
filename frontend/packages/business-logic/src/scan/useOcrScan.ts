@@ -62,6 +62,7 @@ import {
   type Luma,
   type StillnessState,
 } from "./frameGate.js";
+import { awaitWithin } from "./deadline.js";
 import { isWorthRefining } from "./textGate.js";
 import { mergeReadings } from "./mergeReadings.js";
 import { sharpnessOf } from "./sharpness.js";
@@ -147,6 +148,45 @@ export const BURST_WINDOW_MS = 1500;
  */
 export const READINGS_PER_BURST = 2;
 
+/**
+ * When the engine's arrival stops being a wait nobody notices.
+ *
+ * Five seconds. Under one second a wait is not a wait; by about ten a person
+ * holding a phone against a box has concluded that nothing is happening and has
+ * started doing something else. Five sits in the middle, and it leaves the
+ * remaining twenty-five seconds of the deadline as time the reader has been
+ * *told* about rather than time they are guessing through.
+ */
+export const PREPARE_SLOW_MS = 5_000;
+
+/**
+ * And when it stops being a wait at all.
+ *
+ * Thirty seconds. The engine and the Italian dictionary are about four
+ * megabytes: on any connection that is going to deliver them at all they arrive
+ * well inside this, and on one that is not — a browser's shields refusing a
+ * third-party request without erroring, a captive portal swallowing it, a shop
+ * with one bar — nothing is going to arrive during this scan either.
+ *
+ * **It exists because its absence was the defect.** A blocked request neither
+ * resolves nor rejects, so the previous version waited for ever, held `busy`
+ * for ever, dropped every frame for ever, and said «sto preparando il
+ * lettore…» the whole time. Thirty seconds is also short enough that the person
+ * is still standing in front of the pack when they are told.
+ */
+export const PREPARE_DEADLINE_MS = 30_000;
+
+/**
+ * How long one frame may be read for.
+ *
+ * Twenty seconds. A recognition on a mid-range phone takes one to three; ten
+ * would already be a device in trouble, and twenty is well past any answer
+ * worth having. The same reasoning as above and the same failure if it were
+ * missing: an engine that hangs mid-read would hold `busy` shut exactly as a
+ * download that hangs did, and the camera would go on running for nothing.
+ */
+export const READ_DEADLINE_MS = 20_000;
+
 /** What the screen offers once a reading has been tidied. */
 export interface ScanSuggestion {
   readonly brand: string | null;
@@ -201,6 +241,14 @@ export interface OcrScan {
   readonly abandon: () => void;
   /** Start again, for a new scan. */
   readonly reset: () => void;
+  /**
+   * Try to get the reader again, leaving the scan alone.
+   *
+   * The way out of `unavailable`. Telling somebody something is broken and
+   * giving them nothing to do about it is worse than saying nothing at all, and
+   * this is the screen's one button for it.
+   */
+  readonly retryReader: () => void;
 }
 
 export function useOcrScan(options: OcrScanOptions): OcrScan {
@@ -268,6 +316,23 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
    * tears the camera down and opens it again.
    */
   const readerPhase = useRef<ReaderPhase>("unknown");
+  /**
+   * `enabled`, in a ref, so that `onFrame` never changes identity.
+   *
+   * **This is a camera that stays open.** `BarcodeScanner` lists its frame
+   * callback among an effect's dependencies, so a new identity tears the camera
+   * down and opens another one. `enabled` is `capabilities.textRefinement`,
+   * which arrives from the server a moment **after** the screen appears: it
+   * flips from false to true on the first render after the answer, and the
+   * camera was being restarted at exactly that instant, on every single scan.
+   * On WebKit the interrupted `play()` rejects and the screen concluded the
+   * camera was unavailable.
+   */
+  const isEnabled = useRef(enabled);
+
+  useEffect(() => {
+    isEnabled.current = enabled;
+  }, [enabled]);
 
   useEffect(() => {
     mounted.current = true;
@@ -291,6 +356,27 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
     setIsReading(false);
     setVerdict(null);
     setIllegible(false);
+  }, []);
+
+  /**
+   * Another go at the reader, and nothing else.
+   *
+   * Deliberately not `reset`. When the engine did not come, the barcode scan
+   * underneath is still running and may be about to succeed: throwing it away to
+   * retry a download would take something working away from somebody in order to
+   * retry something that was not. So this clears only the reader and the stop it
+   * caused — the stillness, the last text sent and whatever the camera is doing
+   * are left exactly as they are.
+   */
+  const retryReader = useCallback(() => {
+    readerPhase.current = "unknown";
+    stopped.current = false;
+    busy.current = false;
+    burst.current = null;
+    abortion.current?.abort();
+    abortion.current = null;
+    setReader("unknown");
+    setIsReading(false);
   }, []);
 
   const reset = useCallback(() => {
@@ -337,8 +423,25 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
         if (readerPhase.current === "unknown") {
           readerPhase.current = "preparing";
           setReader("preparing");
-          const readiness = await prepare(controller.signal);
+          const settled = await awaitWithin(prepare(controller.signal), {
+            deadlineMs: PREPARE_DEADLINE_MS,
+            slowAfterMs: PREPARE_SLOW_MS,
+            onSlow: () => {
+              // Only while it is still the thing being waited for: the engine
+              // may have arrived in the meantime, and «ci sto mettendo tanto»
+              // after it is ready would be a line about nothing.
+              if (!mounted.current) return;
+              if (readerPhase.current !== "preparing") return;
+              readerPhase.current = "preparing_slowly";
+              setReader("preparing_slowly");
+            },
+            signal: controller.signal,
+          });
           if (controller.signal.aborted || !mounted.current) return;
+          // Nothing came back in thirty seconds: from here on it is the same
+          // situation as an engine that refused, and it gets the same word and
+          // the same way out.
+          const readiness = settled.done ? settled.value : "unavailable";
           readerPhase.current = readiness;
           setReader(readiness);
           if (readiness !== "ready") {
@@ -365,9 +468,27 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
           // Sequential and not in parallel: two recognitions at once on a phone
           // contend for the same core and both come back later than either would
           // alone, and the abort below would have nothing to stop in between.
-          const reading = await recognize(picture.imageUri, controller.signal);
+          const settled = await awaitWithin(
+            recognize(picture.imageUri, controller.signal),
+            { deadlineMs: READ_DEADLINE_MS, signal: controller.signal },
+          );
           if (controller.signal.aborted || !mounted.current) return;
-          if (reading !== null) readings.push(reading);
+          if (!settled.done) {
+            /*
+             * The engine is there and is not answering. That is not «no text in
+             * this frame» — it is a reader this device cannot use right now, and
+             * it gets the same word and the same way out as one that never
+             * loaded. Going round again would hang the next burst too.
+             */
+            readerPhase.current = "unavailable";
+            setReader("unavailable");
+            stopped.current = true;
+            busy.current = false;
+            setIsReading(false);
+
+            return;
+          }
+          if (settled.value !== null) readings.push(settled.value);
         }
 
         const merged = mergeReadings(readings);
@@ -422,7 +543,7 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
 
   const onFrame = useCallback(
     (frame: CapturedFrame) => {
-      if (!enabled || stopped.current || busy.current) return;
+      if (!isEnabled.current || stopped.current || busy.current) return;
 
       const step = observeFrame(stillness.current, {
         luma: frame.luma,
@@ -461,7 +582,7 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
       setIllegible(false);
       burst.current = { startedAt: Date.now(), pictures: [picture] };
     },
-    [enabled, runBurst],
+    [runBurst],
   );
 
   const status = viewfinderStatus({
@@ -472,5 +593,14 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
     illegible,
   });
 
-  return { preview, suggestion, isReading, status, onFrame, abandon, reset };
+  return {
+    preview,
+    suggestion,
+    isReading,
+    status,
+    onFrame,
+    abandon,
+    reset,
+    retryReader,
+  };
 }

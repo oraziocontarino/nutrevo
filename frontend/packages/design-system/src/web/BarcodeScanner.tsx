@@ -118,6 +118,28 @@ export function cameraUnavailableError(): Error | null {
 }
 
 /**
+ * Whether a refused `play()` was merely superseded, rather than refused.
+ *
+ * **The WebKit defect, found the first day the suite ran on WebKit.** `play()`
+ * returns a promise that **rejects** with `AbortError` whenever something
+ * interrupts it: a new `srcObject`, an element that went away, or this very
+ * effect running again because one of its callbacks changed identity. Chromium
+ * is quiet about it; WebKit is not, and this component was treating every
+ * rejection as «the preview will not start» and telling the reader their camera
+ * was unavailable — on a stream that was alive and about to play.
+ *
+ * On iOS every browser is WebKit, Apple permits no other, so this was every
+ * iPhone. The screen it produced is the one in the report: a scanning page that
+ * gives up on itself.
+ *
+ * A genuine refusal — autoplay policy, a `muted` attribute that did not land in
+ * time — still comes through, because that one the reader can act on.
+ */
+export function isSupersededPlayback(reason: unknown): boolean {
+  return reason instanceof Error && reason.name === "AbortError";
+}
+
+/**
  * A track that takes constraints. `focusMode` is a real constraint of the Image
  * Capture specification that the DOM lib does not describe, so it travels through
  * a guard rather than a cast — and the whole attempt is optional by design.
@@ -521,11 +543,16 @@ export function BarcodeScanner({
         try {
           await video.play();
         } catch (reason: unknown) {
-          const error = new Error(
-            `Camera preview did not start: ${String(reason)}`,
-          );
-          error.name = PLAYBACK_REFUSED_ERROR;
-          onError(error);
+          // Superseded is not refused: something else took the element, and
+          // whatever took it is now responsible for playing it. See
+          // `isSupersededPlayback`.
+          if (!isSupersededPlayback(reason)) {
+            const error = new Error(
+              `Camera preview did not start: ${String(reason)}`,
+            );
+            error.name = PLAYBACK_REFUSED_ERROR;
+            onError(error);
+          }
         }
       }
       timer = setInterval(() => {

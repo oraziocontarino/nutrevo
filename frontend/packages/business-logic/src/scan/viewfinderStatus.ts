@@ -42,12 +42,24 @@ import type { FrameVerdict } from "./frameGate.js";
  * may be out, and that silence is a thing to say out loud.
  */
 export type ReaderPhase =
-  "unknown" | "preparing" | "ready" | "absent" | "unavailable";
+  | "unknown"
+  | "preparing"
+  /**
+   * Still coming, and taking long enough that saying nothing is a lie of
+   * omission. Separate from `preparing` because the two deserve different
+   * sentences: the first is a wait nobody notices, the second is a wait
+   * somebody is about to give up on.
+   */
+  | "preparing_slowly"
+  | "ready"
+  | "absent"
+  | "unavailable";
 
 /** What the viewfinder is saying. One key, translated by the app. */
 export type ViewfinderStatus =
   | "idle"
   | "preparing"
+  | "preparing_slowly"
   | "unavailable"
   | "too_dark"
   | "move_closer"
@@ -97,6 +109,10 @@ export function viewfinderStatus(input: ViewfinderInput): ViewfinderStatus {
   // Above `isReading`, because on the first still frame both are true and this is
   // the one that says why it is taking so long.
   if (input.reader === "preparing") return "preparing";
+
+  // Same place in the order once the wait is long enough to need explaining:
+  // it is still the thing holding everything else up.
+  if (input.reader === "preparing_slowly") return "preparing_slowly";
 
   if (input.isReading) return "reading";
 

@@ -23,7 +23,6 @@
  * chiamata per un prodotto o per una valutazione esce dal browser — senza quei
  * dati una scheda non si può disegnare, comunque la si scriva.
  */
-import type { Page } from "@playwright/test";
 import { paths } from "../../src/app/paths";
 import { it as words } from "../../src/i18n/it";
 import {
@@ -35,25 +34,14 @@ import {
   getLookupMock,
   seedSession,
 } from "../mocks/index";
+import { stubScanner } from "../camera";
 import { expect, test } from "./fixtures";
-
-/** La sola API del browser che si sostituisce: un decodificatore che legge un codice. */
-async function stubDetector(page: Page, barcode: string): Promise<void> {
-  await page.addInitScript((code: string) => {
-    class StubBarcodeDetector {
-      detect(): Promise<readonly { rawValue: string }[]> {
-        return Promise.resolve([{ rawValue: code }]);
-      }
-    }
-    Reflect.set(globalThis, "BarcodeDetector", StubBarcodeDetector);
-  }, barcode);
-}
 
 test("un codice che il catalogo non conosce porta all'attesa spiegata e poi al «non trovato»", async ({
   page,
   mock,
 }) => {
-  await stubDetector(page, A_BARCODE);
+  await stubScanner(page, A_BARCODE);
 
   // Ogni chiamata che esce, per poter dire alla fine che nessuna riguardava un
   // prodotto o una valutazione.

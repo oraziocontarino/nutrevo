@@ -26,6 +26,39 @@
  * letters and its name in Italian, and every extra pack is another download for a
  * gain nobody measured.
  *
+ * ## The engine is ours, and comes from our own origin
+ *
+ * **This is the part that was broken and is the likeliest reason nothing ever
+ * happened for the reader who reported it.** By default `tesseract.js` fetches
+ * three things from `cdn.jsdelivr.net` the first time it is used: its worker
+ * script, its WebAssembly core, and the Italian dictionary. Three third-party
+ * requests, on a page whose camera is already open, from a browser that may well
+ * refuse them — Brave on iOS has its shields on out of the box — and from a shop
+ * with one bar of signal. A refused request rejects and can be reported; a
+ * **blocked** one neither resolves nor rejects, and the screen simply waits.
+ *
+ * So all three are served by us. They are ordinary bundler assets: `?url`
+ * imports resolved out of `node_modules`, copied into the build by Vite, hashed,
+ * cached for ever and never hand-copied — a file copied by hand is a file that
+ * one day no longer matches the library it came from. The CDN, the browser's
+ * shields and the open internet all stop being variables, and the reading works
+ * **offline**, which for somebody standing in a shop is the point.
+ *
+ * Provenance and licence, because hosting somebody's work means saying whose.
+ * All three are installed packages with pinned versions, not downloads:
+ *
+ *  - `tesseract.js` 7.0.0 — **Apache-2.0** — the worker script;
+ *  - `tesseract.js-core` 7.0.0 — **Apache-2.0** — the WebAssembly build of
+ *    Tesseract itself, three variants of it (see the plugin for which and why);
+ *  - `@tesseract.js-data/ita` 1.0.0 — **MIT** — the `tessdata_best` Italian
+ *    model, from the Tesseract project.
+ *
+ * What a reader downloads the first time: one core (3.7 MB) plus the model
+ * (1.6 MB) plus the worker (0.1 MB) — about **5.4 MB**, once, then cached by the
+ * browser like any other asset of ours. What the deployment carries is larger,
+ * because all three cores ship so that the right one can be chosen: about
+ * **12.8 MB**. The difference is ours to pay and costs the reader nothing.
+ *
  * ## Nothing leaves the device
  *
  * Everything in this file runs in the page. The frame is read where it was taken,
@@ -52,6 +85,29 @@ type Recognizer = Awaited<
   ReturnType<typeof import("tesseract.js").createWorker>
 >;
 
+/**
+ * Where **our** copies of the engine are served from.
+ *
+ * Three paths under one prefix, and they are fixed rather than hashed on
+ * purpose: `corePath` and `langPath` are **directories** that the library
+ * appends a filename to — it picks the WebAssembly build that matches the
+ * browser's SIMD support, and the model file that matches the language — so a
+ * bundler's hashed filename has nothing to point at.
+ *
+ * The files get there from `node_modules`, copied into the build by the
+ * `tesseract-assets` plugin in `apps/web/vite.config.ts` and served from
+ * `node_modules` in development by the same plugin. Nothing is copied by hand:
+ * a file copied by hand is a file that one day no longer matches the library it
+ * came from, and the failure would be a worker that loads and then cannot run.
+ *
+ * The prefix is written here and in that plugin, which is two places, and the
+ * two are held together by an end-to-end test that asks the server for each of
+ * these paths on both engines (`tesseractAssets.e2e.ts`). A typo here would
+ * otherwise show up as «the reader did not load», which is the one symptom this
+ * whole change exists to remove.
+ */
+const ASSET_BASE = "/tesseract";
+
 let worker: Promise<Recognizer> | null = null;
 
 /**
@@ -65,7 +121,13 @@ function engine(): Promise<Recognizer> {
   const started: Promise<Recognizer> =
     worker ??
     import("tesseract.js")
-      .then(async (module) => module.createWorker(LANGUAGE))
+      .then(async (module) =>
+        module.createWorker(LANGUAGE, undefined, {
+          workerPath: `${ASSET_BASE}/worker.min.js`,
+          corePath: `${ASSET_BASE}/core`,
+          langPath: `${ASSET_BASE}/lang`,
+        }),
+      )
       .catch((reason: unknown) => {
         // Forgotten rather than remembered as broken: the first attempt may have
         // been made offline, and the next still frame is a fine moment to retry.

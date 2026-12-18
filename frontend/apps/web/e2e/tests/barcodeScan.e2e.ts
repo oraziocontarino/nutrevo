@@ -27,26 +27,12 @@ import {
   createLookupMock,
   seedSession,
 } from "../mocks/index";
+import { stubScanner } from "../camera";
 import { expect, test } from "./fixtures";
 
 /** A one pixel PNG: the decoder is a stub, so the picture only has to be a picture. */
 const A_PICTURE =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
-
-/**
- * The browser API the component looks for, answering one code. Installed before
- * anything on the page runs, exactly where `globalThis.BarcodeDetector` would be.
- */
-async function stubDetector(page: Page, barcode: string): Promise<void> {
-  await page.addInitScript((code: string) => {
-    class StubBarcodeDetector {
-      detect(): Promise<readonly { rawValue: string }[]> {
-        return Promise.resolve([{ rawValue: code }]);
-      }
-    }
-    Reflect.set(globalThis, "BarcodeDetector", StubBarcodeDetector);
-  }, barcode);
-}
 
 /** A camera the reader has refused: the only failure every browser words alike. */
 async function refuseCamera(page: Page): Promise<void> {
@@ -70,7 +56,7 @@ test("the camera starts on its own and the code it reads opens the product's she
   const product = aProduct();
   const evaluation = anEvaluation({ productId: product.id });
 
-  await stubDetector(page, A_BARCODE);
+  await stubScanner(page, A_BARCODE);
 
   const asked: unknown[] = [];
   page.on("request", (request) => {
@@ -114,7 +100,7 @@ test("a refused camera offers the picture of the code, and the picture works", a
   const product = aProduct();
   const evaluation = anEvaluation({ productId: product.id });
 
-  await stubDetector(page, A_BARCODE);
+  await stubScanner(page, A_BARCODE);
   await refuseCamera(page);
 
   await seedSession(page);

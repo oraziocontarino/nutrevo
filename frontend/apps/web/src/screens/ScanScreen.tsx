@@ -111,6 +111,7 @@ export function ScanScreen() {
     onFrame: onCameraFrame,
     abandon: abandonReading,
     reset: resetReading,
+    retryReader,
   } = useOcrScan({ enabled: textRefinement });
   const [isActive, setIsActive] = useState(false);
   const [isPreparing, setIsPreparing] = useState(true);
@@ -261,6 +262,20 @@ export function ScanScreen() {
                 : { statusLabel: scanViewfinder[viewfinder] })}
               onFrame={onCameraFrame}
             />
+          </div>
+        ) : null}
+
+        {/* La via d'uscita, e solo quando serve davvero.
+            `unavailable` vuol dire che il lettore non è arrivato o non ha
+            risposto, e fino a ieri la riga nel mirino lo diceva e basta. Dire a
+            qualcuno che qualcosa è rotto senza dargli niente da fare è peggio
+            che tacere: questo bottone ritenta **solo** il lettore e lascia in
+            piedi la scansione del codice, che sta ancora girando. */}
+        {viewfinder === "unavailable" && state.status === "scanning" ? (
+          <div className="nvw-Screen-actions">
+            <Button variant="secondary" onPress={retryReader}>
+              {it.scan.retryReading}
+            </Button>
           </div>
         ) : null}
 

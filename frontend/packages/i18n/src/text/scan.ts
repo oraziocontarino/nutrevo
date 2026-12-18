@@ -63,6 +63,15 @@ export const scan = {
    */
   readingTitle: "Letto sulla confezione",
   readingSpinnerLabel: "Lettura della confezione in corso",
+  /**
+   * La via d'uscita da `unavailable`.
+   *
+   * Riprova **solo il lettore**, non la scansione: il codice a barre sotto sta
+   * ancora girando e potrebbe riuscire da un momento all'altro, e buttarlo via
+   * per ritentare un download sarebbe togliere a qualcuno la cosa che funziona
+   * per riprovare quella che non funzionava.
+   */
+  retryReading: "Riprova a leggere la confezione",
 } as const;
 
 /**
@@ -112,8 +121,32 @@ export const scanViewfinder = {
   /** Non c'è niente da dire: nessuna riga si disegna. */
   idle: null,
   preparing: "Sto preparando il lettore…",
+  /**
+   * La stessa attesa, detta a chi ha cominciato a dubitare che stia succedendo
+   * qualcosa.
+   *
+   * Dopo cinque secondi «sto preparando il lettore…» non è più informazione: è
+   * la stessa riga di prima, e una riga che non cambia mentre il tempo passa si
+   * legge come una schermata bloccata. Questa dice due cose in più, e tutt'e due
+   * vere: che la lentezza è della prima volta soltanto, e che il codice a barre
+   * nel frattempo funziona — così chi non vuole aspettare sa che può non farlo.
+   */
+  preparing_slowly:
+    "Sto ancora preparando il lettore: la prima volta può volerci un po'. " +
+    "Intanto il codice a barre funziona.",
+  /**
+   * Il lettore non c'è, e non arriverà in questa scansione.
+   *
+   * «Non riesce» e non «non parte»: ora ci si arriva in due modi — il motore
+   * che non è mai arrivato entro la scadenza, e quello che è arrivato e poi non
+   * ha risposto su un fotogramma. Dall'esterno sono la stessa cosa, e la frase
+   * dev'essere vera per tutt'e due. Non dice **perché**: potrebbe essere la
+   * rete, il browser o noi, e da qui non lo sappiamo — dirlo sarebbe inventare.
+   * Accanto, la schermata mette un bottone per riprovare, perché dire a
+   * qualcuno che è rotto senza dargli niente da fare è peggio che tacere.
+   */
   unavailable:
-    "La lettura della confezione non parte. Il codice a barre funziona lo stesso.",
+    "La lettura della confezione non riesce. Il codice a barre funziona lo stesso.",
   too_dark: "Troppo buio",
   move_closer: "Avvicinati alla confezione",
   hold_still: "Tieni fermo",

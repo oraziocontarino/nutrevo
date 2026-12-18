@@ -14,7 +14,6 @@
  * Il secondo test è l'altra metà del controllo: un codice la cui ultima cifra non
  * torna è una lettura sbagliata, e non esce nessuna richiesta.
  */
-import type { Page } from "@playwright/test";
 import { paths } from "../../src/app/paths";
 import {
   it as words,
@@ -31,25 +30,14 @@ import {
   createLookupMock,
   seedSession,
 } from "../mocks/index";
+import { stubScanner } from "../camera";
 import { expect, test } from "./fixtures";
-
-/** La sola API del browser che si sostituisce: un decodificatore che legge un codice. */
-async function stubDetector(page: Page, barcode: string): Promise<void> {
-  await page.addInitScript((code: string) => {
-    class StubBarcodeDetector {
-      detect(): Promise<readonly { rawValue: string }[]> {
-        return Promise.resolve([{ rawValue: code }]);
-      }
-    }
-    Reflect.set(globalThis, "BarcodeDetector", StubBarcodeDetector);
-  }, barcode);
-}
 
 test("un codice sconosciuto chiede il nome, e la ricerca per nome porta alla scheda", async ({
   page,
   mock,
 }) => {
-  await stubDetector(page, A_BARCODE);
+  await stubScanner(page, A_BARCODE);
 
   const sent: unknown[] = [];
   page.on("request", (request) => {
@@ -120,7 +108,7 @@ test("un codice la cui ultima cifra non torna è una lettura sbagliata, e non pa
   mock,
 }) => {
   // Tredici cifre, dunque la forma va bene; l'ultima cifra però non corrisponde.
-  await stubDetector(page, "8014030007205");
+  await stubScanner(page, "8014030007205");
 
   const lookups: string[] = [];
   page.on("request", (request) => {
