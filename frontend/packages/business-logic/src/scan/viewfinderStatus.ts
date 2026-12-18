@@ -1,144 +1,130 @@
 /**
- * The one line the viewfinder shows, as a key.
+ * L'unica riga che il mirino mostra, come chiave.
  *
- * ## Why this exists
+ * ## Perché esiste, e perché è stata riscritta
  *
- * Because it did not, and that cost a reader a scan nobody could explain. Somebody
- * held a tin in front of the camera and **nothing happened**: no reading, no
- * sentence, no request reaching the server, nothing on the screen that
- * distinguished «I am working» from «I am broken». The frame gate was refusing
- * every frame for a reason it knew perfectly well and told no one.
+ * Esiste perché non c'era, e la sua assenza è costata una segnalazione che
+ * nessuno riusciva a spiegare: qualcuno teneva una lattina davanti alla
+ * fotocamera e **non succedeva niente**, senza una frase che distinguesse «sto
+ * lavorando» da «sono rotto».
  *
- * So this file is the correction of the experience and the diagnosis at the same
- * time, which is the only reason it earns its place: from now on a reader who
- * reports «non è successo niente» reports it already diagnosed, because the line
- * they were looking at says which of the gates was shut.
+ * È stata riscritta perché la prima versione ha rifatto lo stesso errore in
+ * piccolo: **«Sto leggendo…» copriva due stati** — una lettura davvero in volo
+ * e un fotogramma fermo con nessuno che faceva niente — e la seconda diagnosi
+ * sbagliata è costata quanto la prima. Una frase che copre due stati è un bug
+ * che si presenta come un'etichetta.
  *
- * ## The rules the words obey
+ * Adesso il mirino parla **solo mentre la fotocamera è aperta e il conto
+ * scorre**, e dice una cosa sola: com'è il fotogramma che sta arrivando. Che
+ * cosa succede dopo lo dice la schermata, dove c'è posto per dirlo bene: a
+ * fotocamera chiusa non c'è un mirino su cui scrivere, e «ricerca in corso» con
+ * il suo avanzamento è un pannello, non una riga sopra un'immagine che non c'è
+ * più.
  *
- *  - **Keys, never sentences.** `business-logic` does not know Italian; the app
- *    cuts the key against `@nutrevo/i18n`. The lint enforces it, and so does the
- *    direction of the arrows in `CLAUDE.md`.
- *  - **The outcome, never the machinery.** `move_closer` is something the reader
- *    can do. `no_contrast` is something we measured, and would be a code with
- *    extra steps.
- *  - **Never an error code, and never a fault the reader did not cause.** The one
- *    bad-news key here, `unavailable`, exists because a reader who waits forever
- *    deserves to be told that waiting will not help.
- *  - **Silence where there is genuinely nothing to say.** An installation with no
- *    optical reader is not a fault to announce; it is a feature that is not there,
- *    and `idle` is the honest answer.
+ * ## Le regole a cui obbediscono le parole
+ *
+ *  - **Chiavi, mai frasi.** `business-logic` non sa l'italiano; la app taglia la
+ *    chiave contro `@nutrevo/i18n`. Lo impone il lint, e la direzione delle
+ *    frecce in `CLAUDE.md`.
+ *  - **L'esito, mai il meccanismo.** `move_closer` è una cosa che chi legge può
+ *    fare; `no_contrast` è una cosa che abbiamo misurato, cioè un codice
+ *    d'errore con più sillabe.
+ *  - **Una chiave, uno stato.** Se due situazioni meritano la stessa frase, o
+ *    sono la stessa situazione o la frase è sbagliata.
+ *  - **Silenzio dove non c'è niente da dire.** Un'installazione senza lettore
+ *    non è un guasto da annunciare, e `idle` è la risposta onesta.
  */
 import type { FrameVerdict } from "./frameGate.js";
+import type { ScanPhase } from "./scanPhase.js";
 
 /**
- * Where the device's optical reader is.
+ * Dov'è il lettore ottico del dispositivo.
  *
- * `absent` and `unavailable` are not the same thing, and keeping them apart is the
- * whole reason this is not a boolean. `absent` is a platform that has no reader to
- * load — nothing failed, and saying anything would be describing a machine the
- * reader is not operating. `unavailable` is a reader that exists, was asked for,
- * and did not arrive: the engine and its dictionary come down from a network that
- * may be out, and that silence is a thing to say out loud.
+ * `absent` e `unavailable` non sono la stessa cosa, e tenerli distinti è il
+ * motivo per cui questo non è un booleano. `absent` è una piattaforma che non ha
+ * niente da caricare: non è fallito niente, e parlarne sarebbe descrivere una
+ * macchina che chi legge non sta usando. `unavailable` è un lettore che esiste,
+ * è stato chiesto e non è arrivato.
  */
 export type ReaderPhase =
   | "unknown"
   | "preparing"
   /**
-   * Still coming, and taking long enough that saying nothing is a lie of
-   * omission. Separate from `preparing` because the two deserve different
-   * sentences: the first is a wait nobody notices, the second is a wait
-   * somebody is about to give up on.
+   * Ancora in arrivo, e da abbastanza tempo che tacere sarebbe una bugia per
+   * omissione. Separato da `preparing` perché i due meritano frasi diverse: la
+   * prima è un'attesa che nessuno nota, la seconda un'attesa che qualcuno sta
+   * per abbandonare.
    */
   | "preparing_slowly"
   | "ready"
   | "absent"
   | "unavailable";
 
-/** What the viewfinder is saying. One key, translated by the app. */
+/** Che cosa dice il mirino. Una chiave, tradotta dalla app. */
 export type ViewfinderStatus =
+  /** Niente: o non si legge su questa installazione, o la fotocamera è chiusa. */
   | "idle"
-  | "preparing"
-  | "preparing_slowly"
+  /** Il motore non arriverà: lo diciamo mentre si raccoglie ancora. */
   | "unavailable"
   | "too_dark"
   | "move_closer"
   | "hold_still"
-  | "illegible"
-  | "reading";
+  /** Il fotogramma è buono ed è stato tenuto: «così va bene, resta fermo». */
+  | "holding";
 
 export interface ViewfinderInput {
-  /** Whether this installation reads the front of a pack at all. */
+  /** Se questa installazione legge il fronte di una confezione. */
   readonly enabled: boolean;
   readonly reader: ReaderPhase;
-  /** A reading or a refinement is in flight. */
-  readonly isReading: boolean;
-  /** What the last frame was, or `null` before the first one arrives. */
+  /** Dove siamo nel giro. Solo `collecting` ha un mirino da scrivere. */
+  readonly phase: ScanPhase;
+  /** Com'era l'ultimo fotogramma, o `null` prima che ne arrivi uno. */
   readonly frame: FrameVerdict | null;
-  /**
-   * The last burst was read and came back with nothing usable.
-   *
-   * It is a separate input and not a verdict of `frameGate.ts` because the gate
-   * cannot know it: the gate judges the picture, and this is what happened
-   * *after* the picture was judged good enough and handed to the recogniser.
-   *
-   * It exists because «non riesco a leggere» and «tieni fermo» are different
-   * sentences and the screen could only say the second. A reader holding a tin
-   * perfectly still in front of a recogniser that gets nothing off it was told
-   * «sto leggendo…», and then told it again, for as long as they stood there.
-   * Cleared the moment the framing moves: the next pack is owed a fresh start.
-   */
-  readonly illegible?: boolean;
 }
 
 /**
- * The order matters and is the argument of this file.
+ * L'ordine conta ed è l'argomento di questo file.
  *
- * Several of these are true at once on the frame that ends a still window — the
- * reader is being fetched, a reading is in flight, and the frame is still — and
- * the one shown is the one that explains the wait the reader is actually in.
+ * Più d'una di queste è vera insieme mentre il conto scorre — il motore sta
+ * arrivando **e** la mano trema — e quella che si mostra è quella che spiega
+ * l'attesa in cui chi legge si trova davvero.
  */
 export function viewfinderStatus(input: ViewfinderInput): ViewfinderStatus {
-  // Nothing is read here, so nothing is said. See `ReaderPhase`.
+  // Qui non si legge niente, quindi non si dice niente. Vedi `ReaderPhase`.
   if (!input.enabled || input.reader === "absent") return "idle";
 
-  // Before the outcome of a reading: a reader that is not coming makes every
-  // other line a lie, including a cheerful «tieni fermo».
+  // Fuori dalla raccolta non c'è un mirino: o la fotocamera non è ancora
+  // partita, o si è chiusa e la schermata ha preso la parola. **Questa riga è
+  // la correzione del difetto**: prima, fuori dal lavoro vero, il mirino
+  // continuava a dire «sto leggendo».
+  if (input.phase !== "collecting") return "idle";
+
+  // Prima dell'esito di un fotogramma: un lettore che non arriverà rende bugia
+  // ogni altra riga, compreso un allegro «tieni fermo».
   if (input.reader === "unavailable") return "unavailable";
 
-  // Above `isReading`, because on the first still frame both are true and this is
-  // the one that says why it is taking so long.
-  if (input.reader === "preparing") return "preparing";
-
-  // Same place in the order once the wait is long enough to need explaining:
-  // it is still the thing holding everything else up.
-  if (input.reader === "preparing_slowly") return "preparing_slowly";
-
-  if (input.isReading) return "reading";
+  /*
+   * Del motore che sta arrivando il mirino **non parla**, né quando è svelto né
+   * quando è lento: il conto alla rovescia sta già mostrando che qualcosa
+   * succede, e cinque secondi finiscono prima che un'attesa diventi lunga. Chi
+   * ne parla è il pannello della ricerca, dopo, dove c'è posto per dire a che
+   * punto siamo (`SearchingStep`).
+   */
 
   if (input.frame === null) return "idle";
 
   switch (input.frame) {
     case "too_dark":
       return "too_dark";
-    // Nothing in the frame survived the reduction to an eight by eight thumbnail,
-    // which on a pack means the pack is too small in it. «Avvicinati» is the one
-    // thing the reader can do about that.
+    // Niente è sopravvissuto alla riduzione a una miniatura 8×8, che su una
+    // confezione vuol dire che la confezione ci sta dentro troppo piccola.
     case "no_contrast":
       return "move_closer";
     case "moving":
       return "hold_still";
     case "still":
-      // The framing is good and the last attempt at it produced nothing: the
-      // reader is doing their part and the print is simply too small or too far,
-      // and «avvicinati» is the one thing left that helps. Below `moving` and
-      // `too_dark` on purpose — those are about the frame in front of us now,
-      // this is about the one before it.
-      if (input.illegible ?? false) return "illegible";
-
-      // The still window has closed and the frame is on its way to the reader:
-      // `isReading` has not been set yet in the same tick, and the reader should
-      // not see «tieni fermo» at the moment we stopped needing them to.
-      return "reading";
+      // Il fotogramma è buono ed è finito nella raccolta. È l'unica riga
+      // positiva del mirino, e dice una cosa sola e vera.
+      return "holding";
   }
 }

@@ -126,3 +126,31 @@
   text-align: center;
   text-shadow: 0 1px 3px var(--nv-color-camera-veil);
 }
+
+/* Il conto alla rovescia: grande, al centro della finestra, sopra la fotografia.
+   Non è un controllo e non si preme — dentro l'inquadratura non c'è niente da
+   premere — ed è l'unica cosa che dice a chi aspetta quanto sta aspettando. */
+.nv-BarcodeScanner-countdown {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-xs);
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  color: var(--nv-color-on-camera);
+  text-align: center;
+  text-shadow: 0 1px 4px var(--nv-color-camera-veil);
+}
+
+.nv-BarcodeScanner-countdownNumber {
+  font-size: var(--nv-type-size-xxl);
+  font-weight: var(--nv-type-weight-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.nv-BarcodeScanner-countdownHint {
+  font-size: var(--nv-type-size-sm);
+}

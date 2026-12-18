@@ -40,7 +40,7 @@ import {
 import { mergeReadings } from "./mergeReadings.js";
 import type { Reading } from "./ocrContract.js";
 import { DETAIL_SIDE, sharpnessOf } from "./sharpness.js";
-import { READINGS_PER_BURST } from "./useOcrScan.js";
+import { READINGS_PER_SCAN } from "./useOcrScan.js";
 import type { Box, Frame, Picture } from "./bench/scene.js";
 
 /**
@@ -149,7 +149,7 @@ function trial(
         focus: sharpnessOf(detailOf(processed.focus)),
       }))
       .sort((left, right) => right.focus - left.focus)
-      .slice(0, READINGS_PER_BURST)
+      .slice(0, READINGS_PER_SCAN)
       .map(({ processed }) => {
         const read = lines(processed);
 

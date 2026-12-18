@@ -155,14 +155,17 @@ export {
 } from "./scan/useBarcodeScan.js";
 export {
   useOcrScan,
-  BURST_FRAMES,
-  BURST_WINDOW_MS,
-  READINGS_PER_BURST,
+  COLLECT_KEEP,
+  READINGS_PER_SCAN,
+  READ_DEADLINE_MS,
+  PREPARE_DEADLINE_MS,
+  PREPARE_SLOW_MS,
   type CapturedFrame,
   type CapturedPicture,
   type OcrScan,
   type OcrScanOptions,
   type ScanSuggestion,
+  type SearchingStep,
 } from "./scan/useOcrScan.js";
 export { DETAIL_SIDE, sharpnessOf } from "./scan/sharpness.js";
 export {
@@ -176,7 +179,6 @@ export {
   MAX_STILL_DRIFT,
   MIN_LUMA_SPREAD,
   MIN_MEAN_LUMA,
-  STILLNESS_WINDOW_MS,
   type FrameVerdict,
   type Luma,
 } from "./scan/frameGate.js";
@@ -185,6 +187,15 @@ export {
   normalizeWord,
   MIN_SCAN_TEXT_WORDS,
 } from "./scan/textGate.js";
+export {
+  COLLECT_WINDOW_MS,
+  RECOGNISE_CEILING_MS,
+  SCAN_PHASES,
+  SCAN_PHASE_ESCAPES,
+  type PhaseEscape,
+  type ScanFailure,
+  type ScanPhase,
+} from "./scan/scanPhase.js";
 export { viewfinderStatus } from "./scan/viewfinderStatus.js";
 export type {
   ReaderPhase,

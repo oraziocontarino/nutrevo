@@ -42,7 +42,13 @@ import {
   useOcrScan,
 } from "@nutrevo/business-logic";
 import type { ScanErrorReason } from "@nutrevo/business-logic";
-import { scanSearchForReading, scanViewfinder } from "@nutrevo/i18n";
+import {
+  scanReadingFailed,
+  scanSearchForReading,
+  scanSearching,
+  scanSearchingProgress,
+  scanViewfinder,
+} from "@nutrevo/i18n";
 import { it, translate } from "../i18n/it";
 import { LookupPanel } from "../components/LookupPanel";
 import { Paragraph, Screen, ScreenHeader, Section } from "../components/Screen";
@@ -77,12 +83,20 @@ export function ScanScreen() {
    * camera would be torn down and reopened on every single render.
    */
   const {
+    phase: readingPhase,
+    failure: readingFailure,
+    secondsLeft,
+    readingsDone,
+    readingsPlanned,
+    searchingStep,
+    isCameraWanted,
     preview: reading,
     suggestion,
     status: viewfinder,
     onFrame: onCameraFrame,
     abandon: abandonReading,
     reset: resetReading,
+    giveUp: giveUpReading,
   } = useOcrScan({ enabled: textRefinement });
   const [isActive, setIsActive] = useState(false);
 
@@ -126,6 +140,13 @@ export function ScanScreen() {
       .join(" ");
     searchByName(words);
   }, [searchByName, suggestion]);
+
+  /** «Prova di nuovo»: rifà solo la lettura del fronte, fotocamera compresa. */
+  const retryReading = useCallback(() => {
+    resetReading();
+    setIsActive(false);
+    openCamera();
+  }, [openCamera, resetReading]);
 
   const startOver = useCallback(() => {
     setIsActive(false);
@@ -173,10 +194,12 @@ export function ScanScreen() {
           </Card>
         ) : null}
 
-        {/* The frame: no Card around it, and nothing on top of it. */}
-        {state.status === "scanning" ? (
+        {/* Il riquadro sparisce insieme alla fotocamera, come sul web. */}
+        {state.status === "scanning" && isCameraWanted ? (
           <BarcodeScanner
-            isActive={isActive}
+            /* A zero il conto chiude la fotocamera: il riconoscimento non
+               contende più il processore all'anteprima. */
+            isActive={isActive && isCameraWanted}
             onDetected={handleDetected}
             onError={handleError}
             videoLabel={it.scan.videoLabel}
@@ -190,8 +213,51 @@ export function ScanScreen() {
             {...(scanViewfinder[viewfinder] === null
               ? {}
               : { statusLabel: scanViewfinder[viewfinder] })}
+            // Il conto alla rovescia, identico al web: chi tiene la scatola sa
+            // quanto tempo sta perdendo.
+            {...(secondsLeft === null
+              ? {}
+              : {
+                  countdownLabel: String(secondsLeft),
+                  countdownHint: it.scan.countdownHint,
+                })}
             onFrame={onCameraFrame}
           />
+        ) : null}
+
+        {/* «Ricerca in corso» al posto della fotocamera, con a che punto è e
+            un bottone per rinunciare: nessuna fase è una trappola. */}
+        {readingPhase === "recognising" && state.status === "scanning" ? (
+          <Card padding="lg">
+            <Spinner label={it.scan.searchingSpinnerLabel} size="lg" />
+            <Paragraph>{it.scan.searchingTitle}</Paragraph>
+            <Paragraph tone="muted">{scanSearching[searchingStep]}</Paragraph>
+            {searchingStep === "reading" && readingsPlanned > 0 ? (
+              <Paragraph tone="muted">
+                {scanSearchingProgress(readingsDone, readingsPlanned)}
+              </Paragraph>
+            ) : null}
+            <Button variant="secondary" onPress={giveUpReading}>
+              {it.scan.giveUp}
+            </Button>
+          </Card>
+        ) : null}
+
+        {/* Il fallimento è un esito, non un guasto. Sul telefono la via a mano
+            è la ricerca per nome che il pannello offre già, quindi qui restano
+            la frase e «prova di nuovo». */}
+        {readingPhase === "failed" &&
+        readingFailure !== null &&
+        state.status === "scanning" ? (
+          <Card padding="lg">
+            <Paragraph>{scanReadingFailed[readingFailure].title}</Paragraph>
+            <Paragraph tone="muted">
+              {scanReadingFailed[readingFailure].description}
+            </Paragraph>
+            <Button variant="secondary" onPress={retryReading}>
+              {it.scan.tryAgain}
+            </Button>
+          </Card>
         ) : null}
 
         {reading !== null && state.status === "scanning" ? (

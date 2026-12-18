@@ -209,8 +209,12 @@ export function LookupPanel({
  *
  * Un campo solo e un gesto solo. Chi non vuole scrivere ha comunque l'uscita di
  * sempre: scansionare un altro prodotto.
+ *
+ * Esportato perché serve anche a `ScanScreen` quando la lettura del fronte non
+ * dà niente: la domanda è la stessa — «come si chiama?» — e un secondo modulo
+ * vorrebbe dire due validazioni, di cui una un giorno smette di combaciare.
  */
-function NameNeeded({
+export function NameNeeded({
   title,
   description,
   onName,

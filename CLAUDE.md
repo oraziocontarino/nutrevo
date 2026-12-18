@@ -469,13 +469,22 @@ essere **nuovo e non troppo povero** (`textGate.ts`), e dove l'installazione non
 guasto e un testo grezzo mostrato come «quello che ha visto la fotocamera» sarebbe il nostro rumore spacciato
 per una lettura.
 
-**Sulla pagina di scansione la fotocamera parte da sola e dentro l'inquadratura non c'è nessun comando.**
-Premere «Scansiona» nella navigazione *è* il consenso: un bottone «accendi la fotocamera» sulla pagina che
-si è appena scelta è un passo che nessuno capisce. Sopra l'immagine si disegna solo il mirino — velo,
-finestra libera, quattro angoli — e appena un codice si legge l'inquadratura si chiude e la ricerca parte
-da sé, con una riga che dice che sta partendo. Il caricamento di una foto resta, ma **solo dove la
-fotocamera non si può usare**: negata, assente, o pagina arrivata in `http://`. Chi ce l'ha e funziona non
-lo vede mai.
+**Sulla pagina di scansione la fotocamera parte da sola, dentro l'inquadratura non c'è nessun comando, e
+i secondi si vedono.** Premere «Scansiona» nella navigazione *è* il consenso. Sopra l'immagine si
+disegnano il mirino e un **conto alla rovescia di cinque secondi**: in quella finestra si raccolgono i
+fotogrammi buoni — il cancello di immobilità **scarta** i mossi e i bui, non innesca più niente — e a zero
+**la fotocamera si chiude**, il riquadro sparisce e la schermata dice «Ricerca in corso» con a che punto
+è. Un codice a barre interrompe il conto: vince lui, perché è un dato esatto. L'esito è la scheda, oppure
+«Non siamo riusciti a leggere l'etichetta» con «Prova di nuovo» e il campo per scrivere marca e nome.
+
+**Nessuna fase può restare appesa**: ognuna ha una scadenza o un bottone, e la regola vive accanto agli
+stati (`scanPhase.ts`) perché è lì che si dimentica. Non è una precauzione teorica: fino al 18 dicembre
+2026 «Sto leggendo…» era anche la frase di *fermo e inattivo*, e chi teneva ferma una lattina restava
+davanti a una schermata che dichiarava di lavorare mentre non succedeva niente. Due diagnosi sbagliate
+sono nate da quell'etichetta: **una frase che copre due stati è un difetto travestito da parola**.
+
+Il caricamento di una foto resta, ma **solo dove la fotocamera non si può usare**: negata, assente, o
+pagina arrivata in `http://`. Chi ce l'ha e funziona non lo vede mai.
 
 La scheda di un prodotto è fatta così, ed è il disegno che vincola i contratti: punteggio grande con pallino
 e fascia verbale, poi i criteri divisi in **Positivo** e **Negativo**, ciascuno con valore misurato e unità,

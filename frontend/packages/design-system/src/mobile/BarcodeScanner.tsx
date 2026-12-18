@@ -108,6 +108,28 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     textAlign: "center",
   },
+  // Il conto alla rovescia, grande e al centro della finestra.
+  countdown: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+  },
+  countdownNumber: {
+    fontFamily: typography.family.sans,
+    fontSize: typography.size.xxl,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  countdownHint: {
+    fontFamily: typography.family.sans,
+    fontSize: typography.size.sm,
+    textAlign: "center",
+  },
   hint: {
     position: "absolute",
     left: spacing.lg,
@@ -126,6 +148,8 @@ export function BarcodeScanner({
   videoLabel,
   hintLabel,
   statusLabel,
+  countdownLabel,
+  countdownHint,
   onFrame,
 }: BarcodeScannerProps) {
   /*
@@ -216,6 +240,24 @@ export function BarcodeScanner({
           <View style={[styles.veilFill, veil]} />
         </View>
         <View style={[styles.veilFill, veil]} />
+        {countdownLabel === undefined ? null : (
+          /* Il conto alla rovescia, al centro della finestra. Informazione e
+             non comando: dentro l'inquadratura non c'è niente da premere. */
+          <View style={styles.countdown}>
+            <Text
+              style={[styles.countdownNumber, { color: theme.colors.onCamera }]}
+            >
+              {countdownLabel}
+            </Text>
+            {countdownHint === undefined ? null : (
+              <Text
+                style={[styles.countdownHint, { color: theme.colors.onCamera }]}
+              >
+                {countdownHint}
+              </Text>
+            )}
+          </View>
+        )}
         {statusLabel === undefined ? null : (
           /* Announced politely: a reader who cannot see the picture is exactly
              the one who needs to be told that it is too dark. */

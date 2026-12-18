@@ -1,17 +1,19 @@
 /**
- * The hook that spends the money, and the four rules that stop it.
+ * Il conto alla rovescia, e le quattro regole che spendono o non spendono.
  *
- * The pure halves are proved next door — `frameGate.test.ts` for «has the hand
- * stopped», `sharpness.test.ts` for «which of these frames is in focus»,
- * `mergeReadings.test.ts` for «what did the readings agree on», `textGate.test.ts`
- * for «is this worth paying for». What is left here is what only the hook can get
- * wrong: that a burst of frames buys **one** call and not twelve, that it reads
- * the **sharpest** frames of the burst and not the most recent, that the call
- * carries what the readings agreed on, and that a barcode turning up mid-flight
- * wins and the refinement in the air is abandoned.
+ * Le metà pure si provano accanto — `frameGate.test.ts` per «questo fotogramma
+ * è buono», `sharpness.test.ts` per «quale è a fuoco», `mergeReadings.test.ts`
+ * per «su che cosa sono d'accordo», `textGate.test.ts` per «vale la pena
+ * pagarlo», `scanPhase.test.ts` per «nessuna fase resta appesa». Qui resta
+ * quello che solo l'hook può sbagliare: che cinque secondi di raccolta
+ * comprino **una** chiamata e non dodici, che si leggano i fotogrammi più
+ * nitidi e non gli ultimi arrivati, che a zero la fotocamera si chiuda, che un
+ * codice a barre interrompa tutto e vinca, e che da nessuna parte si resti ad
+ * aspettare per sempre.
  *
- * No test here waits for anything. The clock is Vitest's, the frames carry the
- * instants the test chooses, and every promise is driven to its end on purpose.
+ * Nessun test aspetta davvero: l'orologio è quello di Vitest, i fotogrammi
+ * portano gli istanti che il test sceglie, e ogni promessa viene portata a
+ * termine di proposito.
  */
 import { act, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,37 +26,38 @@ import {
 } from "../test/harness.js";
 import { DETAIL_SIDE } from "./sharpness.js";
 import type { Reading } from "./ocrContract.js";
+import { COLLECT_WINDOW_MS } from "./scanPhase.js";
 import {
-  BURST_FRAMES,
   PREPARE_DEADLINE_MS,
   PREPARE_SLOW_MS,
   READ_DEADLINE_MS,
+  READINGS_PER_SCAN,
   useOcrScan,
   type CapturedFrame,
   type CapturedPicture,
 } from "./useOcrScan.js";
 
-/** A frame with print on it, so the frame gate lets it through. */
+/** Un fotogramma con della stampa dentro, che il cancello lascia passare. */
 const printed = (shift = 0): readonly number[] =>
   Array.from({ length: 64 }, (_unused, index) =>
     (index + shift) % 2 === 0 ? 30 : 210,
   );
 
-/** A frame too dark to hold anything. */
+/** Un fotogramma troppo buio per contenere qualcosa. */
 const dark: readonly number[] = Array.from({ length: 64 }, () => 8);
 
 /**
- * The detail grid of a capture, with as much edge energy as `focus` asks for.
- *
- * Monotone on purpose: a bigger `focus` is a sharper picture, so a test can say
- * which frame of a burst ought to win without knowing what the measure computes.
+ * La griglia di dettaglio di una cattura, con l'energia di bordo che `focus`
+ * chiede. Monotona di proposito: `focus` più grande è un'immagine più nitida,
+ * così un test può dire quale fotogramma deve vincere senza sapere che cosa
+ * calcola la misura.
  */
 const detailOf = (focus: number): readonly number[] =>
   Array.from({ length: DETAIL_SIDE * DETAIL_SIDE }, (_unused, index) =>
     (index % DETAIL_SIDE) % 3 === 0 ? 128 - focus : 128 + focus,
   );
 
-/** A reading, as the recogniser hands it over. */
+/** Una lettura, come la consegna il riconoscitore. */
 const says = (text: string, confidence = 90): Reading => ({
   text,
   words: text
@@ -82,7 +85,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Mounts the hook with a reader the test drives. */
+/** Monta l'hook con un lettore guidato dal test. */
 function mount(options: {
   readonly read?: (uri: string) => Promise<Reading | null>;
   readonly route?: (request: RecordedRequest) => Response | undefined;
@@ -97,9 +100,9 @@ function mount(options: {
     useOcrScan({
       enabled: options.enabled ?? true,
       recognize: read,
-      // A reader that is simply there, unless the test is about one that is not.
-      // The platform's own would try to fetch `tesseract.js` over a network no
-      // test has.
+      // Un lettore che c'è e basta, se il test non parla d'altro. Quello della
+      // piattaforma proverebbe a scaricare `tesseract.js` da una rete che
+      // nessun test ha.
       prepare: options.prepare ?? (async () => "ready"),
     }),
   );
@@ -107,7 +110,7 @@ function mount(options: {
   return { ...rendered, calls };
 }
 
-/** The refinement calls among everything the client sent. */
+/** I raffinamenti, fra tutto quello che il client ha spedito. */
 const refinements = (calls: readonly RecordedRequest[]) =>
   calls.filter((call) => call.path === "/api/scan/refinements");
 
@@ -118,7 +121,7 @@ interface FedFrame {
   readonly focus?: number;
 }
 
-/** Feeds a run of frames, moving the clock to each one's instant. */
+/** Dà in pasto una sequenza di fotogrammi, portando l'orologio su ognuno. */
 async function feed(
   onFrame: (frame: CapturedFrame) => void,
   frames: readonly FedFrame[],
@@ -136,111 +139,136 @@ async function feed(
   }
 }
 
+/** Fa scadere i cinque secondi dichiarati. */
+async function countdownToZero() {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(COLLECT_WINDOW_MS + 500);
+  });
+}
+
 /**
- * Four frames of waving, then a framing held long enough to close the still
- * window **and** fill a whole burst behind it.
+ * Una mano ferma per tutta la finestra: dodici fotogrammi identici a 4 Hz.
+ *
+ * Il primo non ha un predecessore e quindi è «mosso» per definizione: il
+ * conto parte lo stesso, perché a farlo partire è l'arrivo del primo
+ * fotogramma e non la sua qualità.
  */
-const steadyBurst = (): readonly FedFrame[] => {
+const steadyFrames = (): readonly FedFrame[] => {
   const steady = printed();
 
-  return [
-    ...Array.from({ length: 4 }, (_unused, index) => ({
-      luma: printed(index),
-      at: index * 100,
-    })),
-    ...Array.from({ length: 24 }, (_unused, index) => ({
-      luma: steady,
-      at: 400 + index * 100,
-    })),
-  ];
+  return Array.from({ length: 12 }, (_unused, index) => ({
+    luma: steady,
+    at: index * 250,
+  }));
 };
 
 describe("useOcrScan", () => {
-  it("buys nothing while the hand is still moving", async () => {
-    const { result, calls } = mount({});
-
-    await feed(
-      result.current.onFrame,
-      Array.from({ length: 12 }, (_unused, index) => ({
-        luma: printed(index),
-        at: index * 100,
-      })),
-    );
-
-    expect(refinements(calls)).toHaveLength(0);
-  });
-
-  it("buys exactly one refinement for a burst that settles", async () => {
-    const { result, calls } = mount({});
-
-    await feed(result.current.onFrame, steadyBurst());
-
-    await waitFor(() => {
-      expect(refinements(calls)).toHaveLength(1);
-    });
-  });
-
-  it("reads several frames of the burst and still buys one refinement", async () => {
-    // The user's idea, without the video: one frame is a gamble, so a handful are
-    // kept — but the refinement is what costs money, and it stays at one.
+  it("non compra niente finché il conto non è finito", async () => {
     const read = vi.fn(async () => says(RAW));
     const { result, calls } = mount({ read });
 
-    await feed(result.current.onFrame, steadyBurst());
+    await feed(result.current.onFrame, steadyFrames());
+
+    expect(result.current.phase).toBe("collecting");
+    expect(read).not.toHaveBeenCalled();
+    expect(refinements(calls)).toHaveLength(0);
+  });
+
+  it("mostra i secondi che mancano, e partono da cinque", async () => {
+    const { result } = mount({});
+
+    await feed(result.current.onFrame, [{ luma: printed(), at: 0 }]);
+
+    expect(result.current.secondsLeft).toBe(COLLECT_WINDOW_MS / 1000);
+  });
+
+  it("a zero chiude la fotocamera e compra un raffinamento solo", async () => {
+    const read = vi.fn(async () => says(RAW));
+    const { result, calls } = mount({ read });
+
+    await feed(result.current.onFrame, steadyFrames());
+    expect(result.current.isCameraWanted).toBe(true);
+
+    await countdownToZero();
 
     await waitFor(() => {
       expect(refinements(calls)).toHaveLength(1);
     });
+    // Più fotogrammi letti, **una** chiamata: leggere è gratis e sul
+    // dispositivo, mettere in ordine le parole no.
     expect(read.mock.calls.length).toBeGreaterThan(1);
+    expect(read.mock.calls.length).toBeLessThanOrEqual(READINGS_PER_SCAN);
+    expect(result.current.isCameraWanted).toBe(false);
+    expect(result.current.phase).toBe("done");
   });
 
-  it("reads the sharpest frames of the burst, not the most recent", async () => {
-    // The whole reason the burst exists. The last frame is no more likely to be
-    // in focus than any other — it is merely the one that happened to be there
-    // when the window closed, which is what the old single capture took.
+  it("legge i fotogrammi più nitidi della raccolta, non gli ultimi", async () => {
     const read = vi.fn(async (_uri: string) => says(RAW));
     const { result } = mount({ read });
     const steady = printed();
 
-    const focusByIndex = [20, 90, 15, 10, 25, 12];
+    const focusByIndex = [20, 90, 15, 10, 25, 12, 88, 11];
     await feed(result.current.onFrame, [
       { luma: steady, at: 0 },
-      ...Array.from({ length: 10 }, (_unused, index) => ({
-        luma: steady,
-        at: 100 + index * 100,
-      })),
-      // The still window closes at 1000; from there on each frame is captured.
       ...focusByIndex.map((focus, index) => ({
         luma: steady,
-        at: 1100 + index * 100,
+        at: 250 + index * 250,
         uri: `data:focus-${String(focus)}`,
         focus,
       })),
     ]);
+    await countdownToZero();
 
     await waitFor(() => {
       expect(read).toHaveBeenCalled();
     });
     const asked = read.mock.calls.map((call) => call[0]);
     expect(asked).toContain("data:focus-90");
-    // The last frame the burst captured — the one the old single capture would
-    // have taken — is the blurriest, and it loses.
+    expect(asked).toContain("data:focus-88");
     expect(asked).not.toContain("data:focus-10");
   });
 
-  it("sends what the readings agreed on, not the last one that arrived", async () => {
-    // Two frames of the same tin. They agree on three words and disagree on the
-    // brand, each reading it its own wrong way and neither sure of it.
+  it("scarta i fotogrammi mossi e quelli bui dalla raccolta", async () => {
+    const read = vi.fn(async (_uri: string) => says(RAW));
+    const { result } = mount({ read });
+    const steady = printed();
+
+    await feed(result.current.onFrame, [
+      // Buio: non si raccoglie, per quanto nitido lo dica la griglia.
+      { luma: dark, at: 0, uri: "data:dark", focus: 99 },
+      { luma: dark, at: 250, uri: "data:dark-2", focus: 99 },
+      // Mosso: l'inquadratura è cambiata fra un fotogramma e l'altro.
+      { luma: printed(1), at: 500, uri: "data:moving", focus: 98 },
+      // Il primo fermo dopo un fotogramma mosso è ancora «mosso»: il confronto
+      // è con quello di prima, che era un'altra inquadratura.
+      { luma: steady, at: 750, uri: "data:settling", focus: 10 },
+      { luma: steady, at: 1_000, uri: "data:good-1", focus: 11 },
+      { luma: steady, at: 1_250, uri: "data:good-2", focus: 12 },
+    ]);
+    await countdownToZero();
+
+    await waitFor(() => {
+      expect(read).toHaveBeenCalled();
+    });
+    const asked = read.mock.calls.map((call) => call[0]);
+    expect(asked).not.toContain("data:dark");
+    expect(asked).not.toContain("data:moving");
+    expect(asked).toContain("data:good-1");
+  });
+
+  it("manda quello su cui le letture sono d'accordo", async () => {
     const readings = [
       says("PURlNA ONE ADULT CHICKEN", 55),
       says("PURINA ONE ADULT CHICKEN", 55),
+      says("PURlNA ONE ADULT CHICKEN", 20),
     ];
     let next = 0;
     const { result, calls } = mount({
       read: async () => readings[next++] ?? null,
     });
 
-    await feed(result.current.onFrame, steadyBurst());
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
 
     await waitFor(() => {
       expect(refinements(calls)).toHaveLength(1);
@@ -250,49 +278,42 @@ describe("useOcrScan", () => {
       typeof sent === "object" && sent !== null
         ? String(Reflect.get(sent, "text"))
         : "";
-    // What both frames saw survives; the two spellings neither frame was sure of
-    // do not. The old code would have sent one of them, whichever arrived last.
-    expect(text).toBe("ONE ADULT CHICKEN");
+    expect(text).toContain("ONE ADULT CHICKEN");
   });
 
-  it("never reads a frame too dark to hold text", async () => {
-    const read = vi.fn(async () => says(RAW));
-    const { result, calls } = mount({ read });
+  it("dice che non è riuscito a leggere, invece di restare appeso", async () => {
+    const { result, calls } = mount({ read: async () => null });
 
-    // A phone face down on a table is perfectly still, forever.
-    await feed(
-      result.current.onFrame,
-      Array.from({ length: 40 }, (_unused, index) => ({
-        luma: dark,
-        at: index * 100,
-      })),
-    );
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
 
-    expect(read).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(result.current.phase).toBe("failed");
+    });
+    expect(result.current.failure).toBe("unreadable");
+    // Una raccolta illeggibile costa delle letture, non una chiamata.
     expect(refinements(calls)).toHaveLength(0);
   });
 
-  it("does not pay twice for the same unmoved box", async () => {
-    const { result, calls } = mount({});
-    const steady = printed();
+  it("non raccoglie niente se non arriva un fotogramma buono, e lo dice", async () => {
+    const { result } = mount({});
 
-    // Still for six seconds: one burst, and the frame gate stays disarmed.
     await feed(
       result.current.onFrame,
-      Array.from({ length: 60 }, (_unused, index) => ({
-        luma: steady,
-        at: index * 100,
+      Array.from({ length: 8 }, (_unused, index) => ({
+        luma: dark,
+        at: index * 250,
       })),
     );
+    await countdownToZero();
 
     await waitFor(() => {
-      expect(refinements(calls)).toHaveLength(1);
+      expect(result.current.phase).toBe("failed");
     });
+    expect(result.current.failure).toBe("unreadable");
   });
 
-  it("lets the barcode win and abandons the refinement in flight", async () => {
-    // The refinement is held open until the test releases it, so the barcode
-    // genuinely arrives while it is in the air.
+  it("lascia vincere il codice a barre e abbandona quello che c'è in volo", async () => {
     let release: (value: Response) => void = () => undefined;
     const held = new Promise<Response>((resolve) => {
       release = resolve;
@@ -302,13 +323,13 @@ describe("useOcrScan", () => {
     const heldCalls = installFetch(() => held as unknown as Response);
     calls.length = 0;
 
-    await feed(result.current.onFrame, steadyBurst());
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
 
     await waitFor(() => {
       expect(refinements(heldCalls)).toHaveLength(1);
     });
 
-    // The barcode arrives: a barcode is exact, a reading is probable.
     act(() => {
       result.current.abandon();
     });
@@ -318,38 +339,41 @@ describe("useOcrScan", () => {
       await Promise.resolve();
     });
 
-    // The answer landed, and the hook ignored it: nothing is proposed.
     expect(result.current.preview).toBeNull();
     expect(result.current.suggestion).toBeNull();
   });
 
-  it("stops reading altogether once the barcode has won", async () => {
+  it("interrompe il conto quando il codice a barre arriva", async () => {
     const read = vi.fn(async () => says(RAW));
     const { result } = mount({ read });
 
+    await feed(result.current.onFrame, steadyFrames());
     act(() => {
       result.current.abandon();
     });
+    await countdownToZero();
 
-    await feed(result.current.onFrame, steadyBurst());
-
-    // The code is already being looked up. Reading the box is now pure cost.
     expect(read).not.toHaveBeenCalled();
+    expect(result.current.phase).toBe("idle");
   });
 
-  it("reads nothing at all where the installation has no refinement", async () => {
+  it("non legge niente dove l'installazione non sa raffinare", async () => {
     const read = vi.fn(async () => says(RAW));
     const { result, calls } = mount({ read, enabled: false });
 
-    await feed(result.current.onFrame, steadyBurst());
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
 
-    // Not «read it and show the raw text»: a reading nobody can tidy is our noise,
-    // and the barcode path is complete without it. Nothing is downloaded either.
+    // Non «leggi e mostra il testo grezzo»: una lettura che nessuno può
+    // mettere in ordine è rumore nostro, e il codice a barre basta a sé.
     expect(read).not.toHaveBeenCalled();
     expect(refinements(calls)).toHaveLength(0);
+    // E la fotocamera non si chiude mai, perché nessun conto è partito.
+    expect(result.current.isCameraWanted).toBe(true);
+    expect(result.current.phase).toBe("idle");
   });
 
-  it("proposes nothing when the server was not sure enough", async () => {
+  it("non propone niente quando il server non se l'è sentita", async () => {
     const { result } = mount({
       route: () =>
         json({
@@ -360,98 +384,57 @@ describe("useOcrScan", () => {
         }),
     });
 
-    await feed(result.current.onFrame, steadyBurst());
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
 
     await waitFor(() => {
       expect(result.current.preview).toBe("Purina One Adult Chicken");
     });
-    // The tidied text is shown, because that is what was asked for. No brand is,
-    // because the server refused to vouch for one.
     expect(result.current.suggestion).toBeNull();
+    expect(result.current.phase).toBe("done");
   });
 
-  it("goes quiet and stops reading when the refinement refuses", async () => {
-    const read = vi.fn(async () => says(RAW));
-    const { result } = mount({
-      read,
-      route: () => problem(503, "ai_unavailable"),
-    });
+  it("quando il raffinamento rifiuta lo dice, senza inventare la causa", async () => {
+    const { result } = mount({ route: () => problem(503, "ai_unavailable") });
 
-    await feed(result.current.onFrame, steadyBurst());
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
 
     await waitFor(() => {
-      expect(read.mock.calls.length).toBeGreaterThan(0);
+      expect(result.current.phase).toBe("failed");
     });
-    const afterFirstBurst = read.mock.calls.length;
-
-    // Moving on to another box must not try again: one refusal is this
-    // installation telling us it cannot do this.
-    await feed(result.current.onFrame, [
-      ...Array.from({ length: 4 }, (_unused, index) => ({
-        luma: printed(index),
-        at: 4000 + index * 100,
-      })),
-      ...Array.from({ length: 24 }, (_unused, index) => ({
-        luma: printed(1),
-        at: 4400 + index * 100,
-      })),
-    ]);
-
-    expect(read).toHaveBeenCalledTimes(afterFirstBurst);
-    expect(result.current.preview).toBeNull();
+    expect(result.current.failure).toBe("service");
   });
 
-  it("holds still for the whole window before it captures anything", async () => {
-    const read = vi.fn(async () => says(RAW));
-    const { result } = mount({ read });
-    const steady = printed();
+  it("riparte da capo, fotocamera compresa, quando glielo si chiede", async () => {
+    const { result } = mount({ read: async () => null });
 
-    // The first frame has nothing to be compared with, so the window can only
-    // start at the second one; the burst then needs its own frames behind it.
-    await feed(result.current.onFrame, [
-      { luma: steady, at: 0 },
-      { luma: steady, at: 100 },
-      { luma: steady, at: 999 },
-    ]);
-    expect(read).not.toHaveBeenCalled();
-
-    await feed(
-      result.current.onFrame,
-      Array.from({ length: BURST_FRAMES }, (_unused, index) => ({
-        luma: steady,
-        at: 1000 + index * 100,
-      })),
-    );
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
     await waitFor(() => {
-      expect(read).toHaveBeenCalled();
+      expect(result.current.phase).toBe("failed");
     });
+
+    act(() => {
+      result.current.reset();
+    });
+
+    expect(result.current.phase).toBe("idle");
+    expect(result.current.isCameraWanted).toBe(true);
+    expect(result.current.failure).toBeNull();
   });
 });
 
 /**
- * The viewfinder has to say what is happening.
+ * L'identità di `onFrame`, che è una fotocamera che resta aperta.
  *
- * This is the half of the feature that was missing, and the reason the first
- * report of it could not be diagnosed: the gates were refusing every frame and
- * the screen looked exactly like a screen that was working.
+ * `BarcodeScanner` elenca la sua callback fra le dipendenze di un effetto, e
+ * un'identità nuova smonta la fotocamera e ne apre un'altra. `enabled` arriva
+ * da `GET /api/capabilities`, cioè **dopo** il montaggio.
  */
-/**
- * The identity of `onFrame`, which is a camera that stays open.
- *
- * `BarcodeScanner` lists its frame callback among an effect's dependencies, so
- * a new identity tears the camera down and opens it again. `enabled` comes from
- * `GET /api/capabilities`, which answers **after** mount: it flips from false to
- * true a moment after the screen appears, and the camera was being restarted
- * right then, every single time. On WebKit the interrupted `play()` rejects and
- * the screen said «la fotocamera non è disponibile».
- */
-describe("the frame callback", () => {
-  it("keeps the same identity when the installation's capabilities arrive", () => {
+describe("la callback dei fotogrammi", () => {
+  it("non cambia identità quando arrivano le capacità dell'installazione", () => {
     installFetch(() => json(REFINEMENT));
-    // Hoisted, because the real screen passes neither: they default to the
-    // platform's own module-level functions, which never change identity. An
-    // inline arrow here would be the test making its own churn and then
-    // measuring it.
     const recognize = async () => says(RAW);
     const prepare = async () => "ready" as const;
 
@@ -468,8 +451,8 @@ describe("the frame callback", () => {
   });
 });
 
-describe("what the viewfinder says", () => {
-  it("asks for a steady hand while the framing moves", async () => {
+describe("quello che il mirino dice", () => {
+  it("chiede mano ferma mentre l'inquadratura si muove", async () => {
     const { result } = mount({});
 
     await feed(
@@ -483,7 +466,7 @@ describe("what the viewfinder says", () => {
     expect(result.current.status).toBe("hold_still");
   });
 
-  it("says it is too dark rather than nothing at all", async () => {
+  it("dice che è troppo buio invece di non dire niente", async () => {
     const { result } = mount({});
 
     await feed(result.current.onFrame, [{ luma: dark, at: 0 }]);
@@ -491,181 +474,150 @@ describe("what the viewfinder says", () => {
     expect(result.current.status).toBe("too_dark");
   });
 
-  it("says the reader is being got ready, then that it is reading", async () => {
-    let release: (() => void) | undefined;
-    const ready = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const { result } = mount({
-      prepare: async () => {
-        await ready;
-        return "ready";
-      },
-    });
+  it("dice che va bene così quando il fotogramma viene raccolto", async () => {
+    const { result } = mount({});
 
-    await feed(result.current.onFrame, steadyBurst());
-    expect(result.current.status).toBe("preparing");
+    await feed(result.current.onFrame, steadyFrames());
 
-    await act(async () => {
-      release?.();
-      await ready;
-    });
-    await waitFor(() => {
-      expect(result.current.status).not.toBe("preparing");
-    });
+    expect(result.current.status).toBe("holding");
   });
 
-  it("says so when the reader will not load, instead of waiting forever", async () => {
-    // `tesseract.js` fetches its engine and its Italian dictionary from a network
-    // that may be out. Today that failure is caught, turned into «no text in this
-    // frame», and repeated silently for as long as the reader keeps aiming.
-    const { result } = mount({ prepare: async () => "unavailable" });
+  it("tace sul mirino appena la fotocamera si chiude", async () => {
+    const { result } = mount({});
 
-    await feed(result.current.onFrame, steadyBurst());
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
 
     await waitFor(() => {
-      expect(result.current.status).toBe("unavailable");
+      expect(result.current.phase).not.toBe("collecting");
     });
+    expect(result.current.status).toBe("idle");
   });
+});
 
-  /**
-   * The wait that could not end.
-   *
-   * `prepareRecognizer` downloads a WebAssembly engine and a dictionary. A
-   * request that is *refused* rejects and was handled; one that is **blocked** —
-   * a browser's own shields, a shop with one bar — neither resolves nor rejects,
-   * and the screen said «sto preparando il lettore…» for ever while the hook
-   * stayed busy and dropped every frame after it. This is almost certainly what
-   * the first report of this feature actually was.
-   */
-  it("says it is being slow, then gives up, instead of waiting for ever", async () => {
-    const { result } = mount({
-      prepare: async () => new Promise<"ready">(() => undefined),
-    });
+describe("niente resta appeso", () => {
+  it("il motore che non arriva diventa un esito, non un'attesa", async () => {
+    const { result } = mount({ prepare: async () => new Promise(() => null) });
 
-    await feed(result.current.onFrame, steadyBurst());
-    expect(result.current.status).toBe("preparing");
-
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(PREPARE_SLOW_MS);
-    });
-    expect(result.current.status).toBe("preparing_slowly");
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(PREPARE_DEADLINE_MS - PREPARE_SLOW_MS);
-    });
-    expect(result.current.status).toBe("unavailable");
-  });
-
-  it("lets the reader be tried again without throwing the scan away", async () => {
-    // Telling somebody it is broken and giving them nothing to do is worse than
-    // saying nothing. The way out is one button, and it must not restart the
-    // barcode scan underneath it.
-    let attempts = 0;
-    const { result } = mount({
-      prepare: async () => {
-        attempts += 1;
-
-        return attempts === 1 ? "unavailable" : "ready";
-      },
+      await vi.advanceTimersByTimeAsync(PREPARE_DEADLINE_MS);
     });
 
-    await feed(result.current.onFrame, steadyBurst());
     await waitFor(() => {
-      expect(result.current.status).toBe("unavailable");
+      expect(result.current.phase).toBe("failed");
+    });
+    expect(result.current.failure).toBe("reader_unavailable");
+  });
+
+  it("dice che ci sta mettendo tanto, e lo dice nel pannello", async () => {
+    // Non nel mirino: a quel punto la fotocamera è chiusa e un mirino non c'è.
+    const { result } = mount({ prepare: async () => new Promise(() => null) });
+
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PREPARE_SLOW_MS + 100);
+    });
+
+    expect(result.current.phase).toBe("recognising");
+    expect(result.current.searchingStep).toBe("preparing_slowly");
+  });
+
+  it("la lettura che non finisce scade, e la scansione finisce lo stesso", async () => {
+    const { result } = mount({ read: async () => new Promise(() => null) });
+
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(READ_DEADLINE_MS * READINGS_PER_SCAN);
+    });
+
+    await waitFor(() => {
+      expect(result.current.phase).toBe("failed");
+    });
+    expect(result.current.timings.expiredReads).toBeGreaterThanOrEqual(1);
+  });
+
+  it("chi aspetta può rinunciare, e non è un guasto", async () => {
+    const { result } = mount({ read: async () => new Promise(() => null) });
+
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
+    await waitFor(() => {
+      expect(result.current.phase).toBe("recognising");
     });
 
     act(() => {
-      result.current.retryReader();
+      result.current.giveUp();
     });
 
-    await feed(
-      result.current.onFrame,
-      steadyBurst().map((frame) => ({ ...frame, at: frame.at + 10_000 })),
-    );
-    await waitFor(() => {
-      expect(result.current.status).not.toBe("unavailable");
-    });
-    expect(attempts).toBe(2);
+    expect(result.current.phase).toBe("failed");
+    expect(result.current.failure).toBe("cancelled");
   });
 
-  it("says nothing at all where there is no reader on this platform", async () => {
-    const { result } = mount({ prepare: async () => "absent" });
+  it("dice a che punto è, perché «ricerca in corso» non deve sembrare ferma", async () => {
+    let released = 0;
+    const gates: (() => void)[] = [];
+    const { result } = mount({
+      read: async () =>
+        new Promise<Reading>((resolve) => {
+          gates.push(() => {
+            released += 1;
+            resolve(says(RAW));
+          });
+        }),
+    });
 
-    await feed(result.current.onFrame, steadyBurst());
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
 
     await waitFor(() => {
-      expect(result.current.status).toBe("idle");
+      expect(result.current.phase).toBe("recognising");
     });
-  });
+    expect(result.current.readingsPlanned).toBeGreaterThan(1);
+    expect(result.current.readingsDone).toBe(0);
 
-  it("says it cannot read the label when the burst came back with nothing", async () => {
-    // «Non riesco a leggere, avvicinati» and «tieni fermo» are different
-    // sentences and, until now, the screen could only say the second. A reader
-    // holding a tin perfectly still in front of a recogniser that gets nothing
-    // off it was told it was working.
-    const { result, calls } = mount({ read: async () => null });
-
-    await feed(result.current.onFrame, steadyBurst());
+    await act(async () => {
+      gates.at(0)?.();
+      await Promise.resolve();
+    });
 
     await waitFor(() => {
-      expect(result.current.status).toBe("illegible");
+      expect(result.current.readingsDone).toBe(1);
     });
-    // And nothing was bought: an unreadable burst costs a reading, not a call.
-    expect(refinements(calls)).toHaveLength(0);
+    expect(released).toBe(1);
   });
-  /**
-   * The numbers that two wrong diagnoses were missing.
-   *
-   * Nobody had ever timed a reading on a phone: the bench counts how many packs
-   * come back and says nothing about how long any of it took, so «è troppo
-   * lento» and «è velocissimo» were equally arguable. These three say which.
-   */
-  describe("the durations it measured", () => {
-    it("measures the engine's arrival and each reading", async () => {
-      const prepare = async () => {
-        vi.setSystemTime(Date.now() + 800);
+});
 
-        return "ready" as const;
-      };
-      const read = async () => {
-        vi.setSystemTime(Date.now() + 1_500);
+/**
+ * Le durate: i numeri che a due diagnosi sbagliate mancavano.
+ */
+describe("le durate che ha misurato", () => {
+  it("misura l'arrivo del motore e ogni lettura", async () => {
+    const prepare = async () => {
+      vi.setSystemTime(Date.now() + 800);
 
-        return says(RAW);
-      };
-      const { result, calls } = mount({ prepare, read });
+      return "ready" as const;
+    };
+    const read = async () => {
+      vi.setSystemTime(Date.now() + 1_500);
 
-      await feed(result.current.onFrame, steadyBurst());
+      return says(RAW);
+    };
+    const { result, calls } = mount({ prepare, read });
 
-      await waitFor(() => {
-        expect(refinements(calls)).toHaveLength(1);
-      });
-      expect(result.current.timings.prepareMs).toBeGreaterThanOrEqual(800);
-      expect(result.current.timings.reads).toBeGreaterThanOrEqual(1);
-      expect(result.current.timings.lastReadMs).toBeGreaterThanOrEqual(1_500);
-      expect(result.current.timings.longestReadMs).toBeGreaterThanOrEqual(
-        1_500,
-      );
-      expect(result.current.timings.expiredReads).toBe(0);
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
+
+    await waitFor(() => {
+      expect(refinements(calls)).toHaveLength(1);
     });
-
-    it("counts a reading the deadline cut off", async () => {
-      // The suspicion this whole measurement exists to settle: a reading that
-      // honestly needs longer than the deadline produces nothing, for ever, and
-      // looks exactly like a reading that never started.
-      const { result } = mount({ read: async () => new Promise(() => null) });
-
-      await feed(result.current.onFrame, steadyBurst());
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(READ_DEADLINE_MS);
-      });
-
-      await waitFor(() => {
-        expect(result.current.timings.expiredReads).toBe(1);
-      });
-      expect(result.current.timings.longestReadMs).toBeGreaterThanOrEqual(
-        READ_DEADLINE_MS,
-      );
-    });
+    expect(result.current.timings.prepareMs).toBeGreaterThanOrEqual(800);
+    expect(result.current.timings.reads).toBeGreaterThanOrEqual(1);
+    expect(result.current.timings.lastReadMs).toBeGreaterThanOrEqual(1_500);
+    expect(result.current.timings.longestReadMs).toBeGreaterThanOrEqual(1_500);
+    expect(result.current.timings.expiredReads).toBe(0);
   });
 });

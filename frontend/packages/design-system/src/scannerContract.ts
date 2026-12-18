@@ -124,6 +124,21 @@ export type BarcodeScannerProps = {
    */
   readonly statusLabel?: string;
   /**
+   * Il conto alla rovescia, grande e al centro, mentre si raccolgono i
+   * fotogrammi. Assente quando non c'è nessun conto in corso.
+   *
+   * **Non è un comando**, e dentro l'inquadratura di comandi non ce ne sono: è
+   * la cosa che dice a chi tiene la scatola quanto tempo sta perdendo, che è
+   * l'unica informazione che gli manca mentre aspetta. Il componente non sa che
+   * cosa scade né che cosa succede dopo — riceve una stringa e la disegna.
+   *
+   * `countdownHint` è la riga sotto il numero, perché un numero da solo sopra
+   * un'immagine non dice che cosa ci si aspetta da chi guarda.
+   */
+  readonly countdownLabel?: string;
+  /** La riga sotto il conto, e mai senza di quello. */
+  readonly countdownHint?: string;
+  /**
    * Called with a frame now and then, for whoever wants to read the printed text
    * beside the barcode. Optional: a scanner nobody passes this to captures
    * nothing at all, which is the behaviour an installation without text

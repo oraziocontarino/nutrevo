@@ -1,19 +1,16 @@
 /**
- * When is it worth reading a frame at all, and when has the hand stopped moving.
+ * Se un fotogramma vale la pena di essere raccolto.
  *
- * Both answers are pure and both are here, because they are the whole reason this
- * feature is affordable: the optical reader is free but not cheap, and the
- * refinement behind it is neither. A frame read while the phone is still moving
- * produces torn letters, and letters that are torn differently every time are the
- * worst possible input — they look like new text, so they buy a new refinement.
+ * Il cancello ha cambiato mestiere: non è più l'innesco della lettura — quello
+ * è il conto alla rovescia dichiarato di `scanPhase.ts` — ma il filtro di
+ * qualità che, durante i cinque secondi, scarta i fotogrammi mossi e quelli
+ * bui. La macchina dell'immobilità che stava qui (`observeFrame`, `armed`) è
+ * stata tolta insieme al difetto che portava: faceva partire **una** raffica e
+ * poi si disarmava, e chi teneva ferma una lattina non ne otteneva mai una
+ * seconda.
  */
 import { describe, expect, it } from "vitest";
-import {
-  frameVerdict,
-  initialStillness,
-  observeFrame,
-  STILLNESS_WINDOW_MS,
-} from "./frameGate.js";
+import { frameVerdict } from "./frameGate.js";
 
 /** A frame whose cells all hold the same brightness. */
 const flat = (value: number): readonly number[] =>
@@ -59,108 +56,6 @@ describe("frameVerdict", () => {
   });
 });
 
-describe("observeFrame", () => {
-  /** Feeds a run of frames and reports how many times a read was asked for. */
-  function run(frames: readonly { luma: readonly number[]; at: number }[]): {
-    reads: number;
-    lastReadAt: number | null;
-  } {
-    let state = initialStillness;
-    let reads = 0;
-    let lastReadAt: number | null = null;
-
-    for (const frame of frames) {
-      const step = observeFrame(state, frame);
-      state = step.state;
-      if (step.shouldRead) {
-        reads += 1;
-        lastReadAt = frame.at;
-      }
-    }
-
-    return { reads, lastReadAt };
-  }
-
-  it("asks for nothing while the hand is still moving", () => {
-    // A burst of frames, every one of them framed somewhere else: this is what
-    // holding a phone up to a shelf looks like for the first second.
-    const frames = Array.from({ length: 12 }, (_unused, index) => ({
-      luma: printed(index),
-      at: index * 100,
-    }));
-
-    expect(run(frames).reads).toBe(0);
-  });
-
-  it("asks once, and only once, when the framing settles", () => {
-    const steady = printed();
-    // Four hundred milliseconds of waving, then the hand stops and stays stopped
-    // for well over the window.
-    const frames = [
-      ...Array.from({ length: 4 }, (_unused, index) => ({
-        luma: printed(index),
-        at: index * 100,
-      })),
-      ...Array.from({ length: 20 }, (_unused, index) => ({
-        luma: nudged(steady, index % 2),
-        at: 400 + index * 100,
-      })),
-    ];
-
-    const { reads, lastReadAt } = run(frames);
-
-    expect(reads).toBe(1);
-    // Not before the window has fully elapsed from the first still frame.
-    expect(lastReadAt).not.toBeNull();
-    expect((lastReadAt ?? 0) - 400).toBeGreaterThanOrEqual(STILLNESS_WINDOW_MS);
-  });
-
-  it("does not ask again while the framing stays still", () => {
-    const steady = printed();
-    const frames = Array.from({ length: 60 }, (_unused, index) => ({
-      luma: steady,
-      at: index * 100,
-    }));
-
-    // Six seconds of a phone resting against a box is one reading, not sixty.
-    expect(run(frames).reads).toBe(1);
-  });
-
-  it("asks again once the framing has moved and settled on something else", () => {
-    const first = printed();
-    const second = printed(1);
-    const frames = [
-      ...Array.from({ length: 15 }, (_unused, index) => ({
-        luma: first,
-        at: index * 100,
-      })),
-      // Moved onto the next box...
-      ...Array.from({ length: 4 }, (_unused, index) => ({
-        luma: printed(index),
-        at: 1500 + index * 100,
-      })),
-      // ...and settled there.
-      ...Array.from({ length: 15 }, (_unused, index) => ({
-        luma: second,
-        at: 1900 + index * 100,
-      })),
-    ];
-
-    expect(run(frames).reads).toBe(2);
-  });
-
-  it("never asks for a frame too dark or too empty to read, however still", () => {
-    const frames = Array.from({ length: 40 }, (_unused, index) => ({
-      luma: flat(8),
-      at: index * 100,
-    }));
-
-    // A phone face down on a table is perfectly still. It is the case this whole
-    // gate exists for.
-    expect(run(frames).reads).toBe(0);
-  });
-});
-
 /**
  * The frames that were refused, and the ones that must not be.
  *
@@ -195,35 +90,22 @@ describe("a glossy tin, which is what the reader actually held", () => {
   });
 });
 
-describe("a hand holding a phone, which is never a tripod", () => {
-  /** A run of frames that drift by `by` per cell, every frame, for six seconds. */
-  const held = (by: number) => {
-    const base = printed();
-    return Array.from({ length: 24 }, (_unused, index) => ({
-      luma: index % 2 === 0 ? base : movedBy(base, by),
-      at: index * 250,
-    }));
-  };
+describe("una mano che tiene un telefono, che non è mai un treppiede", () => {
+  /**
+   * Il cancello non decide più **quando** leggere — lo decide un conto alla
+   * rovescia dichiarato — ma decide ancora quali fotogrammi entrano nella
+   * raccolta, e una mano che trema non deve escluderli tutti.
+   */
+  const base = printed();
 
-  function reads(frames: readonly { luma: readonly number[]; at: number }[]) {
-    let state = initialStillness;
-    let count = 0;
-    for (const frame of frames) {
-      const step = observeFrame(state, frame);
-      state = step.state;
-      if (step.shouldRead) count += 1;
-    }
-    return count;
-  }
-
-  it("lets the window close on an ordinary hand", () => {
-    // Seven levels a cell is what a hand measures between two frames a quarter of
-    // a second apart, held close to a tin. A gate that calls that «moving» never
-    // closes at all, and the reader is told nothing about why.
-    expect(reads(held(7))).toBeGreaterThan(0);
+  it("chiama fermo un fotogramma tenuto da una mano normale", () => {
+    // Sette livelli per cella è quanto misura una mano fra due fotogrammi a un
+    // quarto di secondo l'uno dall'altro, vicino a una scatola. Un cancello che
+    // chiama «mosso» quello non raccoglie mai niente.
+    expect(frameVerdict(movedBy(base, 7), base)).toBe("still");
   });
 
-  it("still refuses a framing that is really being swept", () => {
-    expect(reads(held(25))).toBe(0);
+  it("chiama mosso un'inquadratura che sta davvero spazzando", () => {
+    expect(frameVerdict(movedBy(base, 25), base)).toBe("moving");
   });
 });

@@ -52,12 +52,15 @@ import {
 import type { ScanErrorReason } from "@nutrevo/business-logic";
 import {
   formatScanTimings,
+  scanReadingFailed,
   scanSearchForReading,
+  scanSearching,
+  scanSearchingProgress,
   scanViewfinder,
 } from "@nutrevo/i18n";
 import { it, translate } from "../i18n/it";
 import { ensureBarcodeDetector } from "../platform/barcodeDetector";
-import { LookupPanel } from "../components/LookupPanel";
+import { LookupPanel, NameNeeded } from "../components/LookupPanel";
 import { ScreenHeader } from "../components/ProductCard";
 import "./screens.css";
 
@@ -109,6 +112,13 @@ export function ScanScreen() {
    * camera would be torn down and reopened on every single render.
    */
   const {
+    phase: readingPhase,
+    failure: readingFailure,
+    secondsLeft,
+    readingsDone,
+    readingsPlanned,
+    searchingStep,
+    isCameraWanted,
     preview: reading,
     suggestion,
     status: viewfinder,
@@ -116,7 +126,7 @@ export function ScanScreen() {
     onFrame: onCameraFrame,
     abandon: abandonReading,
     reset: resetReading,
-    retryReader,
+    giveUp: giveUpReading,
   } = useOcrScan({ enabled: textRefinement });
   /* La riga dei tempi, tradotta dalla app: `business-logic` conta i
      millisecondi e `i18n` li dice in italiano, e nessuno dei due conosce
@@ -176,6 +186,18 @@ export function ScanScreen() {
       .join(" ");
     searchByName(words);
   }, [searchByName, suggestion]);
+
+  /**
+   * «Prova di nuovo» dopo una lettura che non ha dato niente.
+   *
+   * Rifà **solo** la lettura del fronte, fotocamera compresa: la ricerca per
+   * codice non è mai partita, e non c'è niente da buttare via.
+   */
+  const retryReading = useCallback(() => {
+    resetReading();
+    setIsActive(false);
+    openCamera();
+  }, [openCamera, resetReading]);
 
   const startOver = useCallback(() => {
     setIsActive(false);
@@ -247,11 +269,17 @@ export function ScanScreen() {
           </Card>
         ) : null}
 
-        {/* The frame: no Card around it, and nothing on top of it. */}
-        {state.status === "scanning" ? (
+        {/* Il riquadro: nessuna Card intorno, e niente sopra.
+            Sparisce insieme alla fotocamera quando il conto arriva a zero: un
+            mirino spento sotto una riga che dice «inquadra la confezione» è un
+            invito a fare una cosa che non serve più. */}
+        {state.status === "scanning" && isCameraWanted ? (
           <div className="nvw-Scan-frame">
             <BarcodeScanner
-              isActive={isActive}
+              /* A zero il conto chiude la fotocamera: il processore torna al
+                 riconoscimento, e chi guarda smette di vedere un'anteprima viva
+                 sotto una schermata che sta facendo un'altra cosa. */
+              isActive={isActive && isCameraWanted}
               onDetected={handleDetected}
               onError={handleError}
               videoLabel={it.scan.videoLabel}
@@ -269,37 +297,75 @@ export function ScanScreen() {
               {...(scanViewfinder[viewfinder] === null
                 ? {}
                 : { statusLabel: scanViewfinder[viewfinder] })}
+              /* Il conto alla rovescia: chi tiene la scatola sa quanto tempo
+                 sta perdendo, e noi sappiamo di avere quei secondi per
+                 raccogliere i fotogrammi migliori che passano. */
+              {...(secondsLeft === null
+                ? {}
+                : {
+                    countdownLabel: String(secondsLeft),
+                    countdownHint: it.scan.countdownHint,
+                  })}
               onFrame={onCameraFrame}
             />
           </div>
         ) : null}
 
-        {/* La via d'uscita, e solo quando serve davvero.
-            `unavailable` vuol dire che il lettore non è arrivato o non ha
-            risposto, e fino a ieri la riga nel mirino lo diceva e basta. Dire a
-            qualcuno che qualcosa è rotto senza dargli niente da fare è peggio
-            che tacere: questo bottone ritenta **solo** il lettore e lascia in
-            piedi la scansione del codice, che sta ancora girando. */}
-        {/* I millisecondi, dove può leggerli chi li ha spesi.
-            Due diagnosi di questa schermata sono state sbagliate, e tutt'e due
-            per lo stesso motivo: una lettura non era mai stata cronometrata su
-            un telefono vero. Chiedere a chi segnala di aprire gli strumenti da
-            sviluppatore su un iPhone non è una richiesta, è un no — quindi i
-            numeri stanno qui, piccoli, sotto il mirino.
-            Solo durate e conteggi: dell'immagine e del testo letto non esce
-            niente, né da qui né da nessun'altra parte (`timings.ts`).
-            Compare quando c'è qualcosa di misurato, cioè dopo il primo
-            tentativo di lettura, e prima di allora non c'è riga. */}
-        {timingsLine === null || state.status !== "scanning" ? null : (
-          <p className="nvw-Scan-timings">{timingsLine}</p>
-        )}
+        {/* «Ricerca in corso», che prende il posto della fotocamera.
+            Non una percentuale finta — sarebbe un'altra cosa che non sta
+            succedendo — ma che cosa si sta facendo e a che punto è. E un
+            bottone per rinunciare: nessuna fase di questa schermata è una
+            trappola, e la regola sta accanto alle fasi, in `scanPhase.ts`. */}
+        {readingPhase === "recognising" && state.status === "scanning" ? (
+          <Card padding="lg">
+            <div className="nvw-Scan-detected">
+              <Spinner label={it.scan.searchingSpinnerLabel} size="lg" />
+              <div>
+                <h2 className="nvw-Screen-sectionTitle">
+                  {it.scan.searchingTitle}
+                </h2>
+                <p className="nvw-Screen-text">
+                  {scanSearching[searchingStep]}
+                </p>
+                {searchingStep === "reading" && readingsPlanned > 0 ? (
+                  <p className="nvw-Scan-timings">
+                    {scanSearchingProgress(readingsDone, readingsPlanned)}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+            <div className="nvw-Screen-actions">
+              <Button variant="secondary" onPress={giveUpReading}>
+                {it.scan.giveUp}
+              </Button>
+            </div>
+          </Card>
+        ) : null}
 
-        {viewfinder === "unavailable" && state.status === "scanning" ? (
-          <div className="nvw-Screen-actions">
-            <Button variant="secondary" onPress={retryReader}>
-              {it.scan.retryReading}
-            </Button>
-          </div>
+        {/* Il fallimento è un esito, non un guasto: parole semplici, nessun
+            codice d'errore, «prova di nuovo» accanto — e, visto che il modulo
+            a mano c'è già, anche la via di scrivere marca e nome, che è la
+            cosa che una persona davanti a una scatola può sempre fare. */}
+        {readingPhase === "failed" &&
+        readingFailure !== null &&
+        state.status === "scanning" ? (
+          <Card padding="lg">
+            <NameNeeded
+              title={scanReadingFailed[readingFailure].title}
+              description={scanReadingFailed[readingFailure].description}
+              onName={searchByName}
+              onReset={retryReading}
+              retryLabel={it.scan.tryAgain}
+            />
+            {/* I millisecondi, dove può leggerli chi li ha spesi. Qui e non
+                sotto il mirino: con il conto alla rovescia la schermata ha già
+                i suoi numeri sotto gli occhi, e questi servono quando qualcosa
+                va storto — cioè esattamente qui. Solo durate e conteggi: né
+                l'immagine né il testo escono di qui (`timings.ts`). */}
+            {timingsLine === null ? null : (
+              <p className="nvw-Scan-timings">{timingsLine}</p>
+            )}
+          </Card>
         ) : null}
 
         {reading !== null && state.status === "scanning" ? (

@@ -24,7 +24,10 @@ export {
 export { adminProductCreate } from "./text/adminProductCreate.js";
 export {
   scanInsecureContext,
+  scanReadingFailed,
   scanSearchForReading,
+  scanSearching,
+  scanSearchingProgress,
   scanUnreadable,
   scanViewfinder,
 } from "./text/scan.js";

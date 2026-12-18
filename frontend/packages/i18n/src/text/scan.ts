@@ -62,16 +62,21 @@ export const scan = {
    * testo ripulito di ciò che la fotocamera ha visto, e nient'altro.
    */
   readingTitle: "Letto sulla confezione",
-  readingSpinnerLabel: "Lettura della confezione in corso",
   /**
-   * La via d'uscita da `unavailable`.
+   * Il conto alla rovescia, in una riga sotto il numero.
    *
-   * Riprova **solo il lettore**, non la scansione: il codice a barre sotto sta
-   * ancora girando e potrebbe riuscire da un momento all'altro, e buttarlo via
-   * per ritentare un download sarebbe togliere a qualcuno la cosa che funziona
-   * per riprovare quella che non funzionava.
+   * Dice quanto tempo si perde e che cosa fare mentre passa, che sono le due
+   * cose che una persona con una scatola in mano vuole sapere. Non promette
+   * niente su che cosa verrà fuori: quello si saprà alla fine.
    */
-  retryReading: "Riprova a leggere la confezione",
+  countdownHint: "Tieni la confezione nel riquadro",
+  /** Il titolo del pannello che prende il posto della fotocamera. */
+  searchingTitle: "Ricerca in corso",
+  searchingSpinnerLabel: "Lettura della confezione in corso",
+  /** Chi aspetta deve poter rinunciare: nessuna fase è una trappola. */
+  giveUp: "Annulla",
+  /** E chi non ha ottenuto niente deve poter riprovare, senza rileggere nulla. */
+  tryAgain: "Prova di nuovo",
 } as const;
 
 /**
@@ -118,32 +123,22 @@ export function scanSearchForReading(
  * posto in cui ci si accorge.
  */
 export const scanViewfinder = {
-  /** Non c'è niente da dire: nessuna riga si disegna. */
-  idle: null,
-  preparing: "Sto preparando il lettore…",
   /**
-   * La stessa attesa, detta a chi ha cominciato a dubitare che stia succedendo
-   * qualcosa.
+   * Non c'è niente da dire: nessuna riga si disegna.
    *
-   * Dopo cinque secondi «sto preparando il lettore…» non è più informazione: è
-   * la stessa riga di prima, e una riga che non cambia mentre il tempo passa si
-   * legge come una schermata bloccata. Questa dice due cose in più, e tutt'e due
-   * vere: che la lentezza è della prima volta soltanto, e che il codice a barre
-   * nel frattempo funziona — così chi non vuole aspettare sa che può non farlo.
+   * Ci cade anche tutto quello che succede **fuori** dalla raccolta, e non è un
+   * buco: a fotocamera chiusa non c'è un mirino su cui scrivere, e a dire a che
+   * punto siamo è il pannello della ricerca.
    */
-  preparing_slowly:
-    "Sto ancora preparando il lettore: la prima volta può volerci un po'. " +
-    "Intanto il codice a barre funziona.",
+  idle: null,
   /**
    * Il lettore non c'è, e non arriverà in questa scansione.
    *
-   * «Non riesce» e non «non parte»: ora ci si arriva in due modi — il motore
-   * che non è mai arrivato entro la scadenza, e quello che è arrivato e poi non
-   * ha risposto su un fotogramma. Dall'esterno sono la stessa cosa, e la frase
-   * dev'essere vera per tutt'e due. Non dice **perché**: potrebbe essere la
-   * rete, il browser o noi, e da qui non lo sappiamo — dirlo sarebbe inventare.
-   * Accanto, la schermata mette un bottone per riprovare, perché dire a
-   * qualcuno che è rotto senza dargli niente da fare è peggio che tacere.
+   * «Non riesce» e non «non parte»: ci si arriva in due modi — il motore che non
+   * è mai arrivato entro la scadenza, e quello che è arrivato e poi non ha
+   * risposto. Dall'esterno sono la stessa cosa, e la frase dev'essere vera per
+   * tutt'e due. Non dice **perché**: potrebbe essere la rete, il browser o noi,
+   * e da qui non lo sappiamo — dirlo sarebbe inventare.
    */
   unavailable:
     "La lettura della confezione non riesce. Il codice a barre funziona lo stesso.",
@@ -151,17 +146,85 @@ export const scanViewfinder = {
   move_closer: "Avvicinati alla confezione",
   hold_still: "Tieni fermo",
   /**
-   * «Ho guardato e non ci ho capito niente», che non è «tieni fermo».
+   * Il fotogramma è buono ed è stato tenuto.
    *
-   * Finché questa riga non c'è stata, chi teneva una scatola perfettamente ferma
-   * davanti a un lettore che non ne ricavava nulla si vedeva «sto leggendo…», e
-   * poi di nuovo, e poi di nuovo. Due situazioni diverse con la stessa frase: una
-   * si risolve stando fermi, l'altra stando fermi non si risolve mai.
-   *
-   * Dice l'esito e la cosa da fare, e non dice perché: la stampa può essere
-   * piccola, lontana, riflettente o storta, e da qui non lo sappiamo. «Avvicinati»
-   * è l'unica mossa che le migliora quasi tutte.
+   * È l'unica riga positiva del mirino, e dice **una** cosa sola. Al suo posto,
+   * prima, c'era «Sto leggendo…», che ne diceva due — una lettura davvero in
+   * volo e un fotogramma fermo con nessuno che faceva niente — ed è la frase
+   * che è costata due diagnosi sbagliate. Una frase che copre due stati è un
+   * bug che si presenta come un'etichetta.
    */
-  illegible: "Non riesco a leggere l'etichetta: avvicinati",
-  reading: "Sto leggendo…",
+  holding: "Va bene così, resta fermo",
+} as const;
+
+/**
+ * Il pannello che prende il posto della fotocamera: a che punto è la ricerca.
+ *
+ * Non una percentuale finta, che sarebbe un'altra cosa che non è successa, ma
+ * **che cosa si sta facendo**. Le chiavi sono quelle di `SearchingStep` in
+ * `@nutrevo/business-logic`.
+ */
+export const scanSearching = {
+  preparing: "Sto preparando il lettore…",
+  /**
+   * La stessa attesa, detta a chi ha cominciato a dubitare.
+   *
+   * Dopo cinque secondi «sto preparando il lettore…» non è più informazione: è
+   * la stessa riga di prima, e una riga che non cambia mentre il tempo passa si
+   * legge come una schermata bloccata. Questa dice due cose in più, e tutt'e due
+   * vere: che la lentezza è della prima volta soltanto, e che si può annullare.
+   */
+  preparing_slowly:
+    "Sto ancora preparando il lettore: la prima volta può volerci un po'.",
+  reading: "Sto leggendo l'etichetta…",
+} as const;
+
+/**
+ * «Lettura 2 di 3»: l'avanzamento, detto con i numeri veri.
+ *
+ * È l'unica cosa onesta da mostrare mentre si legge: non una barra che avanza
+ * da sola, non una percentuale inventata, ma quante letture sono finite di
+ * quante ne erano previste.
+ */
+export function scanSearchingProgress(done: number, planned: number): string {
+  return `Lettura ${String(Math.min(done + 1, planned))} di ${String(planned)}`;
+}
+
+/**
+ * Perché non è venuto fuori niente, con la cosa da fare accanto.
+ *
+ * Le chiavi sono quelle di `ScanFailure`. **Il fallimento è un esito, non un
+ * guasto**: nessun codice d'errore, nessuna colpa, e mai una causa inventata —
+ * se non sappiamo perché il motore non è arrivato, non lo diciamo.
+ */
+export const scanReadingFailed = {
+  unreadable: {
+    title: "Non siamo riusciti a leggere l'etichetta",
+    description:
+      "Avvicinati un po' e riprova, con la confezione ferma e ben illuminata. " +
+      "Oppure scrivi marca e nome: funziona sempre.",
+  },
+  reader_unavailable: {
+    title: "Non siamo riusciti a leggere l'etichetta",
+    /*
+     * Non dice **perché**: potrebbe essere la rete, il browser o noi, e da qui
+     * non lo sappiamo. Dice quello che è vero — oggi, qui, non riesce — e le
+     * due cose che restano da fare.
+     */
+    description:
+      "Oggi la lettura della confezione non riesce su questo dispositivo. " +
+      "Il codice a barre funziona lo stesso, e puoi scrivere marca e nome.",
+  },
+  service: {
+    title: "Non siamo riusciti a completare la ricerca",
+    // L'etichetta **è** stata letta: dire «non siamo riusciti a leggere»
+    // sarebbe raccontare una cosa che non è successa.
+    description:
+      "Abbiamo letto l'etichetta ma non siamo riusciti a completare la " +
+      "ricerca. Riprova fra poco, oppure scrivi marca e nome.",
+  },
+  cancelled: {
+    title: "Lettura annullata",
+    description: "Puoi riprovare quando vuoi, oppure scrivere marca e nome.",
+  },
 } as const;

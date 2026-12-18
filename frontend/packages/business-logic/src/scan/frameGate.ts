@@ -22,33 +22,21 @@
  *  - **No contrast.** A white wall is perfectly lit and perfectly empty. Print is
  *    dark on light; a frame whose cells are all the same brightness has no print
  *    in it, whatever the brightness is.
- *  - **Moving.** A frame read mid-sweep comes back with torn letters, and torn
- *    letters are the *worst* possible input: they do not look like the previous
- *    reading, so they defeat the «has the text changed» guard downstream and buy a
- *    refinement every single time. A still frame is not an optimisation here, it
- *    is a correctness condition.
+ *  - **Moving.** A frame read mid-sweep comes back with torn letters, which are
+ *    the *worst* possible input: they do not look like any other reading of the
+ *    same box, so they poison the agreement downstream instead of adding to it.
+ *
+ * ## Il mestiere è cambiato, e per questo manca metà del file
+ *
+ * Qui dentro c'era anche la macchina dell'immobilità: `observeFrame`, una
+ * finestra di 900 ms, e un `armed` che faceva partire una lettura e poi si
+ * disarmava. **Era l'innesco, ed è stato il difetto**: chi teneva ferma una
+ * lattina otteneva una raffica sola, e se quella non bastava non ne otteneva mai
+ * una seconda — niente in volo e niente che sarebbe successo, con sullo schermo
+ * «Sto leggendo…». Adesso l'innesco è un conto alla rovescia dichiarato
+ * (`scanPhase.ts`, `useOcrScan.ts`) e questo file fa **solo** il filtro di
+ * qualità: dice com'è un fotogramma, e chi raccoglie decide che farsene.
  */
-
-/**
- * How long the framing has to hold still before a frame is taken.
- *
- * Nine hundred milliseconds. It is chosen from the two ways this can feel broken,
- * and it is the widest gap between them:
- *
- *  - **Too short** and the reading is taken while the hand is still settling. The
- *    measurements that exist on how people aim a phone at a thing put the
- *    settling at roughly half a second after the gross movement stops, so
- *    anything under about six hundred milliseconds spends money on blur.
- *  - **Too long** and the screen looks dead. A second is about where a person
- *    holding a phone against a box stops believing anything is happening and
- *    starts moving again — which resets the window, and the feature never fires
- *    at all.
- *
- * Nine hundred sits above the first and under the second, and it is deliberately
- * nearer the slow end: a reading that arrives late is merely late, while a reading
- * taken early is wrong *and* paid for.
- */
-export const STILLNESS_WINDOW_MS = 900;
 
 /**
  * Under this average brightness nothing legible survives.
@@ -185,88 +173,4 @@ export function frameVerdict(
   if (previous === null) return "moving";
 
   return drift(current, previous) <= MAX_STILL_DRIFT ? "still" : "moving";
-}
-
-/**
- * What the watcher remembers between frames.
- *
- * `armed` is the part that is easy to leave out and expensive to leave out: once a
- * reading has been taken, the framing is still *by definition* for as long as the
- * phone stays where it is, and without this the gate would fire on every frame
- * from then on. It re-arms when the framing moves, which is the honest definition
- * of «the reader is now looking at something else».
- */
-export interface StillnessState {
-  readonly previous: Luma | null;
-  readonly stillSince: number | null;
-  readonly armed: boolean;
-}
-
-export const initialStillness: StillnessState = {
-  previous: null,
-  stillSince: null,
-  armed: true,
-};
-
-/** One frame, with the instant it was captured. */
-export interface ObservedFrame {
-  readonly luma: Luma;
-  readonly at: number;
-}
-
-export interface StillnessStep {
-  readonly state: StillnessState;
-  /**
-   * What this frame was. Carried out of the watcher rather than recomputed by
-   * the caller: it is what the viewfinder shows the reader, and a second call to
-   * `frameVerdict` on the same frame is a second chance for the two to disagree.
-   */
-  readonly verdict: FrameVerdict;
-  /** True on the one frame that closes a full window of stillness. */
-  readonly shouldRead: boolean;
-}
-
-/**
- * Feeds one frame to the watcher.
- *
- * Driven by the frames themselves rather than by a timer, which is what makes the
- * whole thing testable without a clock: a test hands it a run of frames with the
- * instants it chooses and reads off how many times a reading was asked for.
- */
-export function observeFrame(
-  state: StillnessState,
-  frame: ObservedFrame,
-): StillnessStep {
-  const verdict = frameVerdict(frame.luma, state.previous);
-
-  if (verdict !== "still") {
-    return {
-      state: {
-        previous: frame.luma,
-        stillSince: null,
-        // Movement is what gives the gate its next shot: the reader has aimed
-        // somewhere else, so whatever is read next is genuinely new.
-        armed: true,
-      },
-      verdict,
-      shouldRead: false,
-    };
-  }
-
-  const stillSince = state.stillSince ?? frame.at;
-  const held = frame.at - stillSince;
-
-  if (!state.armed || held < STILLNESS_WINDOW_MS) {
-    return {
-      state: { previous: frame.luma, stillSince, armed: state.armed },
-      verdict,
-      shouldRead: false,
-    };
-  }
-
-  return {
-    state: { previous: frame.luma, stillSince, armed: false },
-    verdict,
-    shouldRead: true,
-  };
 }

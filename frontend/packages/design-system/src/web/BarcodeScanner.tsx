@@ -434,6 +434,8 @@ export function BarcodeScanner({
   videoLabel,
   hintLabel,
   statusLabel,
+  countdownLabel,
+  countdownHint,
   onFrame,
 }: BarcodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -601,6 +603,23 @@ export function BarcodeScanner({
           <span className="nv-BarcodeScanner-corner" data-corner="bottom-end" />
         </div>
       </div>
+      {/* Il conto alla rovescia, al centro della finestra. Informazione e non
+          comando: dentro l'inquadratura non c'è niente da premere, e questo non
+          si preme. Letto ad alta voce no: un numero che cambia ogni secondo in
+          una regione viva è un disturbo, non un aiuto — la riga sotto dice che
+          cosa fare e quella sì. */}
+      {countdownLabel === undefined ? null : (
+        <div className="nv-BarcodeScanner-countdown" aria-hidden="true">
+          <span className="nv-BarcodeScanner-countdownNumber">
+            {countdownLabel}
+          </span>
+          {countdownHint === undefined ? null : (
+            <span className="nv-BarcodeScanner-countdownHint">
+              {countdownHint}
+            </span>
+          )}
+        </div>
+      )}
       {/* Outside the `aria-hidden` viewfinder on purpose: this is the one thing
           on the picture that a reader who cannot see it needs read out. */}
       {statusLabel === undefined ? null : (
