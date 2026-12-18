@@ -28,6 +28,7 @@ import {
   BURST_FRAMES,
   PREPARE_DEADLINE_MS,
   PREPARE_SLOW_MS,
+  READ_DEADLINE_MS,
   useOcrScan,
   type CapturedFrame,
   type CapturedPicture,
@@ -612,5 +613,59 @@ describe("what the viewfinder says", () => {
     });
     // And nothing was bought: an unreadable burst costs a reading, not a call.
     expect(refinements(calls)).toHaveLength(0);
+  });
+  /**
+   * The numbers that two wrong diagnoses were missing.
+   *
+   * Nobody had ever timed a reading on a phone: the bench counts how many packs
+   * come back and says nothing about how long any of it took, so «è troppo
+   * lento» and «è velocissimo» were equally arguable. These three say which.
+   */
+  describe("the durations it measured", () => {
+    it("measures the engine's arrival and each reading", async () => {
+      const prepare = async () => {
+        vi.setSystemTime(Date.now() + 800);
+
+        return "ready" as const;
+      };
+      const read = async () => {
+        vi.setSystemTime(Date.now() + 1_500);
+
+        return says(RAW);
+      };
+      const { result, calls } = mount({ prepare, read });
+
+      await feed(result.current.onFrame, steadyBurst());
+
+      await waitFor(() => {
+        expect(refinements(calls)).toHaveLength(1);
+      });
+      expect(result.current.timings.prepareMs).toBeGreaterThanOrEqual(800);
+      expect(result.current.timings.reads).toBeGreaterThanOrEqual(1);
+      expect(result.current.timings.lastReadMs).toBeGreaterThanOrEqual(1_500);
+      expect(result.current.timings.longestReadMs).toBeGreaterThanOrEqual(
+        1_500,
+      );
+      expect(result.current.timings.expiredReads).toBe(0);
+    });
+
+    it("counts a reading the deadline cut off", async () => {
+      // The suspicion this whole measurement exists to settle: a reading that
+      // honestly needs longer than the deadline produces nothing, for ever, and
+      // looks exactly like a reading that never started.
+      const { result } = mount({ read: async () => new Promise(() => null) });
+
+      await feed(result.current.onFrame, steadyBurst());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(READ_DEADLINE_MS);
+      });
+
+      await waitFor(() => {
+        expect(result.current.timings.expiredReads).toBe(1);
+      });
+      expect(result.current.timings.longestReadMs).toBeGreaterThanOrEqual(
+        READ_DEADLINE_MS,
+      );
+    });
   });
 });

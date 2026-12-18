@@ -621,6 +621,12 @@ export function oldCapture(frame: Frame): Processed {
 /**
  * What ships now: the window, enlarged towards 1600, grey, treated.
  *
+ * `targetSide` is a parameter and not a constant because the timing bench walks
+ * it: the shipped number is the default, and `ocrTiming.test.ts` asks what a
+ * smaller crop costs and buys. Note what the cap does to it — with a window of
+ * about 590 by 390 sensor pixels, `MAX_UPSCALE` pins the output at 1174 across
+ * for **any** target above 1174, so 1400 and 1600 are the same picture.
+ *
  * `focus` is the enlarged grey **before** any threshold, and it is handed back
  * separately on purpose: a binarised picture has enormous edge energy whatever
  * its focus, so scoring one would rank the burst at random while looking like it
@@ -629,11 +635,12 @@ export function oldCapture(frame: Frame): Processed {
 export function newCapture(
   frame: Frame,
   treatment: Treatment = SHIPPED_TREATMENT,
+  targetSide: number = NEW_CAPTURE_TARGET_SIDE,
 ): Processed {
   const crop = windowCrop();
   const scale = Math.min(
     MAX_UPSCALE,
-    NEW_CAPTURE_TARGET_SIDE / Math.max(crop.width, crop.height),
+    targetSide / Math.max(crop.width, crop.height),
   );
   const width = Math.round(crop.width * scale);
   const height = Math.round(crop.height * scale);

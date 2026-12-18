@@ -41,7 +41,7 @@ import { mergeReadings } from "./mergeReadings.js";
 import type { Reading } from "./ocrContract.js";
 import { DETAIL_SIDE, sharpnessOf } from "./sharpness.js";
 import { READINGS_PER_BURST } from "./useOcrScan.js";
-import type { Box, Picture } from "./bench/scene.js";
+import type { Box, Frame, Picture } from "./bench/scene.js";
 
 /**
  * Eight packs, with the brand large and the name small.
@@ -179,6 +179,23 @@ function trial(
 }
 
 /**
+ * Quanto costa **preparare** un fotogramma, in millisecondi.
+ *
+ * Il banco contava quante confezioni si leggono e taceva sui tempi, e questo è
+ * mezzo il motivo per cui l'accuratezza è stata ottimizzata due volte senza che
+ * nessuno si accorgesse del prezzo. Qui si misura la sola aritmetica del
+ * ritaglio — ritaglia, ingrandisci, tratta — che è l'unica metà che questo file
+ * può misurare onestamente: il riconoscimento vero non gira qui, lo cronometra
+ * `tools/ocrbench/run.mts` con `tesseract.js` in carne e ossa.
+ */
+function captureCost(treatment: Treatment, frames: readonly Frame[]): number {
+  const started = performance.now();
+  for (const frame of frames) newCapture(frame, treatment);
+
+  return (performance.now() - started) / frames.length;
+}
+
+/**
  * Longer than a unit test's, because this is a bench: twenty four trials, five
  * frames each, every one of them synthesised, blurred, exposed, resampled and
  * read back in plain JavaScript. It takes a few seconds and the default five is
@@ -236,6 +253,20 @@ describe("what the capture actually buys", () => {
               `  after:  crop, enlarged, ${treatment.padEnd(8)}      ${String(after[treatment])}`,
           ),
         ].join("\n"),
+      );
+
+      /*
+       * E quanto costa, perché un banco che misura solo l'accuratezza è come si
+       * finisce a spedire una pipeline più precisa e più lenta senza saperlo.
+       */
+      const costFrames = BURST_BLUR.map((radius) =>
+        shootFrame(makeScene(PACKS[0] as Pack, SEEDS[0]), SEEDS[0], radius),
+      );
+      console.log(
+        TREATMENTS.map(
+          (treatment) =>
+            `  costo del ritaglio, ${treatment.padEnd(8)} ${captureCost(treatment, costFrames).toFixed(1)} ms/fotogramma`,
+        ).join("\n"),
       );
 
       const best = Math.max(...TREATMENTS.map((treatment) => after[treatment]));

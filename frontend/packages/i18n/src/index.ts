@@ -29,6 +29,10 @@ export {
   scanViewfinder,
 } from "./text/scan.js";
 export {
+  formatScanTimings,
+  type ScanTimingsView,
+} from "./scanTimings.js";
+export {
   lookupCandidatesDescription,
   lookupCandidatesTitle,
 } from "./text/lookup.js";

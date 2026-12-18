@@ -50,7 +50,11 @@ import {
   useOcrScan,
 } from "@nutrevo/business-logic";
 import type { ScanErrorReason } from "@nutrevo/business-logic";
-import { scanSearchForReading, scanViewfinder } from "@nutrevo/i18n";
+import {
+  formatScanTimings,
+  scanSearchForReading,
+  scanViewfinder,
+} from "@nutrevo/i18n";
 import { it, translate } from "../i18n/it";
 import { ensureBarcodeDetector } from "../platform/barcodeDetector";
 import { LookupPanel } from "../components/LookupPanel";
@@ -108,11 +112,16 @@ export function ScanScreen() {
     preview: reading,
     suggestion,
     status: viewfinder,
+    timings,
     onFrame: onCameraFrame,
     abandon: abandonReading,
     reset: resetReading,
     retryReader,
   } = useOcrScan({ enabled: textRefinement });
+  /* La riga dei tempi, tradotta dalla app: `business-logic` conta i
+     millisecondi e `i18n` li dice in italiano, e nessuno dei due conosce
+     l'altro. */
+  const timingsLine = formatScanTimings(timings);
   const [isActive, setIsActive] = useState(false);
   const [isPreparing, setIsPreparing] = useState(true);
 
@@ -271,6 +280,20 @@ export function ScanScreen() {
             qualcuno che qualcosa è rotto senza dargli niente da fare è peggio
             che tacere: questo bottone ritenta **solo** il lettore e lascia in
             piedi la scansione del codice, che sta ancora girando. */}
+        {/* I millisecondi, dove può leggerli chi li ha spesi.
+            Due diagnosi di questa schermata sono state sbagliate, e tutt'e due
+            per lo stesso motivo: una lettura non era mai stata cronometrata su
+            un telefono vero. Chiedere a chi segnala di aprire gli strumenti da
+            sviluppatore su un iPhone non è una richiesta, è un no — quindi i
+            numeri stanno qui, piccoli, sotto il mirino.
+            Solo durate e conteggi: dell'immagine e del testo letto non esce
+            niente, né da qui né da nessun'altra parte (`timings.ts`).
+            Compare quando c'è qualcosa di misurato, cioè dopo il primo
+            tentativo di lettura, e prima di allora non c'è riga. */}
+        {timingsLine === null || state.status !== "scanning" ? null : (
+          <p className="nvw-Scan-timings">{timingsLine}</p>
+        )}
+
         {viewfinder === "unavailable" && state.status === "scanning" ? (
           <div className="nvw-Screen-actions">
             <Button variant="secondary" onPress={retryReader}>

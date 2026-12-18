@@ -65,6 +65,12 @@ import {
 import { awaitWithin } from "./deadline.js";
 import { isWorthRefining } from "./textGate.js";
 import { mergeReadings } from "./mergeReadings.js";
+import {
+  noTimings,
+  withPrepare,
+  withRead,
+  type ScanTimings,
+} from "./timings.js";
 import { sharpnessOf } from "./sharpness.js";
 import {
   prepareRecognizer as platformPrepareRecognizer,
@@ -228,6 +234,16 @@ export interface OcrScan {
   /** A reading or a refinement is in flight. */
   readonly isReading: boolean;
   /**
+   * How long this device actually took, for the screen to show.
+   *
+   * **It is here because its absence cost two wrong diagnoses.** The accuracy of
+   * a reading had been measured over twenty four synthetic packs; its duration
+   * had never been measured on anything, least of all on a phone, which is the
+   * only machine this runs on. Durations and counts only: see `timings.ts` for
+   * why nothing else may ever be added here.
+   */
+  readonly timings: ScanTimings;
+  /**
    * What the viewfinder should be saying, as a key the app translates.
    *
    * This is the part of the feature that was missing, and its absence is why the
@@ -276,6 +292,14 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
    * until now, impossible for this screen to say.
    */
   const [illegible, setIllegible] = useState(false);
+  /**
+   * The durations, as state: they are shown on the screen.
+   *
+   * Set at most three times per burst — once when the engine arrives and once
+   * per reading — and never on an ordinary frame, so the re-render per frame
+   * that this hook is careful to avoid stays avoided.
+   */
+  const [timings, setTimings] = useState<ScanTimings>(noTimings);
 
   const [refineScanText] = useRefineScanTextMutation();
 
@@ -423,6 +447,7 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
         if (readerPhase.current === "unknown") {
           readerPhase.current = "preparing";
           setReader("preparing");
+          const askedAt = Date.now();
           const settled = await awaitWithin(prepare(controller.signal), {
             deadlineMs: PREPARE_DEADLINE_MS,
             slowAfterMs: PREPARE_SLOW_MS,
@@ -437,7 +462,9 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
             },
             signal: controller.signal,
           });
+          const prepareTook = Date.now() - askedAt;
           if (controller.signal.aborted || !mounted.current) return;
+          setTimings((before) => withPrepare(before, prepareTook));
           // Nothing came back in thirty seconds: from here on it is the same
           // situation as an engine that refused, and it gets the same word and
           // the same way out.
@@ -468,11 +495,17 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
           // Sequential and not in parallel: two recognitions at once on a phone
           // contend for the same core and both come back later than either would
           // alone, and the abort below would have nothing to stop in between.
+          const startedAt = Date.now();
           const settled = await awaitWithin(
             recognize(picture.imageUri, controller.signal),
             { deadlineMs: READ_DEADLINE_MS, signal: controller.signal },
           );
+          const readTook = Date.now() - startedAt;
           if (controller.signal.aborted || !mounted.current) return;
+          // Counted before anything is decided about it: a reading the deadline
+          // cut off is time the reader spent all the same, and it is the one
+          // number that tells «slow» from «never finishes».
+          setTimings((before) => withRead(before, readTook, !settled.done));
           if (!settled.done) {
             /*
              * The engine is there and is not answering. That is not «no text in
@@ -597,6 +630,7 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
     preview,
     suggestion,
     isReading,
+    timings,
     status,
     onFrame,
     abandon,

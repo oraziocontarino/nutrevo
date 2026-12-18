@@ -96,3 +96,13 @@
   gap: var(--nv-space-lg);
   align-items: center;
 }
+
+/* I tempi misurati sul dispositivo, sotto il mirino: piccoli e smorzati, perché
+   servono a chi li deve leggere ad alta voce in una segnalazione e a nessun
+   altro. Numeri e nient'altro: vedi `scanTimings.ts`. */
+.nvw-Scan-timings {
+  margin: var(--nv-space-none);
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-sm);
+  font-variant-numeric: tabular-nums;
+}
