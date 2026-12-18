@@ -185,9 +185,26 @@ export {
 export {
   isWorthRefining,
   normalizeWord,
+  refineVerdict,
   MIN_SCAN_TEXT_WORDS,
+  type RefineRefusal,
+  type RefineVerdict,
 } from "./scan/textGate.js";
 export {
+  FRAME_REJECTIONS,
+  noDiagnostics,
+  scanDiagnosticFacts,
+  SCAN_DIAGNOSTIC_KEYS,
+  type ScanDiagnosticFact,
+  type ScanDiagnosticKey,
+  type ScanDiagnosticWord,
+  type FrameRejection,
+  type ScanDiagnostics,
+  type ScanGeometry,
+  type ScanReadingTrace,
+} from "./scan/diagnostics.js";
+export {
+  ARM_WINDOW_MS,
   COLLECT_WINDOW_MS,
   RECOGNISE_CEILING_MS,
   SCAN_PHASES,

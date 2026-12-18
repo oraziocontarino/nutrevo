@@ -130,6 +130,23 @@ const styles = StyleSheet.create({
     fontSize: typography.size.sm,
     textAlign: "center",
   },
+  /* La frase del secondo di avvio, dove poi comparirà il conto: chi guarda non
+     deve spostare gli occhi quando l'una lascia il posto all'altro. */
+  centre: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.lg,
+    fontFamily: typography.family.sans,
+    fontSize: typography.size.md,
+    fontWeight: "500",
+    textAlign: "center",
+    textAlignVertical: "center",
+  },
   hint: {
     position: "absolute",
     left: spacing.lg,
@@ -148,6 +165,7 @@ export function BarcodeScanner({
   videoLabel,
   hintLabel,
   statusLabel,
+  centreLabel,
   countdownLabel,
   countdownHint,
   onFrame,
@@ -240,6 +258,16 @@ export function BarcodeScanner({
           <View style={[styles.veilFill, veil]} />
         </View>
         <View style={[styles.veilFill, veil]} />
+        {centreLabel === undefined ? null : (
+          /* Letta ad alta voce, al contrario del numero: è una frase, e dice
+             a chi non vede l'immagine che l'attesa è voluta e breve. */
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[styles.centre, { color: theme.colors.onCamera }]}
+          >
+            {centreLabel}
+          </Text>
+        )}
         {countdownLabel === undefined ? null : (
           /* Il conto alla rovescia, al centro della finestra. Informazione e
              non comando: dentro l'inquadratura non c'è niente da premere. */

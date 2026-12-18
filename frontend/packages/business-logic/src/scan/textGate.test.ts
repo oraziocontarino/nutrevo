@@ -7,7 +7,7 @@
  * produced could possibly buy anything we do not already have.
  */
 import { describe, expect, it } from "vitest";
-import { isWorthRefining } from "./textGate.js";
+import { isWorthRefining, refineVerdict } from "./textGate.js";
 
 const LABEL = "PURlNA 0NE ADUIT CHICKEN crocchette gatto";
 
@@ -64,5 +64,63 @@ describe("isWorthRefining", () => {
     // know less than before. Paying again to learn less is the worst trade there
     // is, so a subset is never worth sending.
     expect(isWorthRefining("PURlNA 0NE ADUIT", LABEL)).toBe(false);
+  });
+});
+
+/**
+ * Lo stesso giudizio, con il motivo attaccato.
+ *
+ * `isWorthRefining` risponde sì o no, e per un anno è bastato. Non basta più da
+ * quando il pannello di diagnostica deve dire a chi guarda il suo schermo
+ * **quale** regola ha bocciato la sua lettura: «non è venuto fuori niente» e
+ * «sono venute fuori due parole di quattro lettere» sono due diagnosi diverse,
+ * e dal di fuori si vedevano uguali. Il verdetto non cambia il comportamento:
+ * questi casi sono gli stessi di sopra, letti dall'altro lato.
+ */
+describe("refineVerdict", () => {
+  it("dice di sì senza motivi, quando la lettura vale", () => {
+    expect(refineVerdict(LABEL, null)).toEqual({ worth: true });
+  });
+
+  it("distingue «poche parole» da «troppo poca roba»", () => {
+    expect(refineVerdict("ADUIT", null)).toEqual({
+      worth: false,
+      reason: "too_few_words",
+    });
+    expect(refineVerdict("SUPERPREMIUMCROCCHETTE", null)).toEqual({
+      worth: false,
+      reason: "too_few_words",
+    });
+    // Due parole ci sono, ma pesano nove lettere in tutto: il muro è l'altro.
+    expect(refineVerdict("ab cde", null)).toEqual({
+      worth: false,
+      reason: "too_light",
+    });
+  });
+
+  it("dice quando la lettura non aggiunge niente a quella già pagata", () => {
+    expect(refineVerdict(`${LABEL},`, LABEL)).toEqual({
+      worth: false,
+      reason: "nothing_new",
+    });
+  });
+
+  it("risponde esattamente quello che risponde il booleano", () => {
+    const cases: readonly (readonly [string, string | null])[] = [
+      [LABEL, null],
+      ["ADUIT", null],
+      ["", null],
+      ["SUPERPREMIUMCROCCHETTE", null],
+      [`${LABEL},`, LABEL],
+      [LABEL, LABEL],
+      ["MONGE BWILD ADULT salmone e riso", LABEL],
+      ["PURlNA 0NE ADUIT", LABEL],
+    ];
+
+    for (const [text, lastSent] of cases) {
+      expect(refineVerdict(text, lastSent).worth).toBe(
+        isWorthRefining(text, lastSent),
+      );
+    }
   });
 });

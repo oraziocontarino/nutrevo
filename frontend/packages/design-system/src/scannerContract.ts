@@ -60,6 +60,34 @@ export interface CapturedPicture {
 }
 
 /**
+ * Where the crop actually landed, in numbers, for the diagnostics panel.
+ *
+ * The arithmetic of `viewfinderCrop` is right and is tested. What cannot be
+ * tested from here are its **inputs**: `videoWidth × videoHeight` is the size
+ * the sensor declares and not the one anybody sees, and a phone held upright
+ * whose stream announces itself landscape produces a crop that is legitimate
+ * and wrong. So the numbers travel, and a reader can photograph them.
+ *
+ * Declared again in `@nutrevo/business-logic` (`diagnostics.ts`), exactly as
+ * `CapturedPicture` is: the two packages may not import one another, and the
+ * application is where the two shapes meet, so one that drifts stops its
+ * typecheck.
+ */
+export interface ScanGeometry {
+  readonly videoWidth: number;
+  readonly videoHeight: number;
+  readonly elementWidth: number;
+  readonly elementHeight: number;
+  readonly remPx: number;
+  readonly cropX: number;
+  readonly cropY: number;
+  readonly cropWidth: number;
+  readonly cropHeight: number;
+  readonly canvasWidth: number;
+  readonly canvasHeight: number;
+}
+
+/**
  * One frame of the camera, reduced to the two things the shared logic can use.
  *
  * **Never pixels, and never a picture.** A platform hands over an `imageUri`
@@ -95,6 +123,18 @@ export interface ScannedFrame {
    * on: see `CapturedPicture.detail`.
    */
   readonly luma: readonly number[];
+  /**
+   * Where the crop lands on this device, measured now.
+   *
+   * A function and not a value, for the same reason `capture` is one: on the
+   * web it means asking the browser for a layout, and four times a second under
+   * a live camera that is a cost nobody asked for. It is called **only** while
+   * the diagnostics panel is open.
+   *
+   * Absent where the platform cannot say: the panel then reports it unknown,
+   * which beats a number nobody measured.
+   */
+  readonly geometry?: () => ScanGeometry | null;
 }
 
 /** The props of `BarcodeScanner`, identical on web and on mobile. */
@@ -123,6 +163,18 @@ export type BarcodeScannerProps = {
    * picture is exactly the reader who most needs to be told that it is too dark.
    */
   readonly statusLabel?: string;
+  /**
+   * Una frase al centro dell'inquadratura, al posto del conto.
+   *
+   * Serve al secondo che precede il conto: «l'analisi partirà a breve». Non è
+   * un comando e non è un bottone — dentro l'inquadratura non ce ne sono — ed
+   * è **al centro** perché è lì che guarda chi sta inquadrando, e perché la
+   * riga di stato sopra la finestra dice un'altra cosa (com'è il fotogramma).
+   *
+   * Letta ad alta voce, al contrario del numero: è una frase, e dice a chi non
+   * vede l'immagine che l'attesa è voluta e breve.
+   */
+  readonly centreLabel?: string;
   /**
    * Il conto alla rovescia, grande e al centro, mentre si raccolgono i
    * fotogrammi. Assente quando non c'è nessun conto in corso.

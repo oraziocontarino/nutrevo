@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  ARM_WINDOW_MS,
   SCAN_PHASES,
   SCAN_PHASE_ESCAPES,
   type ScanPhase,
@@ -36,7 +37,11 @@ describe("ogni fase ha una via d'uscita", () => {
   });
 
   it("dà un bottone a ogni fase che non finisce da sola", () => {
-    const waiting: readonly ScanPhase[] = ["collecting", "recognising"];
+    const waiting: readonly ScanPhase[] = [
+      "arming",
+      "collecting",
+      "recognising",
+    ];
     for (const phase of SCAN_PHASES) {
       const exit = SCAN_PHASE_ESCAPES[phase];
       if (waiting.includes(phase)) {
@@ -45,5 +50,27 @@ describe("ogni fase ha una via d'uscita", () => {
         expect(exit.userExit).not.toBeNull();
       }
     }
+  });
+});
+
+/**
+ * La fase di avvio, chiesta dall'utente: «L'analisi partirà a breve…», e dopo
+ * circa un secondo il conto dei cinque.
+ *
+ * Serve a dare il tempo di inquadrare prima che i secondi comincino a contare,
+ * e non è una pausa in cui non succede niente: la fotocamera è aperta e il
+ * lettore di codici gira, quindi un codice può vincere anche qui.
+ */
+describe("la fase di avvio", () => {
+  it("sta nel giro, prima della raccolta", () => {
+    expect(SCAN_PHASES).toContain("arming");
+    expect(SCAN_PHASES.indexOf("arming")).toBeLessThan(
+      SCAN_PHASES.indexOf("collecting"),
+    );
+  });
+
+  it("finisce da sé, dopo il secondo che le è stato dato", () => {
+    expect(SCAN_PHASE_ESCAPES.arming.deadlineMs).toBe(ARM_WINDOW_MS);
+    expect(ARM_WINDOW_MS).toBeGreaterThan(0);
   });
 });

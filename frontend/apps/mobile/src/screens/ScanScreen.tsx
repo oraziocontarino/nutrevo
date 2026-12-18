@@ -34,15 +34,20 @@ import {
   BarcodeScanner,
   Button,
   Card,
+  ScanDiagnosticsPanel,
   Spinner,
 } from "@nutrevo/design-system/mobile";
 import {
+  scanDiagnosticFacts,
   useBarcodeScan,
   useCapabilities,
   useOcrScan,
 } from "@nutrevo/business-logic";
 import type { ScanErrorReason } from "@nutrevo/business-logic";
 import {
+  scanDiagnostics,
+  scanDiagnosticLabels,
+  scanDiagnosticWords,
   scanReadingFailed,
   scanSearchForReading,
   scanSearching,
@@ -76,6 +81,13 @@ export function ScanScreen() {
   } = useBarcodeScan();
   const { textRefinement } = useCapabilities();
   /*
+   * Il pannello di diagnostica, identico al web, due stati per la stessa
+   * ragione: `isDiagnosed` non torna mai falso, perché la scansione
+   * successiva è quella che la persona sta per rifare apposta.
+   */
+  const [isDiagnosed, setIsDiagnosed] = useState(false);
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
+  /*
    * Destructured, and that is not a style choice: `useOcrScan` returns a fresh
    * object every render, while the callbacks inside it are stable. Depending on
    * the object would make `handleDetected` change identity on every render, and
@@ -97,8 +109,18 @@ export function ScanScreen() {
     abandon: abandonReading,
     reset: resetReading,
     giveUp: giveUpReading,
-  } = useOcrScan({ enabled: textRefinement });
+    diagnostics,
+  } = useOcrScan({ enabled: textRefinement, diagnostics: isDiagnosed });
   const [isActive, setIsActive] = useState(false);
+
+  const openDiagnostics = useCallback(() => {
+    setIsDiagnosed(true);
+    setIsPanelOpen(true);
+  }, []);
+
+  const closeDiagnostics = useCallback(() => {
+    setIsPanelOpen(false);
+  }, []);
 
   const openCamera = useCallback(() => {
     start();
@@ -215,6 +237,10 @@ export function ScanScreen() {
               : { statusLabel: scanViewfinder[viewfinder] })}
             // Il conto alla rovescia, identico al web: chi tiene la scatola sa
             // quanto tempo sta perdendo.
+            /* Il secondo di avvio, al centro, come sul web. */
+            {...(readingPhase === "arming"
+              ? { centreLabel: it.scan.startingSoon }
+              : {})}
             {...(secondsLeft === null
               ? {}
               : {
@@ -287,6 +313,42 @@ export function ScanScreen() {
             origin="scan"
             onName={retryWithName}
           />
+        )}
+      </Section>
+
+      {/* Il pannello di diagnostica, in fondo e mai sopra la fotocamera, come
+          sul web: si apre da una voce che si vede, e niente di quello che
+          mostra lascia il dispositivo. */}
+      <Section>
+        {isPanelOpen ? (
+          <Card padding="lg">
+            <ScanDiagnosticsPanel
+              title={scanDiagnostics.title}
+              rows={scanDiagnosticFacts({
+                diagnostics,
+                phase: readingPhase,
+                failure: readingFailure,
+              }).map((fact) => ({
+                label: scanDiagnosticLabels[fact.key],
+                value:
+                  fact.word === null
+                    ? fact.value
+                    : scanDiagnosticWords[fact.word],
+              }))}
+              textsTitle={scanDiagnostics.textsTitle}
+              /* Dato non fidato: la fotografia di una scatola, letta da una
+                 macchina. Si mostra come testo e non si interpreta. */
+              texts={diagnostics.readings.map((reading) => reading.text)}
+              emptyLabel={scanDiagnostics.noTexts}
+              closeLabel={scanDiagnostics.close}
+              onClose={closeDiagnostics}
+            />
+            <Paragraph tone="muted">{scanDiagnostics.privacy}</Paragraph>
+          </Card>
+        ) : (
+          <Button variant="secondary" onPress={openDiagnostics}>
+            {scanDiagnostics.open}
+          </Button>
         )}
       </Section>
 

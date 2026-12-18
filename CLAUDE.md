@@ -477,6 +477,27 @@ fotogrammi buoni — il cancello di immobilità **scarta** i mossi e i bui, non 
 è. Un codice a barre interrompe il conto: vince lui, perché è un dato esatto. L'esito è la scheda, oppure
 «Non siamo riusciti a leggere l'etichetta» con «Prova di nuovo» e il campo per scrivere marca e nome.
 
+**I cinque secondi non partono con il primo fotogramma: prima c'è un secondo di avvio.** Al centro
+dell'inquadratura si legge «L'analisi partirà a breve…», e dopo `ARM_WINDOW_MS` (un secondo, in
+`scanPhase.ts`) comincia il conto con «Scansione in corso». Serve a non spendere i cinque secondi mentre
+la scatola si sta ancora alzando: i fotogrammi di quel secondo **si buttano apposta**. La fotocamera è
+già aperta e il lettore di codici gira, quindi anche lì un codice vince. È una fase a tutti gli effetti
+(`arming`), con la sua voce in `SCAN_PHASE_ESCAPES`, perché la regola qui sotto non ammette eccezioni.
+
+**Che cosa legge il dispositivo si guarda sul dispositivo: in fondo alla schermata di scansione c'è
+«Dettagli tecnici dell'ultima lettura».** Non è un pannello da sviluppatore e non si apre con un gesto
+segreto — un gesto che nessuno sa rifare non serve a chi deve mandare lo screenshot, e un comando sopra
+la fotocamera disturberebbe la scansione: è una voce in fondo, dopo tutto il resto, su **web e mobile**.
+Mostra fase ed esito, la **geometria vera** (`videoWidth × videoHeight`, il riquadro in px CSS, `remPx`,
+il `CropRect` e la dimensione finale dell'immagine letta), i fotogrammi visti, tenuti e scartati **per
+motivo**, ogni lettura con durata, caratteri, scadenza e **testo grezzo**, e il giudizio di
+`refineVerdict` con **quale regola** ha bocciato. Esiste perché la lettura del fronte non funzionava su
+un telefono che non è qui e tre segnalazioni di fila non hanno prodotto un numero: le prime due diagnosi
+erano nostre invenzioni. **Niente di tutto questo lascia il dispositivo** — nessuna telemetria, nessuna
+chiamata, niente nei log — e il testo grezzo è un **dato non fidato**, la fotografia di una scatola: si
+mostra, non si interpreta. Si raccoglie solo **dopo che il pannello è stato aperto almeno una volta** in
+quella sessione, perché misurare la geometria costa un calcolo di layout per fotogramma.
+
 **Nessuna fase può restare appesa**: ognuna ha una scadenza o un bottone, e la regola vive accanto agli
 stati (`scanPhase.ts`) perché è lì che si dimentica. Non è una precauzione teorica: fino al 18 dicembre
 2026 «Sto leggendo…» era anche la frase di *fermo e inattivo*, e chi teneva ferma una lattina restava

@@ -74,29 +74,71 @@ export function wordsOf(text: string): ReadonlySet<string> {
 }
 
 /**
- * Whether this reading should be sent for refinement.
+ * Why a reading was refused, when it was.
+ *
+ * One key per rule, and the keys are the rules: a reading that names fewer than
+ * `MIN_SCAN_TEXT_WORDS` distinct words, one whose words together weigh less than
+ * `MIN_SCAN_TEXT_LENGTH` letters, and one that holds nothing the last paid
+ * reading did not already hold.
+ *
+ * They exist because «unreadable» was, on a phone we could not see, three
+ * different situations wearing one word — and telling them apart is the whole
+ * point of the diagnostics panel.
+ */
+export type RefineRefusal = "too_few_words" | "too_light" | "nothing_new";
+
+/** The verdict, with the rule that decided it. */
+export type RefineVerdict =
+  | { readonly worth: true }
+  | { readonly worth: false; readonly reason: RefineRefusal };
+
+/**
+ * Whether this reading should be sent for refinement, and on what grounds.
  *
  * `lastSent` is the last reading that was actually sent — not the last one that
  * was read. Comparing against what was sent is what makes a burst of rejected
  * frames free: twenty readings of the same box all measure themselves against the
  * one that was paid for, and none of them is new.
+ *
+ * The order of the three refusals is the order of the rules and is not an
+ * accident: a one-word reading is refused as one word even when it is also too
+ * light, because that is the sentence that describes what happened.
+ */
+export function refineVerdict(
+  text: string,
+  lastSent: string | null,
+): RefineVerdict {
+  const words = wordsOf(text);
+
+  if (words.size < MIN_SCAN_TEXT_WORDS) {
+    return { worth: false, reason: "too_few_words" };
+  }
+
+  // Measured on the letters, not on the raw string: a reading padded out with
+  // newlines and punctuation is not a longer reading.
+  const weight = [...words].reduce((total, word) => total + word.length, 0);
+  if (weight < MIN_SCAN_TEXT_LENGTH) {
+    return { worth: false, reason: "too_light" };
+  }
+
+  if (lastSent === null) return { worth: true };
+
+  const already = wordsOf(lastSent);
+  const gained = [...words].some((word) => !already.has(word));
+
+  return gained ? { worth: true } : { worth: false, reason: "nothing_new" };
+}
+
+/**
+ * The same question, when the caller only wants the answer.
+ *
+ * Kept as its own name because most callers have nothing to do with a reason,
+ * and `if (!refineVerdict(t, l).worth)` reads worse than this at the one place
+ * in `useOcrScan` where the decision is taken.
  */
 export function isWorthRefining(
   text: string,
   lastSent: string | null,
 ): boolean {
-  const words = wordsOf(text);
-
-  if (words.size < MIN_SCAN_TEXT_WORDS) return false;
-
-  // Measured on the letters, not on the raw string: a reading padded out with
-  // newlines and punctuation is not a longer reading.
-  const weight = [...words].reduce((total, word) => total + word.length, 0);
-  if (weight < MIN_SCAN_TEXT_LENGTH) return false;
-
-  if (lastSent === null) return true;
-
-  const already = wordsOf(lastSent);
-
-  return [...words].some((word) => !already.has(word));
+  return refineVerdict(text, lastSent).worth;
 }

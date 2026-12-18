@@ -1,0 +1,72 @@
+/* ScanDiagnosticsPanel — una tabella di numeri, fatta per essere fotografata.
+   Niente colonne che scorrono, niente valori troncati: quello che non si legge
+   in uno screenshot non serve a nessuno. */
+.nv-ScanDiagnosticsPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-sm);
+}
+
+.nv-ScanDiagnosticsPanel-title {
+  margin: 0;
+  color: var(--nv-color-text);
+  font-size: var(--nv-type-size-sm);
+  font-weight: var(--nv-type-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.nv-ScanDiagnosticsPanel-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-xxs);
+  margin: 0;
+}
+
+.nv-ScanDiagnosticsPanel-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nv-space-xs);
+  justify-content: space-between;
+}
+
+.nv-ScanDiagnosticsPanel-label {
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-sm);
+}
+
+.nv-ScanDiagnosticsPanel-value {
+  margin: 0;
+  color: var(--nv-color-text);
+  font-size: var(--nv-type-size-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.nv-ScanDiagnosticsPanel-texts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-space-xxs);
+  margin: 0;
+  padding-inline-start: var(--nv-space-lg);
+}
+
+/* Il testo grezzo: a capo dove capita, perché è quello che la macchina ha
+   letto e non una frase. */
+.nv-ScanDiagnosticsPanel-text {
+  color: var(--nv-color-text);
+  font-size: var(--nv-type-size-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.nv-ScanDiagnosticsPanel-empty {
+  margin: 0;
+  color: var(--nv-color-text-muted);
+  font-size: var(--nv-type-size-sm);
+}
+
+.nv-ScanDiagnosticsPanel-actions {
+  display: flex;
+  justify-content: flex-end;
+}

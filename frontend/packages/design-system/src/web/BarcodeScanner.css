@@ -154,3 +154,21 @@
 .nv-BarcodeScanner-countdownHint {
   font-size: var(--nv-type-size-sm);
 }
+
+/* La frase del secondo di avvio, nello stesso punto in cui poi comparirà il
+   conto: chi guarda non deve spostare gli occhi quando l'una lascia il posto
+   all'altro. Non è un controllo, come niente di quello che sta qui dentro. */
+.nv-BarcodeScanner-centre {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: var(--nv-space-lg);
+  pointer-events: none;
+  color: var(--nv-color-on-camera);
+  font-size: var(--nv-type-size-md);
+  font-weight: var(--nv-type-weight-medium);
+  text-align: center;
+  text-shadow: 0 1px 4px var(--nv-color-camera-veil);
+}

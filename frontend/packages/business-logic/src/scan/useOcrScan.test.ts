@@ -26,7 +26,8 @@ import {
 } from "../test/harness.js";
 import { DETAIL_SIDE } from "./sharpness.js";
 import type { Reading } from "./ocrContract.js";
-import { COLLECT_WINDOW_MS } from "./scanPhase.js";
+import { ARM_WINDOW_MS, COLLECT_WINDOW_MS } from "./scanPhase.js";
+import type { ScanGeometry } from "./diagnostics.js";
 import {
   PREPARE_DEADLINE_MS,
   PREPARE_SLOW_MS,
@@ -91,6 +92,7 @@ function mount(options: {
   readonly route?: (request: RecordedRequest) => Response | undefined;
   readonly enabled?: boolean;
   readonly prepare?: () => Promise<"ready" | "absent" | "unavailable">;
+  readonly diagnostics?: boolean;
 }) {
   const calls = installFetch(options.route ?? (() => json(REFINEMENT)));
 
@@ -104,6 +106,7 @@ function mount(options: {
       // piattaforma proverebbe a scaricare `tesseract.js` da una rete che
       // nessun test ha.
       prepare: options.prepare ?? (async () => "ready"),
+      diagnostics: options.diagnostics ?? false,
     }),
   );
 
@@ -119,21 +122,37 @@ interface FedFrame {
   readonly at: number;
   readonly uri?: string;
   readonly focus?: number;
+  readonly geometry?: ScanGeometry;
 }
 
-/** Dà in pasto una sequenza di fotogrammi, portando l'orologio su ognuno. */
+/**
+ * Dà in pasto una sequenza di fotogrammi, portando l'orologio su ognuno.
+ *
+ * **Fa scorrere i timer invece di spostare l'orologio e basta**, perché da
+ * quando esiste la fase di avvio il tempo fra un fotogramma e l'altro fa
+ * succedere qualcosa: il secondo di «l'analisi partirà a breve» scade da sé, e
+ * un test che spostasse soltanto `Date.now()` resterebbe in avvio per sempre.
+ */
 async function feed(
   onFrame: (frame: CapturedFrame) => void,
   frames: readonly FedFrame[],
 ) {
   for (const frame of frames) {
-    vi.setSystemTime(frame.at);
     await act(async () => {
+      const ahead = frame.at - Date.now();
+      if (ahead > 0) await vi.advanceTimersByTimeAsync(ahead);
+      else vi.setSystemTime(frame.at);
       const picture: CapturedPicture = {
         imageUri: frame.uri ?? `data:frame-${String(frame.at)}`,
         detail: detailOf(frame.focus ?? 40),
       };
-      onFrame({ luma: frame.luma, capture: () => picture });
+      onFrame({
+        luma: frame.luma,
+        capture: () => picture,
+        ...(frame.geometry === undefined
+          ? {}
+          : { geometry: () => frame.geometry ?? null }),
+      });
       await Promise.resolve();
     });
   }
@@ -178,7 +197,17 @@ describe("useOcrScan", () => {
     const { result } = mount({});
 
     await feed(result.current.onFrame, [{ luma: printed(), at: 0 }]);
+    // Il primo fotogramma apre l'avvio, non il conto: i cinque secondi
+    // cominciano dopo, ed è esattamente la cosa che questa fase esiste per
+    // fare.
+    expect(result.current.phase).toBe("arming");
+    expect(result.current.secondsLeft).toBeNull();
 
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ARM_WINDOW_MS);
+    });
+
+    expect(result.current.phase).toBe("collecting");
     expect(result.current.secondsLeft).toBe(COLLECT_WINDOW_MS / 1000);
   });
 
@@ -212,7 +241,7 @@ describe("useOcrScan", () => {
       { luma: steady, at: 0 },
       ...focusByIndex.map((focus, index) => ({
         luma: steady,
-        at: 250 + index * 250,
+        at: ARM_WINDOW_MS + 250 + index * 250,
         uri: `data:focus-${String(focus)}`,
         focus,
       })),
@@ -619,5 +648,184 @@ describe("le durate che ha misurato", () => {
     expect(result.current.timings.lastReadMs).toBeGreaterThanOrEqual(1_500);
     expect(result.current.timings.longestReadMs).toBeGreaterThanOrEqual(1_500);
     expect(result.current.timings.expiredReads).toBe(0);
+  });
+});
+
+/**
+ * Il secondo prima del conto, chiesto dall'utente.
+ *
+ * «Mostriamo al centro "L'analisi partirà a breve..." e dopo circa 1 secondo
+ * avviamo il timer con "Scansione in corso"». Serve a dare il tempo di
+ * inquadrare prima che i secondi comincino a contare: prima, il conto partiva
+ * nell'istante in cui la fotocamera consegnava il primo fotogramma, cioè
+ * mentre la scatola si stava ancora alzando.
+ */
+describe("la fase di avvio", () => {
+  it("non raccoglie i fotogrammi del suo secondo", async () => {
+    const read = vi.fn(async (_uri: string) => says(RAW));
+    const { result } = mount({ read });
+    const steady = printed();
+
+    // Due fotogrammi fermi e nitidissimi, tutti dentro l'avvio.
+    await feed(result.current.onFrame, [
+      { luma: steady, at: 0, uri: "data:arming-1", focus: 99 },
+      { luma: steady, at: 250, uri: "data:arming-2", focus: 99 },
+    ]);
+    expect(result.current.collected).toBe(0);
+
+    // E uno dopo, che invece entra.
+    await feed(result.current.onFrame, [
+      { luma: steady, at: ARM_WINDOW_MS + 250, uri: "data:kept", focus: 10 },
+    ]);
+    await countdownToZero();
+
+    await waitFor(() => {
+      expect(read).toHaveBeenCalled();
+    });
+    const asked = read.mock.calls.map((call) => call[0]);
+    expect(asked).toContain("data:kept");
+    expect(asked).not.toContain("data:arming-1");
+  });
+
+  it("tiene la fotocamera aperta mentre dura", async () => {
+    const { result } = mount({});
+
+    await feed(result.current.onFrame, [{ luma: printed(), at: 0 }]);
+
+    expect(result.current.phase).toBe("arming");
+    expect(result.current.isCameraWanted).toBe(true);
+  });
+
+  it("lascia vincere il codice a barre anche qui", async () => {
+    const read = vi.fn(async () => says(RAW));
+    const { result } = mount({ read });
+
+    await feed(result.current.onFrame, [{ luma: printed(), at: 0 }]);
+    act(() => {
+      result.current.abandon();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ARM_WINDOW_MS + COLLECT_WINDOW_MS);
+    });
+
+    expect(result.current.phase).toBe("idle");
+    expect(read).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Il pannello di diagnostica: l'unica cosa che impedisce una quarta ipotesi.
+ *
+ * Non misura per noi: misura per chi ha il telefono in mano, che manda uno
+ * screenshot. Quindi i numeri devono bastare da soli a dire dove muore il giro.
+ */
+const GEOMETRY: ScanGeometry = {
+  videoWidth: 1920,
+  videoHeight: 1080,
+  elementWidth: 390,
+  elementHeight: 620,
+  remPx: 16,
+  cropX: 480,
+  cropY: 360,
+  cropWidth: 960,
+  cropHeight: 360,
+  canvasWidth: 1600,
+  canvasHeight: 600,
+};
+
+describe("la diagnostica", () => {
+  it("non raccoglie niente finché nessuno ha aperto il pannello", async () => {
+    const { result } = mount({ diagnostics: false });
+
+    await feed(
+      result.current.onFrame,
+      steadyFrames().map((frame) => ({ ...frame, geometry: GEOMETRY })),
+    );
+    await countdownToZero();
+
+    expect(result.current.diagnostics.on).toBe(false);
+    expect(result.current.diagnostics.framesSeen).toBe(0);
+    expect(result.current.diagnostics.geometry).toBeNull();
+  });
+
+  it("conta i fotogrammi visti, quelli tenuti e quelli scartati per motivo", async () => {
+    const { result } = mount({ diagnostics: true });
+    const steady = printed();
+
+    await feed(result.current.onFrame, [
+      { luma: dark, at: ARM_WINDOW_MS },
+      { luma: dark, at: ARM_WINDOW_MS + 250 },
+      { luma: printed(1), at: ARM_WINDOW_MS + 500 },
+      { luma: steady, at: ARM_WINDOW_MS + 750 },
+      { luma: steady, at: ARM_WINDOW_MS + 1_000 },
+      { luma: steady, at: ARM_WINDOW_MS + 1_250 },
+    ]);
+
+    await waitFor(() => {
+      expect(result.current.diagnostics.framesSeen).toBe(6);
+    });
+    const { rejected, framesKept } = result.current.diagnostics;
+    expect(rejected.too_dark).toBe(2);
+    expect(rejected.moving).toBeGreaterThanOrEqual(1);
+    expect(framesKept).toBe(2);
+  });
+
+  it("porta la geometria vera, che è la cosa che da qui non si può dedurre", async () => {
+    const { result } = mount({ diagnostics: true });
+
+    await feed(
+      result.current.onFrame,
+      steadyFrames().map((frame) => ({ ...frame, geometry: GEOMETRY })),
+    );
+
+    await waitFor(() => {
+      expect(result.current.diagnostics.geometry).toEqual(GEOMETRY);
+    });
+  });
+
+  it("porta ogni lettura con i millisecondi, i caratteri e il testo grezzo", async () => {
+    const read = async () => {
+      vi.setSystemTime(Date.now() + 300);
+
+      return says(RAW);
+    };
+    const { result } = mount({ read, diagnostics: true });
+
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
+
+    await waitFor(() => {
+      expect(result.current.phase).toBe("done");
+    });
+    const { readings, mergedText, verdict } = result.current.diagnostics;
+    expect(readings.length).toBeGreaterThanOrEqual(1);
+    expect(readings[0]?.text).toBe(RAW);
+    expect(readings[0]?.characters).toBe(RAW.length);
+    expect(readings[0]?.expired).toBe(false);
+    expect(readings[0]?.ms).toBeGreaterThanOrEqual(300);
+    expect(mergedText).toContain("CHICKEN");
+    expect(verdict).toEqual({ worth: true });
+  });
+
+  it("dice quale regola ha bocciato la lettura, invece di «non leggibile»", async () => {
+    // Due parole, nove lettere: il muro è il peso, non il numero di parole, e
+    // da fuori i due casi si vedevano identici.
+    const { result, calls } = mount({
+      read: async () => says("ab cde"),
+      diagnostics: true,
+    });
+
+    await feed(result.current.onFrame, steadyFrames());
+    await countdownToZero();
+
+    await waitFor(() => {
+      expect(result.current.phase).toBe("failed");
+    });
+    expect(refinements(calls)).toHaveLength(0);
+    expect(result.current.diagnostics.verdict).toEqual({
+      worth: false,
+      reason: "too_light",
+    });
+    expect(result.current.diagnostics.mergedText).toBe("ab cde");
   });
 });

@@ -39,7 +39,7 @@ import type {
   CapturedPicture,
   ScannedFrame,
 } from "../scannerContract";
-import { CAPTURE_DETAIL_SIDE } from "../scannerContract";
+import { CAPTURE_DETAIL_SIDE, type ScanGeometry } from "../scannerContract";
 import { viewfinderCrop, viewfinderWindowStyle } from "./viewfinderWindow";
 import { FileTrigger } from "react-aria-components";
 import "./BarcodeScanner.css";
@@ -379,14 +379,17 @@ function greyAndMeasure(
  * Called on the handful of frames of a burst, never on the others:
  * `ScannedFrame.capture` is a function for exactly this reason.
  */
-function captureOf(
-  video: HTMLVideoElement,
-  canvas: HTMLCanvasElement,
-): CapturedPicture | null {
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (context === null) return null;
-
+/**
+ * Where the crop lands and how big it is drawn: measured once, used twice.
+ *
+ * `captureOf` needs it to draw, and the diagnostics panel needs it to be read
+ * off a photograph of somebody's screen. Computing it twice would be two
+ * answers to «what did we actually hand the recogniser», and the one on the
+ * screen would be the one nobody checks.
+ */
+function geometryOf(video: HTMLVideoElement): ScanGeometry | null {
   const box = video.getBoundingClientRect();
+  const remPx = rootFontSize();
   // The same geometry the stylesheet draws from, which is the whole point of
   // `viewfinderWindow.ts`: there is no second number here to keep in step.
   const crop = viewfinderCrop({
@@ -394,7 +397,7 @@ function captureOf(
     elementHeight: box.height,
     videoWidth: video.videoWidth,
     videoHeight: video.videoHeight,
-    remPx: rootFontSize(),
+    remPx,
   });
   if (crop === null || crop.width === 0 || crop.height === 0) return null;
 
@@ -402,8 +405,40 @@ function captureOf(
     MAX_UPSCALE,
     CAPTURE_TARGET_SIDE / Math.max(crop.width, crop.height),
   );
-  canvas.width = Math.max(1, Math.round(crop.width * scale));
-  canvas.height = Math.max(1, Math.round(crop.height * scale));
+
+  return {
+    videoWidth: video.videoWidth,
+    videoHeight: video.videoHeight,
+    elementWidth: box.width,
+    elementHeight: box.height,
+    remPx,
+    cropX: crop.x,
+    cropY: crop.y,
+    cropWidth: crop.width,
+    cropHeight: crop.height,
+    canvasWidth: Math.max(1, Math.round(crop.width * scale)),
+    canvasHeight: Math.max(1, Math.round(crop.height * scale)),
+  };
+}
+
+function captureOf(
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement,
+): CapturedPicture | null {
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (context === null) return null;
+
+  const plan = geometryOf(video);
+  if (plan === null) return null;
+
+  const crop = {
+    x: plan.cropX,
+    y: plan.cropY,
+    width: plan.cropWidth,
+    height: plan.cropHeight,
+  };
+  canvas.width = plan.canvasWidth;
+  canvas.height = plan.canvasHeight;
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = "high";
   context.drawImage(
@@ -434,6 +469,7 @@ export function BarcodeScanner({
   videoLabel,
   hintLabel,
   statusLabel,
+  centreLabel,
   countdownLabel,
   countdownHint,
   onFrame,
@@ -518,6 +554,9 @@ export function BarcodeScanner({
 
           return captureOf(video, captureCanvas.current);
         },
+        // A function, so the layout it costs is paid only by a reader who has
+        // the diagnostics panel open.
+        geometry: () => geometryOf(video),
       });
     };
 
@@ -603,6 +642,14 @@ export function BarcodeScanner({
           <span className="nv-BarcodeScanner-corner" data-corner="bottom-end" />
         </div>
       </div>
+      {/* La frase del secondo di avvio, al centro, dove guarda chi inquadra.
+          Letta ad alta voce, al contrario del numero: è una frase, e dice che
+          l'attesa è voluta. */}
+      {centreLabel === undefined ? null : (
+        <p className="nv-BarcodeScanner-centre" role="status">
+          {centreLabel}
+        </p>
+      )}
       {/* Il conto alla rovescia, al centro della finestra. Informazione e non
           comando: dentro l'inquadratura non c'è niente da premere, e questo non
           si preme. Letto ad alta voce no: un numero che cambia ogni secondo in

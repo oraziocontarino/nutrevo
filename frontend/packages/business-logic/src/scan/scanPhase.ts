@@ -20,9 +20,11 @@
  * ## Il giro
  *
  * ```
- * idle ──primo fotogramma──► collecting ──a zero──► recognising ──┬──► done
- *   ▲                            │                                └──► failed
- *   └───────── reset ────────────┴── il codice a barre vince ──────────┘
+ * idle ──primo fotogramma──► arming ──un secondo──► collecting ──a zero──►
+ *   ▲                                                   │
+ *   │                                            recognising ──┬──► done
+ *   │                                                          └──► failed
+ *   └───────── reset ──────────────── il codice a barre vince ─────────┘
  * ```
  */
 
@@ -34,6 +36,20 @@ export type ScanPhase =
    * deve ancora arrivare. Il codice a barre intanto gira, come sempre.
    */
   | "idle"
+  /**
+   * Il secondo di grazia prima che il conto parta.
+   *
+   * Al centro dell'inquadratura si legge che l'analisi sta per cominciare, e
+   * nient'altro succede: i fotogrammi di questo secondo **non** entrano nella
+   * raccolta. Esiste perché il conto dei cinque secondi partiva nell'istante in
+   * cui la fotocamera consegnava il primo fotogramma — cioè prima che chi tiene
+   * la scatola avesse finito di alzarla — e quei secondi li pagava
+   * l'inquadratura.
+   *
+   * La fotocamera è già aperta e il lettore di codici gira: se compare un
+   * codice vince lui, qui come dappertutto.
+   */
+  | "arming"
   /** I cinque secondi dichiarati: si raccolgono i fotogrammi buoni. */
   | "collecting"
   /** Fotocamera chiusa, riconoscimento e raffinamento in corso. */
@@ -46,6 +62,7 @@ export type ScanPhase =
 /** Tutte, per il test che le conta. L'ordine è quello del giro. */
 export const SCAN_PHASES: readonly ScanPhase[] = [
   "idle",
+  "arming",
   "collecting",
   "recognising",
   "done",
@@ -71,6 +88,15 @@ export interface PhaseEscape {
 export const COLLECT_WINDOW_MS = 5_000;
 
 /**
+ * Il secondo prima del conto. «Circa un secondo», chiesto dall'utente.
+ *
+ * Scritto come costante e non come numero sparso perché è una scadenza, e in
+ * questo file una scadenza è ciò che impedisce a una fase di restare appesa:
+ * `SCAN_PHASE_ESCAPES` la legge, e il test la pretende.
+ */
+export const ARM_WINDOW_MS = 1_000;
+
+/**
  * Il tetto del riconoscimento, scritto per intero.
  *
  * Preparazione del motore (`PREPARE_DEADLINE_MS`, 30 s) più tre letture da
@@ -93,6 +119,9 @@ export const SCAN_PHASE_ESCAPES: Readonly<Record<ScanPhase, PhaseEscape>> = {
   // Niente in volo: la fotocamera è aperta e il codice a barre gira. Si esce da
   // qui inquadrando (parte il conto) o lasciando la schermata.
   idle: { deadlineMs: null, userExit: "abandon" },
+  // Finisce da sé dopo il suo secondo, e intanto si può sempre lasciare la
+  // schermata: la fotocamera è aperta e il codice a barre gira.
+  arming: { deadlineMs: ARM_WINDOW_MS, userExit: "abandon" },
   collecting: { deadlineMs: COLLECT_WINDOW_MS, userExit: "giveUp" },
   recognising: { deadlineMs: RECOGNISE_CEILING_MS, userExit: "giveUp" },
   done: { deadlineMs: null, userExit: "reset" },

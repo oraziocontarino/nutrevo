@@ -65,11 +65,25 @@ export const scan = {
   /**
    * Il conto alla rovescia, in una riga sotto il numero.
    *
-   * Dice quanto tempo si perde e che cosa fare mentre passa, che sono le due
-   * cose che una persona con una scatola in mano vuole sapere. Non promette
-   * niente su che cosa verrà fuori: quello si saprà alla fine.
+   * Dice che cosa sta succedendo mentre il numero scende, che è la cosa che
+   * una persona con una scatola in mano vuole sapere. «Scansione in corso» e
+   * non «stiamo cercando sul web»: in quei cinque secondi non si tocca né il
+   * web né il modello, e le parole descrivono l'esito, non il meccanismo. Che
+   * cosa fare lo dice già la riga di stato sopra la finestra («tieni fermo»,
+   * «troppo buio»), e dirlo due volte in due posti era la ripetizione che
+   * toglieva spazio alla sola riga che cambia.
    */
-  countdownHint: "Tieni la confezione nel riquadro",
+  countdownHint: "Scansione in corso",
+  /**
+   * Il secondo prima del conto, al centro dell'inquadratura.
+   *
+   * Chiesta dall'utente così: «Mostriamo al centro "L'analisi partirà a
+   * breve..." e dopo circa 1 secondo avviamo il timer con "Scansione in
+   * corso"». Dice che sta per cominciare e **non** che sta già leggendo,
+   * perché in quel secondo non si legge niente: si raccoglie zero, e i
+   * fotogrammi di quel secondo si buttano apposta.
+   */
+  startingSoon: "L’analisi partirà a breve…",
   /** Il titolo del pannello che prende il posto della fotocamera. */
   searchingTitle: "Ricerca in corso",
   searchingSpinnerLabel: "Lettura della confezione in corso",

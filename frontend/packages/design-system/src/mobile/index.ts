@@ -36,6 +36,11 @@ export { Dialog, type DialogProps } from "./Dialog";
 export { FormField, type FormFieldProps } from "./FormField";
 export { ScaleBar, type ScaleBand, type ScaleBarProps } from "./ScaleBar";
 export {
+  ScanDiagnosticsPanel,
+  type ScanDiagnosticsPanelProps,
+  type ScanDiagnosticsRow,
+} from "./ScanDiagnosticsPanel";
+export {
   ScoreDelta,
   type ScoreDeltaProps,
   type ScoreDeltaSide,

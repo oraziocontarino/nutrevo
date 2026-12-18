@@ -76,7 +76,7 @@ export interface ViewfinderInput {
   /** Se questa installazione legge il fronte di una confezione. */
   readonly enabled: boolean;
   readonly reader: ReaderPhase;
-  /** Dove siamo nel giro. Solo `collecting` ha un mirino da scrivere. */
+  /** Dove siamo nel giro. Solo con la fotocamera aperta c'è un mirino. */
   readonly phase: ScanPhase;
   /** Com'era l'ultimo fotogramma, o `null` prima che ne arrivi uno. */
   readonly frame: FrameVerdict | null;
@@ -93,11 +93,16 @@ export function viewfinderStatus(input: ViewfinderInput): ViewfinderStatus {
   // Qui non si legge niente, quindi non si dice niente. Vedi `ReaderPhase`.
   if (!input.enabled || input.reader === "absent") return "idle";
 
-  // Fuori dalla raccolta non c'è un mirino: o la fotocamera non è ancora
-  // partita, o si è chiusa e la schermata ha preso la parola. **Questa riga è
-  // la correzione del difetto**: prima, fuori dal lavoro vero, il mirino
+  // Fuori dalla fotocamera aperta non c'è un mirino: o non è ancora partita,
+  // o si è chiusa e la schermata ha preso la parola. **Questa riga è la
+  // correzione del difetto**: prima, fuori dal lavoro vero, il mirino
   // continuava a dire «sto leggendo».
-  if (input.phase !== "collecting") return "idle";
+  //
+  // L'avvio parla come la raccolta, di proposito: durante il suo secondo i
+  // fotogrammi arrivano già, e dire «troppo buio» mentre si può ancora
+  // rimediare è l'unico momento in cui quella frase serve davvero. Quello che
+  // succede **dopo** lo dice il centro dell'inquadratura, non questa riga.
+  if (input.phase !== "collecting" && input.phase !== "arming") return "idle";
 
   // Prima dell'esito di un fotogramma: un lettore che non arriverà rende bugia
   // ogni altra riga, compreso un allegro «tieni fermo».

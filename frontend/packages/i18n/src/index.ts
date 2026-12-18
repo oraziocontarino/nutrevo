@@ -32,6 +32,11 @@ export {
   scanViewfinder,
 } from "./text/scan.js";
 export {
+  scanDiagnostics,
+  scanDiagnosticLabels,
+  scanDiagnosticWords,
+} from "./text/scanDiagnostics.js";
+export {
   formatScanTimings,
   type ScanTimingsView,
 } from "./scanTimings.js";

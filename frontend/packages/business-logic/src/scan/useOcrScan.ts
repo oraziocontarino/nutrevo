@@ -68,7 +68,7 @@ import { useRefineScanTextMutation } from "@nutrevo/api-client";
 import type { Species } from "@nutrevo/contracts";
 import { frameVerdict, type FrameVerdict, type Luma } from "./frameGate.js";
 import { awaitWithin } from "./deadline.js";
-import { isWorthRefining } from "./textGate.js";
+import { refineVerdict } from "./textGate.js";
 import { mergeReadings } from "./mergeReadings.js";
 import {
   noTimings,
@@ -78,10 +78,19 @@ import {
 } from "./timings.js";
 import { sharpnessOf } from "./sharpness.js";
 import {
+  ARM_WINDOW_MS,
   COLLECT_WINDOW_MS,
   type ScanFailure,
   type ScanPhase,
 } from "./scanPhase.js";
+import {
+  newDraft,
+  noDiagnostics,
+  snapshotOf,
+  type DiagnosticsDraft,
+  type ScanDiagnostics,
+  type ScanGeometry,
+} from "./diagnostics.js";
 import {
   prepareRecognizer as platformPrepareRecognizer,
   recognizeText as platformRecognizeText,
@@ -127,6 +136,18 @@ export interface CapturedFrame {
   readonly capture: () => CapturedPicture | null;
   /** Una miniatura grigia 8×8: 64 valori da 0 a 255. */
   readonly luma: Luma;
+  /**
+   * Dove cade il ritaglio su questo dispositivo, misurato adesso.
+   *
+   * Una funzione e non un valore, per lo stesso motivo di `capture`: sul web
+   * misurarlo vuol dire chiedere al browser un calcolo di layout, e quattro
+   * volte al secondo sotto una fotocamera viva è un costo che nessuno ha
+   * chiesto. Si chiama **solo** a pannello di diagnostica aperto.
+   *
+   * Assente dove la piattaforma non sa dirlo: il pannello allora lo dichiara
+   * sconosciuto, che è meglio di un numero inventato.
+   */
+  readonly geometry?: () => ScanGeometry | null;
 }
 
 /**
@@ -216,6 +237,14 @@ export interface OcrScanOptions {
   readonly recognize?: RecognizeText;
   /** La preparazione del lettore. Idem. */
   readonly prepare?: PrepareRecognizer;
+  /**
+   * Se raccogliere i numeri del pannello di diagnostica.
+   *
+   * Falso finché, in questa sessione, nessuno ha aperto il pannello. Misurare
+   * la geometria costa un calcolo di layout per fotogramma, e la scansione non
+   * deve pagare una finestra che nessuno ha aperto.
+   */
+  readonly diagnostics?: boolean;
 }
 
 export interface OcrScan {
@@ -267,6 +296,13 @@ export interface OcrScan {
   readonly reset: () => void;
   /** Chi aspetta rinuncia. Non è un guasto, ed è un esito come un altro. */
   readonly giveUp: () => void;
+  /**
+   * Che cosa è successo davvero, per il pannello di diagnostica.
+   *
+   * Vuoto, e `on: false`, finché nessuno l'ha aperto. Non esce dal dispositivo:
+   * vedi `diagnostics.ts`.
+   */
+  readonly diagnostics: ScanDiagnostics;
 }
 
 /**
@@ -287,6 +323,7 @@ interface KeptPicture {
 
 export function useOcrScan(options: OcrScanOptions): OcrScan {
   const { enabled, species } = options;
+  const isDiagnosing = options.diagnostics ?? false;
   const recognize = options.recognize ?? platformRecognizeText;
   const prepare = options.prepare ?? platformPrepareRecognizer;
 
@@ -301,6 +338,8 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
   const [verdict, setVerdict] = useState<FrameVerdict | null>(null);
   const [reader, setReader] = useState<ReaderPhase>("unknown");
   const [timings, setTimings] = useState<ScanTimings>(noTimings);
+  const [diagnostics, setDiagnostics] =
+    useState<ScanDiagnostics>(noDiagnostics);
 
   const [refineScanText] = useRefineScanTextMutation();
 
@@ -344,10 +383,22 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
    * la schermata concludeva che la fotocamera non c'era.
    */
   const isEnabled = useRef(enabled);
+  /** Idem per la diagnostica, e per la stessa ragione: `onFrame` non cambia. */
+  const isDiagnosingRef = useRef(isDiagnosing);
+  /** I numeri mentre si riempiono. Un ref: cambiarli non deve disegnare niente. */
+  const draft = useRef<DiagnosticsDraft>(newDraft());
 
   useEffect(() => {
     isEnabled.current = enabled;
   }, [enabled]);
+
+  useEffect(() => {
+    isDiagnosingRef.current = isDiagnosing;
+    // Aprire il pannello a metà di una scansione non inventa i fotogrammi già
+    // passati: si comincia a contare da adesso, e il pannello lo dice da sé
+    // mostrando zero.
+    if (!isDiagnosing) setDiagnostics(noDiagnostics);
+  }, [isDiagnosing]);
 
   useEffect(() => {
     mounted.current = true;
@@ -364,13 +415,26 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
     setPhase(next);
   }, []);
 
+  /**
+   * Pubblica i numeri raccolti, cioè li fa diventare stato.
+   *
+   * Chiamata solo dove un ridisegno sta già avvenendo — il battito del conto
+   * alla rovescia, la fine di una lettura, la fine della scansione — e mai per
+   * fotogramma: questa schermata ha una fotocamera viva sotto.
+   */
+  const publishDiagnostics = useCallback(() => {
+    if (!isDiagnosingRef.current || !mounted.current) return;
+    setDiagnostics(snapshotOf(draft.current));
+  }, []);
+
   const finishWith = useCallback(
     (reason: ScanFailure) => {
       setFailure(reason);
       setSecondsLeft(null);
+      publishDiagnostics();
       goTo("failed");
     },
-    [goTo],
+    [goTo, publishDiagnostics],
   );
 
   /** Butta via quello che è in volo e torna alla fotocamera, senza esiti. */
@@ -380,6 +444,10 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
     readiness.current = null;
     kept.current = [];
     lastLuma.current = null;
+    // I numeri della diagnostica **non** si azzerano qui: chi rinuncia o chi
+    // vede fallire la lettura è esattamente la persona che poi apre il
+    // pannello, e azzerarli le lascerebbe davanti a una tabella di zeri. La
+    // scansione successiva li rifà da capo al suo primo fotogramma.
     setSecondsLeft(null);
     setCollected(0);
     setReadingsDone(0);
@@ -487,10 +555,26 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
         );
         setReadingsDone((done) => done + 1);
         if (read.done && read.value !== null) readings.push(read.value);
+        if (isDiagnosingRef.current) {
+          const text = read.done && read.value !== null ? read.value.text : "";
+          draft.current.readings.push({
+            ms: Date.now() - startedAt,
+            expired: !read.done,
+            characters: text.length,
+            text,
+          });
+          publishDiagnostics();
+        }
       }
 
       const merged = mergeReadings(readings);
-      if (!isWorthRefining(merged.text, null)) {
+      // Il verdetto si calcola comunque, perché è la decisione: il pannello
+      // mostra **quello**, non una seconda valutazione fatta per lui.
+      const verdict = refineVerdict(merged.text, null);
+      draft.current.mergedText = merged.text;
+      draft.current.verdict = verdict;
+      publishDiagnostics();
+      if (!verdict.worth) {
         finishWith("unreadable");
 
         return;
@@ -521,7 +605,15 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
       setSecondsLeft(null);
       goTo("done");
     })();
-  }, [finishWith, goTo, prepare, recognize, refineScanText, species]);
+  }, [
+    finishWith,
+    goTo,
+    prepare,
+    publishDiagnostics,
+    recognize,
+    refineScanText,
+    species,
+  ]);
 
   /**
    * Il conto alla rovescia.
@@ -538,6 +630,7 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
       const left = endsAt.current - Date.now();
       setCollected(kept.current.length);
       setSecondsLeft(Math.max(0, Math.ceil(left / 1_000)));
+      publishDiagnostics();
       if (left <= 0) {
         clearInterval(tick);
         setSecondsLeft(0);
@@ -548,7 +641,31 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
     return () => {
       clearInterval(tick);
     };
-  }, [phase, recognise]);
+  }, [phase, publishDiagnostics, recognise]);
+
+  /**
+   * Il secondo di avvio, e poi il conto.
+   *
+   * Scritto come una scadenza e non come un passo del `onFrame` perché è
+   * esattamente quello: una fase che finisce da sé, dichiarata in
+   * `SCAN_PHASE_ESCAPES`. La fotocamera resta aperta e il lettore di codici
+   * gira per tutto il tempo — se compare un codice, `abandon()` arriva prima e
+   * questo effetto si smonta con la sua fase.
+   */
+  useEffect(() => {
+    if (phase !== "arming") return;
+
+    const armed = setTimeout(() => {
+      if (!mounted.current) return;
+      endsAt.current = Date.now() + COLLECT_WINDOW_MS;
+      setSecondsLeft(COLLECT_WINDOW_MS / 1_000);
+      goTo("collecting");
+    }, ARM_WINDOW_MS);
+
+    return () => {
+      clearTimeout(armed);
+    };
+  }, [goTo, phase]);
 
   const onFrame = useCallback(
     (frame: CapturedFrame) => {
@@ -559,21 +676,35 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
       setVerdict(verdictNow);
 
       if (phaseRef.current === "idle") {
-        // Il primo fotogramma è il consenso: la fotocamera consegna, quindi il
-        // conto può partire. Il motore comincia a scendere adesso, non fra
-        // cinque secondi.
-        endsAt.current = Date.now() + COLLECT_WINDOW_MS;
+        /*
+         * Il primo fotogramma è il consenso: la fotocamera consegna, quindi si
+         * parte. Non con il conto, però: prima c'è il secondo di avvio, perché
+         * i cinque secondi non devono essere spesi mentre la scatola si alza.
+         * Il motore comincia a scendere **adesso** — quel secondo è altro tempo
+         * gratis — e `endsAt` lo scrive la fase di avvio quando finisce.
+         */
         kept.current = [];
-        setSecondsLeft(COLLECT_WINDOW_MS / 1_000);
+        setSecondsLeft(null);
         setCollected(0);
         setReadingsDone(0);
+        draft.current = newDraft();
         const controller = new AbortController();
         abortion.current = controller;
         readiness.current = prepare(controller.signal);
         setReader("preparing");
-        goTo("collecting");
+        goTo("arming");
       }
 
+      if (isDiagnosingRef.current) {
+        const seen = draft.current;
+        seen.framesSeen += 1;
+        if (verdictNow !== "still") seen.rejected[verdictNow] += 1;
+        seen.geometry = frame.geometry?.() ?? seen.geometry;
+      }
+
+      // I fotogrammi del secondo di avvio non entrano nella raccolta: sono
+      // quelli in cui l'inquadratura si sta ancora formando, ed è il motivo
+      // per cui quel secondo esiste.
       if (phaseRef.current !== "collecting") return;
       // Il cancello, nel suo mestiere nuovo: un filtro di qualità, non un
       // innesco. Mosso o buio non entra nella raccolta, e nient'altro succede.
@@ -590,6 +721,7 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
       ]
         .sort((left, right) => right.focus - left.focus)
         .slice(0, COLLECT_KEEP);
+      if (isDiagnosingRef.current) draft.current.framesKept += 1;
     },
     [goTo, prepare],
   );
@@ -602,7 +734,8 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
    * l'inizio, se il motore non è ancora arrivato, la riga lo dice.
    */
   useEffect(() => {
-    if (phase !== "collecting" && phase !== "recognising") return;
+    if (phase !== "arming" && phase !== "collecting" && phase !== "recognising")
+      return;
     if (reader !== "preparing") return;
 
     const slow = setTimeout(() => {
@@ -620,7 +753,7 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
    * smette di dire che lo sta aspettando.
    */
   useEffect(() => {
-    if (phase !== "collecting") return;
+    if (phase !== "arming" && phase !== "collecting") return;
     const started = readiness.current;
     if (started === null) return;
     let alive = true;
@@ -660,10 +793,12 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
     timings,
     status,
     searchingStep,
-    isCameraWanted: phase === "idle" || phase === "collecting",
+    isCameraWanted:
+      phase === "idle" || phase === "arming" || phase === "collecting",
     onFrame,
     abandon,
     reset,
     giveUp,
+    diagnostics,
   };
 }

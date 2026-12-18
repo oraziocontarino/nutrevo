@@ -42,9 +42,11 @@ import {
   BarcodeScanner,
   Card,
   Button,
+  ScanDiagnosticsPanel,
   Spinner,
 } from "@nutrevo/design-system/web";
 import {
+  scanDiagnosticFacts,
   useBarcodeScan,
   useCapabilities,
   useOcrScan,
@@ -52,6 +54,9 @@ import {
 import type { ScanErrorReason } from "@nutrevo/business-logic";
 import {
   formatScanTimings,
+  scanDiagnostics,
+  scanDiagnosticLabels,
+  scanDiagnosticWords,
   scanReadingFailed,
   scanSearchForReading,
   scanSearching,
@@ -105,6 +110,18 @@ export function ScanScreen() {
   } = useBarcodeScan();
   const { textRefinement } = useCapabilities();
   /*
+   * Il pannello di diagnostica, e il motivo per cui sono due stati e non uno.
+   *
+   * `isDiagnosed` non torna mai falso: raccogliere quei numeri costa — la
+   * geometria è un calcolo di layout, quattro volte al secondo sotto una
+   * fotocamera viva — quindi non si paga finché nessuno ha aperto il pannello,
+   * ma una volta aperto si continua a misurare anche dopo che è stato chiuso,
+   * o la scansione successiva, che è quella che la persona sta per rifare
+   * apposta, tornerebbe a non misurare niente.
+   */
+  const [isDiagnosed, setIsDiagnosed] = useState(false);
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
+  /*
    * Destructured, and that is not a style choice: `useOcrScan` returns a fresh
    * object every render, while the callbacks inside it are stable. Depending on
    * the object would make `handleDetected` change identity on every render, and
@@ -127,13 +144,23 @@ export function ScanScreen() {
     abandon: abandonReading,
     reset: resetReading,
     giveUp: giveUpReading,
-  } = useOcrScan({ enabled: textRefinement });
+    diagnostics,
+  } = useOcrScan({ enabled: textRefinement, diagnostics: isDiagnosed });
   /* La riga dei tempi, tradotta dalla app: `business-logic` conta i
      millisecondi e `i18n` li dice in italiano, e nessuno dei due conosce
      l'altro. */
   const timingsLine = formatScanTimings(timings);
   const [isActive, setIsActive] = useState(false);
   const [isPreparing, setIsPreparing] = useState(true);
+
+  const openDiagnostics = useCallback(() => {
+    setIsDiagnosed(true);
+    setIsPanelOpen(true);
+  }, []);
+
+  const closeDiagnostics = useCallback(() => {
+    setIsPanelOpen(false);
+  }, []);
 
   const openCamera = useCallback(() => {
     setIsPreparing(true);
@@ -300,6 +327,11 @@ export function ScanScreen() {
               /* Il conto alla rovescia: chi tiene la scatola sa quanto tempo
                  sta perdendo, e noi sappiamo di avere quei secondi per
                  raccogliere i fotogrammi migliori che passano. */
+              /* Il secondo di avvio: la frase sta al centro, dove poi
+                 comparirà il conto, così chi guarda non sposta gli occhi. */
+              {...(readingPhase === "arming"
+                ? { centreLabel: it.scan.startingSoon }
+                : {})}
               {...(secondsLeft === null
                 ? {}
                 : {
@@ -410,6 +442,46 @@ export function ScanScreen() {
             origin="scan"
             onName={retryWithName}
           />
+        )}
+      </div>
+
+      {/* Il pannello di diagnostica, in fondo e mai sopra la fotocamera.
+          Si apre da una voce che si vede: un gesto segreto non serve a chi
+          deve mandare lo screenshot, ed è l'unica cosa che impedisce alla
+          prossima diagnosi di essere la quarta ipotesi di fila. Niente di
+          quello che mostra lascia il dispositivo. */}
+      <div className="nvw-Screen-section">
+        {isPanelOpen ? (
+          <Card padding="lg">
+            <ScanDiagnosticsPanel
+              title={scanDiagnostics.title}
+              rows={scanDiagnosticFacts({
+                diagnostics,
+                phase: readingPhase,
+                failure: readingFailure,
+              }).map((fact) => ({
+                label: scanDiagnosticLabels[fact.key],
+                value:
+                  fact.word === null
+                    ? fact.value
+                    : scanDiagnosticWords[fact.word],
+              }))}
+              textsTitle={scanDiagnostics.textsTitle}
+              /* Dato non fidato: è la fotografia di una scatola, letta da una
+                 macchina. Si mostra come testo e non si interpreta. */
+              texts={diagnostics.readings.map((reading) => reading.text)}
+              emptyLabel={scanDiagnostics.noTexts}
+              closeLabel={scanDiagnostics.close}
+              onClose={closeDiagnostics}
+            />
+            <p className="nvw-Scan-timings">{scanDiagnostics.privacy}</p>
+          </Card>
+        ) : (
+          <div className="nvw-Screen-actions">
+            <Button variant="secondary" onPress={openDiagnostics}>
+              {scanDiagnostics.open}
+            </Button>
+          </div>
         )}
       </div>
 

@@ -20,6 +20,7 @@
 import type { Page } from "@playwright/test";
 import { paths } from "../../src/app/paths";
 import { it as words } from "../../src/i18n/it";
+import { scanDiagnostics, scanDiagnosticLabels } from "@nutrevo/i18n";
 import { baseScenario, seedSession } from "../mocks/index";
 import { stubCamera } from "../camera";
 import { expect, test } from "./fixtures";
@@ -74,4 +75,53 @@ test("il conto alla rovescia si vede, e a zero la fotocamera si chiude", async (
 
   // E la fotocamera non c'è più: la sua riga sotto la finestra è sparita con lei.
   await expect(page.getByText(words.scan.hintWithReading)).toHaveCount(0);
+});
+
+/**
+ * Il pannello di diagnostica, che esiste per chiudere una diagnosi con uno
+ * screenshot invece che con tre giorni di ipotesi.
+ *
+ * Quello che si prova qui è l'unica cosa che un test può provare da questa
+ * parte: che la voce **si veda**, che si apra, e che dentro ci siano le righe
+ * che servono. I numeri veri sono quelli del dispositivo di chi segnala, e
+ * nessun test può averli — è il motivo per cui il pannello è stato scritto.
+ *
+ * Il conto alla rovescia dell'avvio non si prova qui: dura un secondo, e un
+ * test che corre contro un secondo è un test che un giorno fallisce da solo.
+ * Quello lo provano `scanPhase.test.ts` e `useOcrScan.test.ts`, dove
+ * l'orologio è nostro.
+ */
+test("i numeri dell'ultima lettura si aprono da una voce che si vede", async ({
+  page,
+  mock,
+}) => {
+  await stubCamera(page);
+  await stubBlindDetector(page);
+  await seedSession(page);
+  await mock(baseScenario);
+
+  await page.goto(paths.scan);
+
+  const open = page.getByRole("button", { name: scanDiagnostics.open });
+  await expect(open).toBeVisible();
+  await open.click();
+
+  // Le righe che dicono dove muore il giro: quante volte la fotocamera ha
+  // consegnato, quante di quelle sono state tenute, e dove cade il ritaglio.
+  await expect(
+    page.getByText(scanDiagnosticLabels.framesSeen, { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(scanDiagnosticLabels.framesKept, { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(scanDiagnosticLabels.crop, { exact: true }),
+  ).toBeVisible();
+  // E la promessa, scritta dove la si legge.
+  await expect(page.getByText(scanDiagnostics.privacy)).toBeVisible();
+
+  await page.getByRole("button", { name: scanDiagnostics.close }).click();
+  await expect(
+    page.getByText(scanDiagnosticLabels.framesSeen, { exact: true }),
+  ).toHaveCount(0);
 });
