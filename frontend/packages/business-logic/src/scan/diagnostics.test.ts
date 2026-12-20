@@ -34,7 +34,8 @@ const FULL: ScanDiagnostics = {
   geometry: GEOMETRY,
   framesSeen: 21,
   framesKept: 8,
-  rejected: { too_dark: 3, no_contrast: 1, moving: 9 },
+  rejected: { too_dark: 3, no_contrast: 1 },
+  outOfBucket: 9,
   readings: [
     { ms: 320, expired: false, characters: 12, text: "PURlNA 0NE" },
     { ms: 10_000, expired: true, characters: 0, text: "" },
@@ -93,11 +94,14 @@ describe("scanDiagnosticFacts", () => {
     const value = (key: string) =>
       facts.find((fact) => fact.key === key)?.value;
 
+    // La contabilità è chiusa: 8 tenuti + 3 bui + 1 vuoto + 9 fuori bucket =
+    // 21 visti. Se un fotogramma scompare senza una riga, il pannello ha
+    // mentito — ed è lì che nasce la quarta diagnosi inventata.
     expect(value("framesSeen")).toBe("21");
     expect(value("framesKept")).toBe("8");
     expect(value("tooDark")).toBe("3");
     expect(value("noContrast")).toBe("1");
-    expect(value("moving")).toBe("9");
+    expect(value("outOfBucket")).toBe("9");
   });
 
   it("dice di ogni lettura i millisecondi, i caratteri e se è scaduta", () => {

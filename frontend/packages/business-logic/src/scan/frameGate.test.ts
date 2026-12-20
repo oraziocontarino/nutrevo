@@ -1,13 +1,21 @@
 /**
  * Se un fotogramma vale la pena di essere raccolto.
  *
- * Il cancello ha cambiato mestiere: non è più l'innesco della lettura — quello
- * è il conto alla rovescia dichiarato di `scanPhase.ts` — ma il filtro di
- * qualità che, durante i cinque secondi, scarta i fotogrammi mossi e quelli
- * bui. La macchina dell'immobilità che stava qui (`observeFrame`, `armed`) è
- * stata tolta insieme al difetto che portava: faceva partire **una** raffica e
- * poi si disarmava, e chi teneva ferma una lattina non ne otteneva mai una
- * seconda.
+ * ## Il protocollo, adesso, è la rotazione
+ *
+ * Fino al 20 dicembre questo cancello scartava ogni fotogramma mosso, e su un
+ * cilindro era il difetto: chi ruota la lattina — il gesto giusto — non otteneva
+ * **zero** fotogrammi, perché ogni fotogramma era «moving». La raccolta oggi
+ * avviene *durante* il movimento: l'utente spazzola l'etichetta girandola, i
+ * fotogrammi buoni si prendono muovendosi, e l'unione per accordo
+ * (`mergeReadings.ts`) ricompone il testo. Il mosso non si gestisce più con un
+ * cancello: lo gestisce la **selezione per nitidezza per bucket temporali** in
+ * `useOcrScan.ts`, che tra i fotogrammi dello stesso istante tiene i più a
+ * fuoco, e con la banda centrale (`band.ts`), che tagli via la stampa curvata ai
+ * lati.
+ *
+ * Quindi qui restano solo le due refuse che il movimento non c'entra: buio e
+ * vuoto. Un fotogramma con stampa e luce è `clear`, fermo o no.
  */
 import { describe, expect, it } from "vitest";
 import { frameVerdict } from "./frameGate.js";
@@ -31,28 +39,28 @@ const nudged = (base: readonly number[], drift: number): readonly number[] =>
 
 describe("frameVerdict", () => {
   it("refuses a frame too dark to hold readable print", () => {
-    expect(frameVerdict(flat(10), null)).toBe("too_dark");
+    expect(frameVerdict(flat(10))).toBe("too_dark");
   });
 
   it("refuses a frame with nothing on it, however bright", () => {
-    // A white wall is perfectly lit and perfectly empty. Reading it costs the same
-    // as reading a label and can only return nothing.
-    expect(frameVerdict(flat(200), null)).toBe("no_contrast");
+    // A white wall is perfectly lit and perfectly empty. Reading it costs the
+    // same as reading a label and can only return nothing.
+    expect(frameVerdict(flat(200))).toBe("no_contrast");
   });
 
-  it("calls the first printed frame moving, because nothing can be still yet", () => {
-    // Stillness is a comparison, and there is nothing to compare the first frame
-    // to. Calling it still would read every frame the camera ever opened on.
-    expect(frameVerdict(printed(), null)).toBe("moving");
+  it("accepts a printed frame on the very first moment, with no past to compare to", () => {
+    // The sweep has no «still» to wait for: the first frame somebody aims at a
+    // label is worth capturing exactly as much as the tenth. The old contract
+    // called it «moving» and threw it away; on a five-second turn that frame is
+    // one quarter of the window.
+    expect(frameVerdict(printed())).toBe("clear");
   });
 
-  it("calls a frame that barely changed still", () => {
-    expect(frameVerdict(printed(), nudged(printed(), 2))).toBe("still");
-  });
-
-  it("calls a frame that changed a lot moving", () => {
-    // The framing swung onto a different part of the box.
-    expect(frameVerdict(printed(), printed(1))).toBe("moving");
+  it("accepts a frame caught mid-turn, which is the whole point", () => {
+    // The same framing swung hard between two frames: under the stillness gate
+    // this was «moving» and refused — the defect reported. Now: clear. Sharpness
+    // ranking, not a gate, is what decides whether it gets read.
+    expect(frameVerdict(nudged(printed(), 30))).toBe("clear");
   });
 });
 
@@ -70,42 +78,16 @@ describe("frameVerdict", () => {
 const glaringCan = (): readonly number[] =>
   Array.from({ length: 64 }, (_unused, index) => (index % 21 === 0 ? 200 : 22));
 
-/** The same framing, every cell moved by `by`. */
-const movedBy = (base: readonly number[], by: number): readonly number[] =>
-  base.map((value, index) =>
-    Math.max(0, Math.min(255, value + (index % 2 === 0 ? by : -by))),
-  );
-
 describe("a glossy tin, which is what the reader actually held", () => {
   it("reads a frame whose exposure the reflection dragged down", () => {
     // A shiny lid sends the camera's automatic exposure after the highlight, and
     // everything that is not the highlight goes dark. The frame still holds all
     // the print there ever was — the label is perfectly legible on screen — so
     // refusing it reads nothing, ever, on exactly the packs this feature is for.
-    expect(frameVerdict(glaringCan(), null)).not.toBe("too_dark");
+    expect(frameVerdict(glaringCan())).toBe("clear");
   });
 
   it("still refuses a lens with a thumb over it", () => {
-    expect(frameVerdict(flat(16), null)).toBe("too_dark");
-  });
-});
-
-describe("una mano che tiene un telefono, che non è mai un treppiede", () => {
-  /**
-   * Il cancello non decide più **quando** leggere — lo decide un conto alla
-   * rovescia dichiarato — ma decide ancora quali fotogrammi entrano nella
-   * raccolta, e una mano che trema non deve escluderli tutti.
-   */
-  const base = printed();
-
-  it("chiama fermo un fotogramma tenuto da una mano normale", () => {
-    // Sette livelli per cella è quanto misura una mano fra due fotogrammi a un
-    // quarto di secondo l'uno dall'altro, vicino a una scatola. Un cancello che
-    // chiama «mosso» quello non raccoglie mai niente.
-    expect(frameVerdict(movedBy(base, 7), base)).toBe("still");
-  });
-
-  it("chiama mosso un'inquadratura che sta davvero spazzando", () => {
-    expect(frameVerdict(movedBy(base, 25), base)).toBe("moving");
+    expect(frameVerdict(flat(16))).toBe("too_dark");
   });
 });

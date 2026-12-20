@@ -156,6 +156,10 @@ export {
 export {
   useOcrScan,
   COLLECT_KEEP,
+  COLLECT_BUCKETS,
+  KEEP_PER_BUCKET,
+  bucketOf,
+  readingOrder,
   READINGS_PER_SCAN,
   READ_DEADLINE_MS,
   PREPARE_DEADLINE_MS,
@@ -168,6 +172,7 @@ export {
   type SearchingStep,
 } from "./scan/useOcrScan.js";
 export { DETAIL_SIDE, sharpnessOf } from "./scan/sharpness.js";
+export { BAND_WIDTH_RATIO, bandCropOf } from "./scan/band.js";
 export {
   mergeReadings,
   MIN_MERGED_WORD_SCORE,
@@ -176,7 +181,6 @@ export {
 } from "./scan/mergeReadings.js";
 export {
   frameVerdict,
-  MAX_STILL_DRIFT,
   MIN_LUMA_SPREAD,
   MIN_MEAN_LUMA,
   type FrameVerdict,

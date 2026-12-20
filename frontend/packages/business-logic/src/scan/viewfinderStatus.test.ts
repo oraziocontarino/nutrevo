@@ -6,9 +6,18 @@
  * «Avvicinati» è una cosa da fare; «no_contrast» è una cosa che abbiamo
  * misurato.
  *
- * E una regola nuova, perché la sua assenza è costata una diagnosi: **una
- * chiave, uno stato**. Il mirino parla solo mentre la fotocamera è aperta e il
- * conto scorre; tutto il resto lo dice la schermata, dove c'è posto per dirlo.
+ * E **una chiave, uno stato**: il mirino parla solo mentre la fotocamera è
+ * aperta; tutto il resto lo dice la schermata, dove c'è posto per dirlo.
+ *
+ * ## Il protocollo, qui, è la rotazione
+ *
+ * Fino al 20 dicembre 2026 questo file diceva «Tieni fermo» (`hold_still`) e
+ * «Va bene così, resta fermo» (`holding`). Su un cilindro insegnava il gesto
+ * sbagliato: tenuto fermo, il fronte mostra sempre la stessa fascia e la
+ * ricetta non entra mai; e chi ruotava — il gesto giusto — sentiva «tieni
+ * fermo» fotogramma dopo fotogramma. Le due chiavi sono tolte con il difetto;
+ * al loro posto `rotate`, l'invito base del conto, e `turning`, la conferma
+ * che il fotogramma sta andando bene **mentre** gira.
  */
 import { describe, expect, it } from "vitest";
 import { viewfinderStatus } from "./viewfinderStatus.js";
@@ -28,49 +37,66 @@ describe("viewfinderStatus", () => {
     expect(viewfinderStatus({ ...base, reader: "absent" })).toBe("idle");
   });
 
-  it("tace sul motore che sta arrivando, perché il conto lo dice già", () => {
-    // Il conto alla rovescia è visibile e sta mostrando che qualcosa succede:
-    // una seconda riga sull'attesa sarebbe una di troppo.
-    expect(viewfinderStatus({ ...base, reader: "preparing" })).toBe("idle");
-  });
-
-  it("tace anche sul motore lento: di quello parla il pannello, dopo", () => {
-    // Cinque secondi di raccolta finiscono prima che un'attesa diventi lunga, e
-    // a fotocamera chiusa è la schermata a dire a che punto siamo.
+  it("invita a ruotare anche mentre il motore sta arrivando, perché il conto scorre lo stesso", () => {
+    // Il motore è una riga del pannello, non del mirino: qui il mirino dice la
+    // base del protocollo, che è vera qualunque sia lo stato del download.
+    expect(viewfinderStatus({ ...base, reader: "preparing" })).toBe("rotate");
     expect(viewfinderStatus({ ...base, reader: "preparing_slowly" })).toBe(
-      "idle",
+      "rotate",
     );
   });
 
   it("dice che il lettore non riesce, prima di ogni altra cosa", () => {
+    // Un lettore che non arriverà rende bugia ogni invito: «ruota» sottintende
+    // che qualcosa stia raccogliendo.
     expect(
-      viewfinderStatus({ ...base, reader: "unavailable", frame: "still" }),
+      viewfinderStatus({ ...base, reader: "unavailable", frame: "clear" }),
     ).toBe("unavailable");
   });
 
-  it("dice troppo buio, avvicinati e tieni fermo", () => {
+  it("dice troppo buio e avvicinati, che sono le due cose che chi legge può fare", () => {
     expect(viewfinderStatus({ ...base, frame: "too_dark" })).toBe("too_dark");
     expect(viewfinderStatus({ ...base, frame: "no_contrast" })).toBe(
       "move_closer",
     );
-    expect(viewfinderStatus({ ...base, frame: "moving" })).toBe("hold_still");
   });
 
-  it("dice che va bene così quando il fotogramma viene tenuto", () => {
-    expect(viewfinderStatus({ ...base, frame: "still" })).toBe("holding");
+  it("conferma la rotazione quando il fotogramma è buono", () => {
+    // «Così, ruota lentamente»: è l'unica riga positiva, e arriva solo mentre
+    // si raccoglie — che è il momento in cui la riga può essere vera.
+    expect(viewfinderStatus({ ...base, frame: "clear" })).toBe("turning");
+  });
+
+  it("dice la base quando il conto scorre e un esito fotogramma non c'è ancora", () => {
+    expect(viewfinderStatus({ ...base, frame: null })).toBe("rotate");
   });
 
   /**
-   * Il difetto, in una riga di test.
-   *
-   * «Sto leggendo…» copriva due stati: una lettura in volo e un fotogramma
-   * fermo con nessuno che faceva niente. Chi segnalava mandava uno screenshot
-   * che diceva «sto lavorando» mentre non lavorava nessuno, e la diagnosi è
-   * stata sbagliata due volte. Fuori dalla raccolta il mirino tace.
+   * L'avvio parla, ma non conferma: nei fotogrammi del suo secondo nessuno
+   * entra nella raccolta, e «così» sopra un fotogramma buttato sarebbe una
+   * bugia. Un esito cattivo, invece, si può già correggere.
    */
-  it("tace in ogni fase che non sia la raccolta", () => {
+  it("durante l'avvio invita senza confermare", () => {
+    expect(viewfinderStatus({ ...base, phase: "arming", frame: "clear" })).toBe(
+      "rotate",
+    );
+    expect(
+      viewfinderStatus({ ...base, phase: "arming", frame: "too_dark" }),
+    ).toBe("too_dark");
+    expect(viewfinderStatus({ ...base, phase: "arming" })).toBe("idle");
+  });
+
+  /**
+   * Il difetto storico, in una riga di test.
+   *
+   * «Sto leggendo…» copriva due stati, e chi segnalava mandava uno screenshot
+   * che diceva «sto lavorando» mentre non lavorava nessuno. Fuori dalla
+   * fotocamera aperta il mirino tace: a fotocamera chiusa non c'è un mirino su
+   * cui scrivere, e «ricerca in corso» è un pannello, non una riga.
+   */
+  it("tace in ogni fase che non sia l'avvio o la raccolta", () => {
     for (const phase of ["idle", "recognising", "done", "failed"] as const) {
-      expect(viewfinderStatus({ ...base, phase, frame: "still" })).toBe("idle");
+      expect(viewfinderStatus({ ...base, phase, frame: "clear" })).toBe("idle");
     }
   });
 });

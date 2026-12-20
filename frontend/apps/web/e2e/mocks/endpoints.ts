@@ -48,7 +48,9 @@ import {
   ProductSchema,
   RankingSchema,
   ReviewEditSchema,
+  ScanRefinementSchema,
   SessionUserSchema,
+  type ScanRefinement,
   UpdateProductResponseSchema,
   type Alternative,
   type DietaryPreferences,
@@ -665,8 +667,38 @@ export function selectLookupCandidateMock(
   );
 }
 
-/* ------------------------------------------------------------- the review edits */
+/* ------------------------------------------------------- the scan refinements */
 
+/**
+ * The one paid call of the scanning screen, answered with the tidied reading.
+ *
+ * The body is fixed and does not look at what was sent: the server's real
+ * guarantees — the model's own confidence, the grounding on the text — are
+ * `textGate.ts` and the backend's business, and the e2e path under test is
+ * *what the screen does with the answer*, not whether the model was honest.
+ * The schema check still holds: a body that `ScanRefinementSchema` refuses is
+ * a body no backend would ever send.
+ */
+export function refineScanTextMock(
+  refinement: ScanRefinement = {
+    text: "Purina One Adult Chicken",
+    brand: "Purina One",
+    name: "Adult Chicken",
+    confidence: 0.92,
+  },
+  options: MockOptions = {},
+): AnyMock {
+  return answers(
+    "POST",
+    "/api/scan/refinements",
+    ScanRefinementSchema,
+    () => refinement,
+    200,
+    { priority: PRIORITY.TEST, ...options },
+  );
+}
+
+/* ------------------------------------------------------------- the review edits */
 export function submitReviewEditMock(
   reviewEdit: ReviewEdit = aReviewEdit(),
   options: MockOptions = {},

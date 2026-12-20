@@ -9,10 +9,16 @@
 import { describe, expect, it } from "vitest";
 import {
   ARM_WINDOW_MS,
+  RECOGNISE_CEILING_MS,
   SCAN_PHASES,
   SCAN_PHASE_ESCAPES,
   type ScanPhase,
 } from "./scanPhase.js";
+import {
+  PREPARE_DEADLINE_MS,
+  READ_DEADLINE_MS,
+  READINGS_PER_SCAN,
+} from "./useOcrScan.js";
 
 describe("ogni fase ha una via d'uscita", () => {
   it("ne elenca una per ogni fase, senza dimenticarne nessuna", () => {
@@ -50,6 +56,26 @@ describe("ogni fase ha una via d'uscita", () => {
         expect(exit.userExit).not.toBeNull();
       }
     }
+  });
+});
+
+/**
+ * Il tetto del riconoscimento è la somma dei suoi pezzi, non un numero a sé.
+ *
+ * Con lo sweep si leggono sei fotogrammi invece di tre: se `READINGS_PER_SCAN`
+ * sale e questo tetto resta, la fase `recognising` può superare la scadenza che
+ * le è dichiarata — cioè esattamente lo stato appeso che questa suite di test
+ * esiste per impedire. La somma è scritta qui perché il numero, da solo, non si
+ * difende.
+ */
+describe("il tetto del riconoscimento", () => {
+  it("copre la preparazione più tutte le letture al loro limite", () => {
+    expect(RECOGNISE_CEILING_MS).toBe(
+      PREPARE_DEADLINE_MS + READINGS_PER_SCAN * READ_DEADLINE_MS,
+    );
+    expect(SCAN_PHASE_ESCAPES.recognising.deadlineMs).toBe(
+      RECOGNISE_CEILING_MS,
+    );
   });
 });
 

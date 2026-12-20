@@ -85,14 +85,17 @@ export interface ScanReadingTrace {
   readonly text: string;
 }
 
-/** Perché un fotogramma non è entrato nella raccolta. I motivi che esistono. */
-export type FrameRejection = Exclude<FrameVerdict, "still">;
+/**
+ * Perché un fotogramma non è entrato nella raccolta. I motivi del cancello,
+ * che dal 20 dicembre 2026 sono due sole: col protocollo a rotazione il mosso
+ * non è più un motivo — è il gesto (SCAN-SWEEP.md).
+ */
+export type FrameRejection = Exclude<FrameVerdict, "clear">;
 
 /** Tutti, per il pannello che li elenca sempre, anche quando sono a zero. */
 export const FRAME_REJECTIONS: readonly FrameRejection[] = [
   "too_dark",
   "no_contrast",
-  "moving",
 ];
 
 /** L'ultima scansione, come la si guarda. */
@@ -105,8 +108,15 @@ export interface ScanDiagnostics {
   readonly framesSeen: number;
   /** Quanti ne sono entrati nella raccolta. */
   readonly framesKept: number;
-  /** E gli altri, per motivo. */
+  /** E gli altri, per motivo del cancello. */
   readonly rejected: Readonly<Record<FrameRejection, number>>;
+  /**
+   * Fotogramma buoni scartati dalla selezione: il loro bucket teneva già tre
+   * immagini più nitide. Non è un giudizio del cancello e non va confuso con
+   * gli altri due numeri — è la tassa della rotazione, e senza questa riga
+   * `framesSeen` smetterebbe di quadrare.
+   */
+  readonly outOfBucket: number;
   /** Le letture, in ordine. */
   readonly readings: readonly ScanReadingTrace[];
   /** Il testo dopo `mergeReadings`, o `null` se non si è arrivati fin lì. */
@@ -121,7 +131,8 @@ export const noDiagnostics: ScanDiagnostics = {
   geometry: null,
   framesSeen: 0,
   framesKept: 0,
-  rejected: { too_dark: 0, no_contrast: 0, moving: 0 },
+  rejected: { too_dark: 0, no_contrast: 0 },
+  outOfBucket: 0,
   readings: [],
   mergedText: null,
   verdict: null,
@@ -140,6 +151,7 @@ export interface DiagnosticsDraft {
   framesSeen: number;
   framesKept: number;
   rejected: Record<FrameRejection, number>;
+  outOfBucket: number;
   readings: ScanReadingTrace[];
   mergedText: string | null;
   verdict: RefineVerdict | null;
@@ -151,7 +163,8 @@ export function newDraft(): DiagnosticsDraft {
     geometry: null,
     framesSeen: 0,
     framesKept: 0,
-    rejected: { too_dark: 0, no_contrast: 0, moving: 0 },
+    rejected: { too_dark: 0, no_contrast: 0 },
+    outOfBucket: 0,
     readings: [],
     mergedText: null,
     verdict: null,
@@ -166,6 +179,7 @@ export function snapshotOf(draft: DiagnosticsDraft): ScanDiagnostics {
     framesSeen: draft.framesSeen,
     framesKept: draft.framesKept,
     rejected: { ...draft.rejected },
+    outOfBucket: draft.outOfBucket,
     readings: [...draft.readings],
     mergedText: draft.mergedText,
     verdict: draft.verdict,
@@ -190,7 +204,7 @@ export const SCAN_DIAGNOSTIC_KEYS = [
   "framesKept",
   "tooDark",
   "noContrast",
-  "moving",
+  "outOfBucket",
   "readings",
   "mergedChars",
   "verdict",
@@ -290,7 +304,7 @@ export function scanDiagnosticFacts(
     counted("framesKept", scan.framesKept),
     counted("tooDark", scan.rejected.too_dark),
     counted("noContrast", scan.rejected.no_contrast),
-    counted("moving", scan.rejected.moving),
+    counted("outOfBucket", scan.outOfBucket),
     scan.readings.length === 0
       ? word("readings", "none")
       : {

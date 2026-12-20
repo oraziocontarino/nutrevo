@@ -32,6 +32,7 @@
  * measuring something that no longer ships.
  */
 import { GLYPHS, GLYPH_HEIGHT, GLYPH_WIDTH } from "./font.js";
+import type { Reading, RecognizedWord } from "../ocrContract.js";
 
 /** A grey picture: one value per pixel, 0 to 255. */
 export interface Picture {
@@ -764,4 +765,225 @@ export function readLine(
   }
 
   return { text: letters.join(""), confidence: confidence / length };
+}
+
+/* ------------------------------------------------------------------ *
+ * The rotation scene (the sweep bench)
+ * ------------------------------------------------------------------ */
+
+/**
+ * One word printed on the label, with its box in **strip** coordinates.
+ *
+ * The strip is the label unwrapped: what the camera sees at any moment is a
+ * window sliding along it, which is exactly what a cylinder turning under a
+ * steady camera does to its own print. That identity — rotation IS a sliding
+ * window — is why this bench can be honest arithmetic and not a 3-D model.
+ */
+export interface StripWord {
+  readonly text: string;
+  readonly box: Box;
+}
+
+/** The unwrapped label and the words printed on it. */
+export interface RotationScene {
+  readonly picture: Picture;
+  readonly words: readonly StripWord[];
+  /** The width of what the camera frames, in strip pixels. */
+  readonly windowWidth: number;
+  readonly windowHeight: number;
+}
+
+/** One word's width in the strip's own drawing scale. */
+const BRAND_CAP = 30;
+const NAME_CAP = 18;
+const RECIPE_CAP = 15;
+
+/**
+ * The label of a tin, unwrapped: brand, name, and the composition — printed
+ * where a real front label prints them. The strip is two framings wide, which
+ * is what one honest five-second turn reveals: a wrist turns a can through
+ * roughly one face in that time, not through a whole circumference. Anything
+ * wider would measure a sweep nobody performs.
+ */
+export function makeRotationScene(pack: Pack, seed: number): RotationScene {
+  const crop = windowCrop();
+  const windowWidth = crop.width;
+  const windowHeight = crop.height;
+  // One visible pass: the framing travels this far along the label while the
+  // pack turns through the sweep.
+  const stripWidth = Math.round(windowWidth * 2);
+  const data = new Float32Array(stripWidth * windowHeight).fill(205);
+  const picture: Picture = { data, width: stripWidth, height: windowHeight };
+
+  // A faint stripe of artwork across the label, so the frame is not blank
+  // paper: layout, the one thing an 8×8 thumbnail can actually see.
+  for (let y = Math.round(windowHeight * 0.72); y < windowHeight; y += 1) {
+    for (let x = 0; x < stripWidth; x += 1) {
+      data[y * stripWidth + x] = (x + seed * 7) % 90 < 45 ? 150 : 205;
+    }
+  }
+
+  const words: StripWord[] = [
+    {
+      text: pack.brand,
+      box: drawLine(
+        picture,
+        pack.brand,
+        Math.round(windowWidth * 0.45),
+        Math.round(windowHeight * 0.12),
+        BRAND_CAP,
+        40,
+      ),
+    },
+    {
+      text: pack.name,
+      box: drawLine(
+        picture,
+        pack.name,
+        Math.round(windowWidth * 0.78),
+        Math.round(windowHeight * 0.12),
+        NAME_CAP,
+        55,
+      ),
+    },
+    {
+      // The recipe, which is the thing a held tin never shows.
+      text: "COMPOSIZIONE POLLO",
+      box: drawLine(
+        picture,
+        "COMPOSIZIONE POLLO",
+        Math.round(windowWidth * 1.35),
+        Math.round(windowHeight * 0.34),
+        RECIPE_CAP,
+        70,
+      ),
+    },
+  ];
+
+  return { picture, words, windowWidth, windowHeight };
+}
+
+/** One frame of the turn, as the camera delivers it. */
+export interface RotationFrame {
+  readonly picture: Picture;
+  /** Where the framing sat on the strip when this frame was shot. */
+  readonly offset: number;
+  /** How far the hand moved during the exposure, in strip pixels. */
+  readonly motion: number;
+}
+
+/** Horizontal smear only: rotation drags the print sideways, not vertically. */
+function smear(picture: Picture, radius: number): Picture {
+  if (radius <= 0) return picture;
+  const { width, height, data } = picture;
+  const out = new Float32Array(width * height);
+  const span = radius * 2 + 1;
+
+  for (let row = 0; row < height; row += 1) {
+    for (let column = 0; column < width; column += 1) {
+      let total = 0;
+      for (let d = -radius; d <= radius; d += 1) {
+        const at = Math.min(width - 1, Math.max(0, column + d));
+        total += data[row * width + at] ?? 0;
+      }
+      out[row * width + column] = total / span;
+    }
+  }
+
+  return { data: out, width, height };
+}
+
+/**
+ * How a turning pack exposes itself: `frames` shots whose window slides along
+ * the label, each with a light sideways motion and the same exposure squeeze
+ * the flat scenes use.
+ *
+ * `start` picks where in the turn the countdown happened to open — the trial's
+ * luck, and the reason the single-look baseline recovers some packs and not
+ * others while the sweep recovers them all: sliding the framing across the
+ * whole label is exactly what removes that luck.
+ */
+export function shootRotationFrames(
+  scene: RotationScene,
+  frames: number,
+  start: number,
+  seed: number,
+): RotationFrame[] {
+  const next = random(seed);
+  const travel = scene.picture.width - scene.windowWidth;
+  const out: RotationFrame[] = [];
+
+  for (let index = 0; index < frames; index += 1) {
+    const offset = Math.round(
+      (start + (index / Math.max(1, frames - 1)) * travel) % (travel + 1),
+    );
+    // The hand turns the pack, so every frame carries some motion; the bench
+    // lets it vary the way a real wrist varies, and no more than that.
+    const motion = 1 + Math.floor(next() * 3);
+    const window: Picture = {
+      data: new Float32Array(scene.windowWidth * scene.windowHeight),
+      width: scene.windowWidth,
+      height: scene.windowHeight,
+    };
+    for (let row = 0; row < scene.windowHeight; row += 1) {
+      for (let column = 0; column < scene.windowWidth; column += 1) {
+        window.data[row * scene.windowWidth + column] =
+          scene.picture.data[row * scene.picture.width + offset + column] ?? 0;
+      }
+    }
+
+    const moved = smear(window, motion);
+    for (let at = 0; at < moved.data.length; at += 1) {
+      moved.data[at] = 70 + (moved.data[at] ?? 0) * 0.35 + (next() - 0.5) * 10;
+    }
+    out.push({ picture: moved, offset, motion });
+  }
+
+  return out;
+}
+
+/**
+ * One frame's reading, restricted to a region of the framing.
+ *
+ * The region is where the bench lets the reader look: the whole window (the
+ * baseline, «finestra piena») or the central band only (what ships now). A
+ * word is *seen* when its box lies fully inside the region — a tesseract
+ * offered half a word returns half a word, so a clipped box produces a
+ * clipped reading with the same low faithfulness the cut implies. Words
+ * outside the region are not read at all, which is the entire argument of
+ * `band.ts`: what never reaches the jury cannot agree its way in.
+ */
+export function readRegion(
+  frame: RotationFrame,
+  scene: RotationScene,
+  region: Box,
+): Reading {
+  const words: RecognizedWord[] = [];
+
+  for (const word of scene.words) {
+    const local: Box = {
+      x: word.box.x - frame.offset,
+      y: word.box.y,
+      width: word.box.width,
+      height: word.box.height,
+    };
+    const left = Math.max(local.x, region.x);
+    const right = Math.min(local.x + local.width, region.x + region.width);
+    if (right - left <= 0) continue;
+
+    const shown = right - left;
+    const chars = Math.max(
+      1,
+      Math.round((word.text.length * shown) / local.width),
+    );
+    if (chars < word.text.length) continue; // half a word is not evidence
+    const read = readLine(
+      frame.picture,
+      { x: left, y: local.y, width: shown, height: local.height },
+      chars,
+    );
+    words.push({ text: read.text, confidence: read.confidence });
+  }
+
+  return { text: words.map((word) => word.text).join(" "), words };
 }

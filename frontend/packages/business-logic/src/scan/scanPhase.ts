@@ -99,14 +99,16 @@ export const ARM_WINDOW_MS = 1_000;
 /**
  * Il tetto del riconoscimento, scritto per intero.
  *
- * Preparazione del motore (`PREPARE_DEADLINE_MS`, 30 s) più tre letture da
- * `READ_DEADLINE_MS` (10 s) l'una: 60 s nel caso in cui tutto va al limite,
+ * Preparazione del motore (`PREPARE_DEADLINE_MS`, 30 s) più sei letture da
+ * `READ_DEADLINE_MS` (10 s) l'una: 90 s nel caso in cui tutto va al limite,
  * che le misure dicono irraggiungibile — una lettura vera costa 0,03–0,74 s su
  * un Mac e meno di un secondo e mezzo anche su un telefono lento
  * (`tools/ocrbench/run.mts`). Il numero sta qui perché un tetto che nessuno sa
- * dire non è un tetto.
+ * dire non è un tetto; e `scanPhase.test.ts` lo pretende esattamente uguale a
+ * `PREPARE_DEADLINE_MS + READINGS_PER_SCAN × READ_DEADLINE_MS`, così chi alza
+ * le letture senza alzare il tetto rompe lì, non su uno schermo.
  */
-export const RECOGNISE_CEILING_MS = 60_000;
+export const RECOGNISE_CEILING_MS = 90_000;
 
 /**
  * La tabella che il test legge.

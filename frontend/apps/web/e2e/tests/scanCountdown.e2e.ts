@@ -8,43 +8,22 @@
  * per sempre.
  *
  * Qui non c'è nessun codice a barre da trovare: il rivelatore è sostituito da
- * uno che non trova niente, perché un codice vincerebbe subito, e il percorso
- * da provare è l'altro. La fotocamera è quella finta della suite
- * (`e2e/camera.ts`): un canvas, una pagina per volta.
+ * uno che non trova niente (`e2e/camera.ts`), perché un codice vincerebbe
+ * subito, e il percorso da provare è l'altro. La fotocamera è quella finta
+ * della suite (`e2e/camera.ts`): un canvas, una pagina per volta.
  *
  * Non si arriva fino a un prodotto, e non è una dimenticanza: leggere davvero
  * vorrebbe dire far girare `tesseract` su un canvas sintetico e pretendere che
- * ne esca una marca. Quello che questo test garantisce è la **macchina**: il
- * conto si vede, la fotocamera si chiude, e la schermata dice a che punto è.
+ * ne esca una marca — quello lo prova `scanSweep.e2e.ts`, che di quel canvas fa
+ * proprio il suo soggetto. Quello che questo test garantisce è la **macchina**:
+ * il conto si vede, la fotocamera si chiude, e la schermata dice a che punto è.
  */
-import type { Page } from "@playwright/test";
 import { paths } from "../../src/app/paths";
 import { it as words } from "../../src/i18n/it";
 import { scanDiagnostics, scanDiagnosticLabels } from "@nutrevo/i18n";
 import { baseScenario, seedSession } from "../mocks/index";
-import { stubCamera } from "../camera";
+import { stubBlindDetector, stubCamera } from "../camera";
 import { expect, test } from "./fixtures";
-
-/** Un rivelatore che non trova mai niente: qui il codice non deve vincere. */
-async function stubBlindDetector(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    class BlindBarcodeDetector {
-      detect(): Promise<readonly { rawValue: string }[]> {
-        return Promise.resolve([]);
-      }
-
-      static getSupportedFormats(): Promise<readonly string[]> {
-        return Promise.resolve(["ean_13"]);
-      }
-    }
-
-    Object.defineProperty(globalThis, "BarcodeDetector", {
-      configurable: true,
-      writable: true,
-      value: BlindBarcodeDetector,
-    });
-  });
-}
 
 test("il conto alla rovescia si vede, e a zero la fotocamera si chiude", async ({
   page,

@@ -65,15 +65,16 @@ export const scan = {
   /**
    * Il conto alla rovescia, in una riga sotto il numero.
    *
-   * Dice che cosa sta succedendo mentre il numero scende, che è la cosa che
-   * una persona con una scatola in mano vuole sapere. «Scansione in corso» e
-   * non «stiamo cercando sul web»: in quei cinque secondi non si tocca né il
-   * web né il modello, e le parole descrivono l'esito, non il meccanismo. Che
-   * cosa fare lo dice già la riga di stato sopra la finestra («tieni fermo»,
-   * «troppo buio»), e dirlo due volte in due posti era la ripetizione che
-   * toglieva spazio alla sola riga che cambia.
+   * Dal 20 dicembre 2026 dice **il gesto**, non lo stato: i cinque secondi
+   * servono a ruotare lentamente la confezione (`SCAN-SWEEP.md`), e una riga
+   * che descrive la macchina («scansione in corso») mentre l'unica cosa che
+   * dipende da chi legge è il polso sarebbe l'ennesima frase che tace sul
+   * comando. «Scansione in corso» descriveva un'attesa; qui serve un'istruzione
+   * vera per cinque secondi: la lettura VERA la dice il pannello, dopo, con
+   * «Ricerca in corso». Niente web, niente AI: in questi cinque secondi non si
+   * tocca né l'uno né l'altra (`CLAUDE.md`, le parole descrivono l'esito).
    */
-  countdownHint: "Scansione in corso",
+  countdownHint: "Ruota lentamente la confezione nel riquadro",
   /**
    * Il secondo prima del conto, al centro dell'inquadratura.
    *
@@ -118,6 +119,13 @@ export function scanSearchForReading(
  * fotogramma per un motivo che il programma conosceva benissimo e non diceva a
  * nessuno.
  *
+ * E il 20 dicembre 2026 sono state riscritte per il gemello di quel guasto: le
+ * due righe che chiedevano la fermata (`hold_still`, `holding`) dicevano il
+ * gesto sbagliato su un cilindro, e lo dicevano proprio a chi stava facendo
+ * quello giusto. Restano le due righe di qualità — buio, vuoto — che col
+ * movimento non c'entrano niente; il gesto lo dicono `rotate` (base del conto)
+ * e `turning` (fotogramma buono raccolto). Regola: **una chiave, uno stato**.
+ *
  * Le regole a cui obbediscono queste parole:
  *
  *  - **brevissime**, perché si leggono sopra un'immagine in movimento, con una
@@ -158,17 +166,29 @@ export const scanViewfinder = {
     "La lettura della confezione non riesce. Il codice a barre funziona lo stesso.",
   too_dark: "Troppo buio",
   move_closer: "Avvicinati alla confezione",
-  hold_still: "Tieni fermo",
   /**
-   * Il fotogramma è buono ed è stato tenuto.
+   * L'invito base dei cinque secondi: il gesto che la raccolta aspetta.
    *
-   * È l'unica riga positiva del mirino, e dice **una** cosa sola. Al suo posto,
-   * prima, c'era «Sto leggendo…», che ne diceva due — una lettura davvero in
-   * volo e un fotogramma fermo con nessuno che faceva niente — ed è la frase
-   * che è costata due diagnosi sbagliate. Una frase che copre due stati è un
-   * bug che si presenta come un'etichetta.
+   * Sostituisce «Tieni fermo», che dal 20 dicembre 2026 non esiste più: su un
+   * cilindro tenere fermo è il gesto inutile — la ricetta sta dietro, e non
+   * entrerà mai in un fotogramma immobile — mentre la rotazione lenta è proprio
+   * il movimento che i bucket raccolgono. «lentamente» è la parola tecnica, non
+   * un vezzo: è la fretta a sfocare le lettere, non il polso.
    */
-  holding: "Va bene così, resta fermo",
+  rotate: "Ruota lentamente la confezione",
+  /**
+   * Il fotogramma buono è entrato nella raccolta: «così».
+   *
+   * È l'unica riga positiva del mirino, e conferma un fatto avvenuto — la
+   * selezione ha preso questo fotogramma — non una speranza. Sostituisce «Va
+   * bene così, resta fermo»: quel «così» premiato era l'immobilità, e
+   * l'immobilità su una lattina non raccoglie niente. La storia di questa riga
+   * resta: al primo «holding» corrispondeva «Sto leggendo…», una frase che
+   * copriva due stati e che è costata due diagnosi sbagliate. Una frase che
+   * copre due stati è un bug che si presenta come un'etichetta; una frase che
+   * premia il gesto sbagliato è peggio, perché si fa ripetere.
+   */
+  turning: "Così, ruota lentamente",
 } as const;
 
 /**
@@ -214,9 +234,15 @@ export function scanSearchingProgress(done: number, planned: number): string {
 export const scanReadingFailed = {
   unreadable: {
     title: "Non siamo riusciti a leggere l'etichetta",
+    /*
+     * Il gesto, non la fermata: con lo sweep (SCAN-SWEEP.md) la confezione si
+     * ruota lentamente, e riscrivere «con la confezione ferma» qui avrebbe
+     * reincendiato il difetto a lettura finita — è l'unica frase che chi ha
+     * fallito rilegge prima di riprovare.
+     */
     description:
-      "Avvicinati un po' e riprova, con la confezione ferma e ben illuminata. " +
-      "Oppure scrivi marca e nome: funziona sempre.",
+      "Avvicinati un po' e riprova, ruotando lentamente la confezione ben " +
+      "illuminata dentro il riquadro. Oppure scrivi marca e nome: funziona sempre.",
   },
   reader_unavailable: {
     title: "Non siamo riusciti a leggere l'etichetta",

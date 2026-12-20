@@ -11,7 +11,7 @@
  * The main web bundle is already near a megabyte, and `tesseract.js` arrives with
  * a wasm core **and** its language data behind it. So the import is dynamic and
  * happens on the first frame that is actually worth reading — which, thanks to
- * the frame gate, is a frame somebody deliberately held a camera still on. A
+ * the frame gate, is a frame somebody aimed at a pack with print in it. A
  * reader who never opens the scanning screen downloads none of it; a reader who
  * opens it and waves the phone around downloads none of it either. It is the same
  * shape as `apps/web/src/platform/barcodeDetector.ts`, which loads its decoder
@@ -70,6 +70,7 @@ import type {
   RecognizeText,
   StopRecognizer,
 } from "./ocrContract.js";
+import { bandCropOf } from "./band.js";
 
 /** The language pack asked for. See the note above. */
 const LANGUAGE = "ita";
@@ -114,7 +115,7 @@ let worker: Promise<Recognizer> | null = null;
  * The engine, started at most once.
  *
  * A failure to load is remembered as «not loaded» rather than as a permanent
- * refusal: the first attempt may have been made offline, and the next still frame
+ * refusal: the first attempt may have been made offline, and the next frame of the sweep
  * is a perfectly good moment to try again.
  */
 function engine(): Promise<Recognizer> {
@@ -130,7 +131,7 @@ function engine(): Promise<Recognizer> {
       )
       .catch((reason: unknown) => {
         // Forgotten rather than remembered as broken: the first attempt may have
-        // been made offline, and the next still frame is a fine moment to retry.
+        // been made offline, and the next frame is a fine moment to retry.
         worker = null;
         throw reason instanceof Error ? reason : new Error(String(reason));
       });
@@ -161,7 +162,7 @@ export const prepareRecognizer: PrepareRecognizer = async (signal) => {
     return "ready";
   } catch {
     // Forgotten rather than remembered as broken, exactly as `engine` arranges:
-    // the first attempt may have been made offline, and a later still frame is a
+    // the first attempt may have been made offline, and a later frame is a
     // fine moment to try again.
     return "unavailable";
   }
@@ -205,6 +206,154 @@ function wordsOf(page: {
   return words;
 }
 
+/** The one image method set this file uses: sources set, size read back. */
+interface FrameImage {
+  src: string;
+  onload: (() => void) | null;
+  onerror: (() => void) | null;
+  readonly naturalWidth: number;
+  readonly naturalHeight: number;
+}
+
+/** A canvas big enough to hold the band, as far as this file touches it. */
+interface BandCanvas {
+  width: number;
+  height: number;
+  getContext(kind: "2d"): BandContext | null;
+  toDataURL(mimeType: "image/png"): string;
+}
+
+/** The single call on the context: move the band's pixels, scale nothing. */
+interface BandContext {
+  drawImage(
+    source: FrameImage,
+    sx: number,
+    sy: number,
+    sw: number,
+    sh: number,
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+  ): void;
+}
+
+function isImageConstructor(value: unknown): value is new () => FrameImage {
+  return typeof value === "function";
+}
+
+function isCanvasFactory(value: unknown): value is {
+  createElement(tag: "canvas"): unknown;
+} {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof Reflect.get(value, "createElement") === "function"
+  );
+}
+
+function isBandCanvas(value: unknown): value is BandCanvas {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof Reflect.get(value, "getContext") === "function" &&
+    typeof Reflect.get(value, "toDataURL") === "function"
+  );
+}
+
+/**
+ * The central band of the frame, re-encoded, or `null` if it cannot be.
+ *
+ * ## Why a band, and why nothing else
+ *
+ * The pictures that arrive here are frames of a **turning** tin (`SCAN-SWEEP.md`):
+ * the collection happens while the pack rotates, and on a cylinder everything
+ * outside the strip that faces the lens is print compressed by curvature into
+ * letters the recogniser returns as near-words. Those near-words are worse than
+ * missing letters — two frames of the same smear agree with each other by
+ * accident, and the merge is built on agreement. Cutting to the band
+ * (`bandCropOf`, the geometry and its reasons live there) costs one `drawImage`
+ * and takes the garbage away from the jury.
+ *
+ * And **only** the cut. The bench measured what else could be done to the
+ * pixels before `tesseract` sees them, and every help made it worse: bare crop
+ * **14/24**, contrast stretch **11/24**, Sauvola **10/24**
+ * (`capturePipeline.test.ts`) — the engine binarises better by itself, and a
+ * threshold decided with less information than it has only takes the decision
+ * out of its hands. This function therefore does not brighten, does not stretch,
+ * does not threshold: it moves pixels.
+ *
+ * ## Why the DOM arrives by `globalThis` here, and not by name
+ *
+ * The web twin of `ocr.native.ts` is still *typechecked* by the mobile app —
+ * `apps/mobile/tsconfig.json` compiles with `lib: ["ES2023"]`, where `document`
+ * and `Image` are not names at all (biome.jsonc says so explicitly: the shared
+ * half of this package must not lean on a DOM that React Native does not have,
+ * and the guard for that is the lint, because the shared tsconfig types it as
+ * if it were). A twin file is loaded by one platform and *seen* by both, and
+ * this function walks that line the only honest way: the DOM capabilities are
+ * looked up at run time, narrowed by the type guards written next to them, and
+ * a browser that answers them gets the band while a program that never loads
+ * this file typechecks against shapes it can actually hold.
+ *
+ * `null` — not a throw, not the original frame passed silently: a data URI the
+ * engine cannot decode is rare, and the honest fallback for a crop that failed
+ * is to read the whole frame as it comes today, worse and aware of it.
+ */
+function bandOf(imageUri: string): Promise<string | null> {
+  const ImageConstructor = Reflect.get(globalThis, "Image");
+  const dom = Reflect.get(globalThis, "document");
+  if (!isImageConstructor(ImageConstructor) || !isCanvasFactory(dom)) {
+    return Promise.resolve(null);
+  }
+
+  return new Promise((resolve) => {
+    const image = new ImageConstructor();
+    image.onload = () => {
+      const band = bandCropOf(image.naturalWidth, image.naturalHeight);
+      if (band.width === 0 || band.height === 0) {
+        resolve(null);
+
+        return;
+      }
+      const made = dom.createElement("canvas");
+      if (!isBandCanvas(made)) {
+        resolve(null);
+
+        return;
+      }
+      made.width = band.width;
+      made.height = band.height;
+      const context = made.getContext("2d");
+      if (context === null) {
+        resolve(null);
+
+        return;
+      }
+      // Whole-pixel source rectangle: `bandCropOf` rounds so that this is a
+      // move of pixels and never an implicit resample.
+      context.drawImage(
+        image,
+        band.x,
+        band.y,
+        band.width,
+        band.height,
+        0,
+        0,
+        band.width,
+        band.height,
+      );
+      // PNG, and that is a choice: this picture goes straight into a
+      // recogniser, and a lossy re-encode of somebody's letter edges to save
+      // bytes that never leave the device would be paying in accuracy for a
+      // saving nobody asked for.
+      resolve(made.toDataURL("image/png"));
+    };
+    image.onerror = () => resolve(null);
+    image.src = imageUri;
+  });
+}
+
 /**
  * Reads the text in one frame, or answers `null`.
  *
@@ -213,9 +362,10 @@ function wordsOf(page: {
  * on every unreadable frame would force a `try` around every frame, and that
  * `try` would swallow the real failures along with the ordinary ones.
  *
- * The words come back with it, and that is what lets a burst be merged: two
- * frames of the same pack disagree about most of what they saw, and the
- * confidences are the only evidence available for settling the argument.
+ * The words come back with it, and that is what lets a sweep be merged: frames
+ * of a turning pack disagree about most of what they saw, and the confidences
+ * are the only evidence available for settling the argument. What they agree on
+ * is what was printed, seen from two angles.
  */
 export const recognizeText: RecognizeText = async (imageUri, signal) => {
   if (signal?.aborted ?? false) return null;
@@ -226,7 +376,25 @@ export const recognizeText: RecognizeText = async (imageUri, signal) => {
     // first frame is the slowest moment there is.
     if (signal?.aborted ?? false) return null;
 
-    const result = await recognizer.recognize(imageUri);
+    // Band first, then read: the decode belongs to the engine's start-up cost,
+    // and an aborted scan should not pay it.
+    const cropped = await bandOf(imageUri);
+    if (signal?.aborted ?? false) return null;
+
+    /*
+     * The third argument is not a refinement, it is the words. `tesseract.js`
+     * answers with `blocks: null` **by default** (`defaultOutput.js`:
+     * `blocks: false`) — and `wordsOf` reads the block tree, which is the only
+     * place the engine reports a per-word confidence. Left at the default,
+     * every reading came back with its text and no words at all,
+     * `mergeReadings` saw an empty jury for every frame, and the union could
+     * only ever be empty: the sweep collected, read, and threw away everything
+     * it had. Ask for the blocks, and the agreement downstream has evidence.
+     */
+    const result = await recognizer.recognize(cropped ?? imageUri, undefined, {
+      blocks: true,
+      text: true,
+    });
     if (signal?.aborted ?? false) return null;
 
     const text = result.data.text.trim();

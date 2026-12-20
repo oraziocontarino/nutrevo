@@ -166,11 +166,12 @@ async function countdownToZero() {
 }
 
 /**
- * Una mano ferma per tutta la finestra: dodici fotogrammi identici a 4 Hz.
+ * Una mano che gira per tutta la finestra: dodici fotogrammi a 4 Hz.
  *
- * Il primo non ha un predecessore e quindi è «mosso» per definizione: il
- * conto parte lo stesso, perché a farlo partire è l'arrivo del primo
- * fotogramma e non la sua qualità.
+ * Con lo sweep non c'è più un «primo fotogramma mosso per definizione»: ogni
+ * fotogramma con stampa e luce entra in candida, e la selezione per nitidezza
+ * nei bucket decide. Le miniature qui sono identiche solo perché al test non
+ * interessa il mosso — interessa chi vince la classifica.
  */
 const steadyFrames = (): readonly FedFrame[] => {
   const steady = printed();
@@ -257,22 +258,34 @@ describe("useOcrScan", () => {
     expect(asked).not.toContain("data:focus-10");
   });
 
-  it("scarta i fotogrammi mossi e quelli bui dalla raccolta", async () => {
+  it("tiene i fotogrammi in movimento e scarta solo buio e vuoto", async () => {
+    // Il difetto, scritto come asserzione: prima chi ruota — il gesto giusto su
+    // un cilindro — otteneva zero fotogrammi. Ora la rotazione È la raccolta;
+    // fuori restano soltanto i due motivi che il movimento non c'entra.
     const read = vi.fn(async (_uri: string) => says(RAW));
     const { result } = mount({ read });
     const steady = printed();
+    const wall: readonly number[] = Array.from({ length: 64 }, () => 200);
 
     await feed(result.current.onFrame, [
+      { luma: steady, at: 0 },
       // Buio: non si raccoglie, per quanto nitido lo dica la griglia.
-      { luma: dark, at: 0, uri: "data:dark", focus: 99 },
-      { luma: dark, at: 250, uri: "data:dark-2", focus: 99 },
-      // Mosso: l'inquadratura è cambiata fra un fotogramma e l'altro.
-      { luma: printed(1), at: 500, uri: "data:moving", focus: 98 },
-      // Il primo fermo dopo un fotogramma mosso è ancora «mosso»: il confronto
-      // è con quello di prima, che era un'altra inquadratura.
-      { luma: steady, at: 750, uri: "data:settling", focus: 10 },
-      { luma: steady, at: 1_000, uri: "data:good-1", focus: 11 },
-      { luma: steady, at: 1_250, uri: "data:good-2", focus: 12 },
+      { luma: dark, at: ARM_WINDOW_MS + 250, uri: "data:dark", focus: 99 },
+      // Vuoto: una parete illuminata, nessuna stampa.
+      { luma: wall, at: ARM_WINDOW_MS + 450, uri: "data:wall", focus: 99 },
+      // Mosso: la confezione che gira. È il fotogramma giusto.
+      {
+        luma: printed(1),
+        at: ARM_WINDOW_MS + 650,
+        uri: "data:turn-1",
+        focus: 50,
+      },
+      {
+        luma: printed(3),
+        at: ARM_WINDOW_MS + 850,
+        uri: "data:turn-2",
+        focus: 50,
+      },
     ]);
     await countdownToZero();
 
@@ -281,8 +294,74 @@ describe("useOcrScan", () => {
     });
     const asked = read.mock.calls.map((call) => call[0]);
     expect(asked).not.toContain("data:dark");
-    expect(asked).not.toContain("data:moving");
-    expect(asked).toContain("data:good-1");
+    expect(asked).not.toContain("data:wall");
+    expect(asked).toContain("data:turn-1");
+    expect(asked).toContain("data:turn-2");
+  });
+
+  it("le letture coprono angoli diversi: uno per bucket, prima della classifica globale", async () => {
+    // La bucketizzazione è tutta qui: una classifica per sola nitidezza
+    // leggerebbe quattro volte l'inizio del giro — lo stesso angolo, nitido —
+    // e la ricetta rimarebbe dietro. Un fotogramma per fetta di tempo, finché
+    // ce ne sono, e solo dopo si risale per nitidezza.
+    const read = vi.fn(async (_uri: string) => says(RAW));
+    const { result } = mount({ read });
+    const steady = printed();
+
+    const frames: FedFrame[] = [{ luma: steady, at: 0 }];
+    for (const [index, focus] of [95, 90, 85, 80].entries()) {
+      frames.push({
+        luma: steady,
+        at: ARM_WINDOW_MS + 250 + index * 200,
+        uri: `data:b0-${String(focus)}`,
+        focus,
+      });
+    }
+    for (const [index, focus] of [60, 55, 50, 45].entries()) {
+      frames.push({
+        luma: steady,
+        at: ARM_WINDOW_MS + 4_000 + index * 250,
+        uri: `data:b3-${String(focus)}`,
+        focus,
+      });
+    }
+    await feed(result.current.onFrame, frames);
+    await countdownToZero();
+
+    await waitFor(() => {
+      expect(read).toHaveBeenCalled();
+    });
+    const asked = read.mock.calls.map((call) => String(call[0]));
+    expect(asked.some((uri) => uri.startsWith("data:b3-"))).toBe(true);
+    expect(asked).toContain("data:b0-95");
+  });
+
+  it("in un bucket stanno solo i tre più nitidi", async () => {
+    const read = vi.fn(async (_uri: string) => says(RAW));
+    const { result } = mount({ read });
+    const steady = printed();
+
+    // Cinque fotogramma buoni tutti nella stessa fetta di 1,25 s: ne restano
+    // tre, e sono i più a fuoco — gli altri due sono il «fuori bucket» che il
+    // pannello di diagnostica dovrà saper contare.
+    await feed(result.current.onFrame, [
+      { luma: steady, at: 0 },
+      { luma: steady, at: ARM_WINDOW_MS + 250, uri: "data:f10", focus: 10 },
+      { luma: steady, at: ARM_WINDOW_MS + 450, uri: "data:f20", focus: 20 },
+      { luma: steady, at: ARM_WINDOW_MS + 650, uri: "data:f30", focus: 30 },
+      { luma: steady, at: ARM_WINDOW_MS + 850, uri: "data:f40", focus: 40 },
+      { luma: steady, at: ARM_WINDOW_MS + 1_050, uri: "data:f50", focus: 50 },
+    ]);
+    await countdownToZero();
+
+    await waitFor(() => {
+      expect(read).toHaveBeenCalled();
+    });
+    const asked = read.mock.calls.map((call) => call[0]);
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(asked).toContain("data:f50");
+    expect(asked).not.toContain("data:f10");
+    expect(asked).not.toContain("data:f20");
   });
 
   it("manda quello su cui le letture sono d'accordo", async () => {
@@ -481,18 +560,16 @@ describe("la callback dei fotogrammi", () => {
 });
 
 describe("quello che il mirino dice", () => {
-  it("chiede mano ferma mentre l'inquadratura si muove", async () => {
+  it("invita a ruotare durante l'avvio, senza confermare", async () => {
+    // Il fotogramma è buono ma non entra nella raccolta — il secondo di avvio
+    // si butta apposta — e «così» sopra un fotogramma buttato sarebbe una
+    // bugia. L'invito sì, che è la cosa da fare appena parte il conto.
     const { result } = mount({});
 
-    await feed(
-      result.current.onFrame,
-      Array.from({ length: 4 }, (_unused, index) => ({
-        luma: printed(index),
-        at: index * 250,
-      })),
-    );
+    await feed(result.current.onFrame, [{ luma: printed(), at: 0 }]);
 
-    expect(result.current.status).toBe("hold_still");
+    expect(result.current.phase).toBe("arming");
+    expect(result.current.status).toBe("rotate");
   });
 
   it("dice che è troppo buio invece di non dire niente", async () => {
@@ -503,12 +580,15 @@ describe("quello che il mirino dice", () => {
     expect(result.current.status).toBe("too_dark");
   });
 
-  it("dice che va bene così quando il fotogramma viene raccolto", async () => {
+  it("conferma la rotazione mentre il giro entra nella raccolta", async () => {
+    // Il mosso non è più una colpa: è il gesto. La riga positiva è la
+    // conferma che i fotogrammi che passano stanno entrando, non un invito a
+    // fermarsi come era «resta fermo».
     const { result } = mount({});
 
     await feed(result.current.onFrame, steadyFrames());
 
-    expect(result.current.status).toBe("holding");
+    expect(result.current.status).toBe("turning");
   });
 
   it("tace sul mirino appena la fotocamera si chiude", async () => {
@@ -751,23 +831,49 @@ describe("la diagnostica", () => {
   it("conta i fotogrammi visti, quelli tenuti e quelli scartati per motivo", async () => {
     const { result } = mount({ diagnostics: true });
     const steady = printed();
+    const wall: readonly number[] = Array.from({ length: 64 }, () => 200);
 
     await feed(result.current.onFrame, [
-      { luma: dark, at: ARM_WINDOW_MS },
+      { luma: steady, at: 0 },
       { luma: dark, at: ARM_WINDOW_MS + 250 },
-      { luma: printed(1), at: ARM_WINDOW_MS + 500 },
-      { luma: steady, at: ARM_WINDOW_MS + 750 },
-      { luma: steady, at: ARM_WINDOW_MS + 1_000 },
-      { luma: steady, at: ARM_WINDOW_MS + 1_250 },
+      { luma: dark, at: ARM_WINDOW_MS + 450 },
+      { luma: wall, at: ARM_WINDOW_MS + 650 },
+      { luma: steady, at: ARM_WINDOW_MS + 850 },
+      { luma: steady, at: ARM_WINDOW_MS + 1_050 },
     ]);
 
     await waitFor(() => {
       expect(result.current.diagnostics.framesSeen).toBe(6);
     });
     const { rejected, framesKept } = result.current.diagnostics;
+    // Il «moving» non esiste più: con lo sweep il fotogramma mosso è il
+    // fotogramma giusto, e i motivi di scarto sono solo luce e vuoto.
     expect(rejected.too_dark).toBe(2);
-    expect(rejected.moving).toBeGreaterThanOrEqual(1);
+    expect(rejected.no_contrast).toBe(1);
     expect(framesKept).toBe(2);
+  });
+
+  it("conta anche i fotogrammi buoni rimasti fuori dal bucket", async () => {
+    // Onestà del pannello: `framesSeen − framesKept` dev'essere spiegato tutto.
+    // Un fotogramma buono che perde la classifica del suo bucket non è scartato
+    // dal cancello — è scartato dalla selezione — e se il pannello non lo dice
+    // la quarta diagnosi ricomincia proprio da lì.
+    const { result } = mount({ diagnostics: true });
+    const steady = printed();
+
+    await feed(result.current.onFrame, [
+      { luma: steady, at: 0 },
+      { luma: steady, at: ARM_WINDOW_MS + 250, focus: 10 },
+      { luma: steady, at: ARM_WINDOW_MS + 450, focus: 20 },
+      { luma: steady, at: ARM_WINDOW_MS + 650, focus: 30 },
+      { luma: steady, at: ARM_WINDOW_MS + 850, focus: 40 },
+      { luma: steady, at: ARM_WINDOW_MS + 1_050, focus: 50 },
+    ]);
+
+    await waitFor(() => {
+      expect(result.current.diagnostics.outOfBucket).toBe(2);
+    });
+    expect(result.current.diagnostics.framesKept).toBe(3);
   });
 
   it("porta la geometria vera, che è la cosa che da qui non si può dedurre", async () => {

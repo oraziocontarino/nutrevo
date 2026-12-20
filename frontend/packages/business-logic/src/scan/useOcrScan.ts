@@ -16,15 +16,22 @@
  * zero succede qualcosa comunque.
  *
  * ```
- * inquadri → CINQUE SECONDI visibili, si raccolgono i fotogrammi buoni
+ * inquadri → CINQUE SECONDI visibili, e in quei secondi la confezione RUOTA:
+ *          i fotogrammi buoni si raccolgono muovendosi (banda centrale, bucket
+ *          temporali, classifica per nitidezza)
  *          → a zero: la fotocamera si chiude, «ricerca in corso»
  *          → riuscita: la proposta · fallita: lo si dice, con «prova di nuovo»
  * ```
  *
- * **Il cancello ha cambiato mestiere.** Non decide più *quando* leggere: durante
- * i cinque secondi scarta dalla raccolta i fotogrammi mossi e quelli bui
- * (`frameVerdict`), e basta. Chi inquadra non deve più indovinare quando stare
- * fermo: tiene la mano ferma e il conto fa il resto.
+ * **Il cancello ha cambiato mestiere, e il gesto con lui.** Non decide più
+ * *quando* leggere, e dal 20 dicembre 2026 non decide più nemmeno *se ci si
+ * muove*: durante i cinque secondi scarta soltanto il buio e il vuoto
+ * (`frameGate.ts`), e chi inquadra **ruota lentamente la confezione** — è il
+ * protocollo a rotazione (`SCAN-SWEEP.md`): un cilindro tenuto fermo mostra
+ * sempre la stessa fascia, la ricetta sta dietro. I fotogrammi buoni si
+ * raccolgono muovendosi, la selezione per bucket temporali (tre più nitidi per
+ * fetta di 1,25 s) tiene gli angoli distinti, e la banda centrale (`band.ts`)
+ * legge solo la striscia di etichetta che guarda davvero la fotocamera.
  *
  * **Chiudere la fotocamera non è solo esperienza.** Il riconoscimento non
  * contende più il processore al flusso video, e soprattutto separa due cose che
@@ -43,8 +50,9 @@
  *  1. **l'installazione deve saperlo fare** — `enabled` viene da
  *     `GET /api/capabilities`; dove non c'è, il lettore non si scarica nemmeno
  *     e **nessun conto parte**, in silenzio;
- *  2. **i fotogrammi devono essere buoni** — mossi e bui non entrano nella
- *     raccolta (`frameGate.ts`);
+ *  2. **i fotogrammi devono avere luce e stampa** — buio e vuoto non entrano
+ *     nella raccolta (`frameGate.ts`); la rotazione sì, che è il gesto, e tra
+ *     le rotazioni vince chi è a fuoco entro la sua fetta di tempo;
  *  3. **la lettura deve essere ricca abbastanza** da poter nominare un prodotto
  *     (`textGate.ts`);
  *  4. **una chiamata per scansione**, mai una per fotogramma.
@@ -153,30 +161,42 @@ export interface CapturedFrame {
 /**
  * Quanti fotogrammi buoni la raccolta tiene da parte.
  *
- * Otto. La fotocamera consegna quattro fotogrammi al secondo, quindi cinque
- * secondi ne offrono una ventina e otto sono i migliori di quelli: tenerli tutti
- * vorrebbe dire tenere venti JPEG del ritaglio in memoria su un telefono, per
- * poi leggerne tre. Si tiene una classifica e si butta il peggiore, così il
- * costo è fisso qualunque cosa faccia la fotocamera.
+ * Dodici, ma non è una classifica: sono **quattro bucket temporali da 1,25 s e
+ * tre immagini per bucket, le più nitide**. La finestra di raccolta è cinque
+ * secondi divisi in quattro fette, e ogni fetta conta da sola. Il motivo è il
+ * gesto: su un cilindro due fotogrammi vicini raccontano lo stesso angolo, e
+ * una classifica globale per sola nitidezza — come era prima — prenderebbe tre
+ * volte la stessa fascia di etichetta buttando via gli altri tre quarti del
+ * giro. Il bucket è la garanzia che ciò che si legge copra **angoli diversi**;
+ * dentro il bucket, la nitidezza decide. Tenere tutti i venti fotogrammi di
+ * cinque secondi vorrebbe dire tenere venti JPEG in memoria su un telefono per
+ * leggerne sei: la classifica per fetta tiene il costo fisso qualunque cosa
+ * faccia la fotocamera.
  */
-export const COLLECT_KEEP = 8;
+export const COLLECT_KEEP = 12;
+
+/** Quante fette di tempo conta la raccolta: una per angolo del giro. */
+export const COLLECT_BUCKETS = 4;
+
+/** Quanti fotogrammi, i più nitidi, stanno in ciascuna fetta. */
+export const KEEP_PER_BUCKET = 3;
 
 /**
  * Quanti se ne leggono davvero, quando il conto è finito.
  *
- * **Tre, e adesso il numero è misurato.** Una lettura di `tesseract` sul
- * ritaglio che spediamo costa 0,03–0,07 s su una confezione a due righe e
- * 0,19–0,74 s su un'etichetta fitta, su un Mac, con `tools/ocrbench/run.mts`;
- * anche a cinque o dieci volte più lento su un iPhone a thread singolo restano
- * frazioni di secondo l'una, e a fotocamera chiusa non contendono nemmeno più il
- * processore all'anteprima. Prima erano due per paura di un'attesa che le misure
- * dicono non esserci.
- *
- * Tre e non otto perché il guadagno si appiattisce: l'unione per accordo
- * (`mergeReadings.ts`) ha bisogno di due testimoni, il terzo rompe i pareggi, e
- * dal quarto in poi si rilegge la stessa scatola ferma.
+ * **Sei, e il numero è la conseguenza del protocollo, non un coraggio nuovo.**
+ * Con lo sweep ogni lettura mostra una fascia diversa dell'etichetta che gira:
+ * è il caso in cui più testimoni aggiungono informazione vera, dove prima — a
+ * confezione ferma — dal terzo in poi si rilegge la stessa striscia. L'unione
+ * per accordo (`mergeReadings.ts`) guadagna a ogni angolo in più: la ricetta
+ * occupa 60–90° del perimetro, e con quattro angoli per lettura a disposizione
+ * sei letture coprono il giro. Il costo è gratis dove costa niente: una lettura
+ * di `tesseract` sul ritaglio misura 0,03–0,74 s su un Mac
+ * (`tools/ocrbench/run.mts`), a fotocamera chiusa, sul dispositivo. E il tetto
+ * della fase — `RECOGNISE_CEILING_MS` in `scanPhase.ts` — è la somma dei pezzi:
+ * 30 s di preparazione più sei letture da 10 s.
  */
-export const READINGS_PER_SCAN = 3;
+export const READINGS_PER_SCAN = 6;
 
 /** Ogni quanto il conto alla rovescia si ridisegna. */
 const COUNTDOWN_TICK_MS = 200;
@@ -321,6 +341,66 @@ interface KeptPicture {
   readonly focus: number;
 }
 
+/** La classifica per fotogrammi, in fette di tempo: `COLLECT_BUCKETS` array. */
+type KeptBuckets = KeptPicture[][];
+
+const emptyBuckets = (): KeptBuckets =>
+  Array.from({ length: COLLECT_BUCKETS }, () => []);
+
+const keptCount = (buckets: KeptBuckets): number =>
+  buckets.reduce((total, bucket) => total + bucket.length, 0);
+
+/**
+ * La fetta di giro in cui cade un fotogramma, dalla sua elapsed nella finestra.
+ *
+ * `COLLECT_WINDOW_MS / COLLECT_BUCKETS` per parte, e l'ultimo bucket assorbe
+ * tutto ciò che arriva in coda alla finestra: un fotogramma di 20 ms in ritardo
+ * è ancora l'ultimo angolo del giro, non un quinto angolo inesistente.
+ */
+export function bucketOf(elapsedMs: number): number {
+  const bucketMs = COLLECT_WINDOW_MS / COLLECT_BUCKETS;
+  if (elapsedMs <= 0) return 0;
+
+  return Math.min(COLLECT_BUCKETS - 1, Math.floor(elapsedMs / bucketMs));
+}
+
+/**
+ * L'ordine di lettura: un fotogramma per bucket, finché ce ne sono; poi si
+ * risale per nitidezza.
+ *
+ * È la regola della rotazione scritta come selezione: l'angolo viene prima del
+ * dettaglio, perché sei fotogrammi nitidissimi dello stesso quarto di giro non
+ * ricompongono niente che tre angolazioni diverse non ricompongano meglio. I
+ * bucket sono già tenuti ordinati per nitidezza, quindi il giro `rank`-esimo di
+ * ogni bucket è il `rank`-esimo migliore: le prime quattro scelte coprono le
+ * quattro angolazioni, la quinta e la sesta tornano al merito.
+ *
+ * Generica su ciò che ha una `focus`: l'hook ci passa i fotogramma catturati,
+ * il banco di `sweepPipeline.test.ts` ci passa finestre sintetiche, e la
+ * selezione è la stessa identica funzione — che è il motivo per cui il numero
+ * del banco descrive la catena che spedisce e non un suo ritratto.
+ */
+export function readingOrder<T extends { readonly focus: number }>(
+  buckets: readonly (readonly T[])[],
+  limit: number = READINGS_PER_SCAN,
+): T[] {
+  const chosen: T[] = [];
+
+  for (let rank = 0; chosen.length < limit; rank += 1) {
+    let pickedThisRound = false;
+    for (const bucket of buckets) {
+      const entry = bucket[rank];
+      if (entry === undefined) continue;
+      if (chosen.length >= limit) break;
+      chosen.push(entry);
+      pickedThisRound = true;
+    }
+    if (!pickedThisRound) break;
+  }
+
+  return chosen;
+}
+
 export function useOcrScan(options: OcrScanOptions): OcrScan {
   const { enabled, species } = options;
   const isDiagnosing = options.diagnostics ?? false;
@@ -352,10 +432,19 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
    */
   /** La fase, leggibile dentro callback che non devono cambiare identità. */
   const phaseRef = useRef<ScanPhase>("idle");
-  /** L'ultima miniatura, per sapere se l'inquadratura si è mossa. */
-  const lastLuma = useRef<Luma | null>(null);
-  /** I fotogrammi tenuti, i migliori `COLLECT_KEEP`. */
-  const kept = useRef<KeptPicture[]>([]);
+  /**
+   * I fotogrammi tenuti: `COLLECT_BUCKETS` classifiche da `KEEP_PER_BUCKET`,
+   * ognuna già ordinata per nitidezza. Il bucket è il tempo, non la qualità:
+   * è così che la raccolta ricorda *da quale angolo* arriva un fotogramma.
+   */
+  const kept = useRef<KeptBuckets>(emptyBuckets());
+  /**
+   * Quando è partito il conto, per assegnare i fotogrammi alla loro fetta di
+   * giro. Scritto insieme a `endsAt` dalla fase di avvio, con lo stesso
+   * `Date.now()`: due orologi diversi per inizio e fine della stessa finestra
+   * è il modo in cui un bucket diventa una bugia.
+   */
+  const sweepStart = useRef<number>(0);
   /** Quando il conto finisce. */
   const endsAt = useRef<number>(0);
   /** Il codice a barre ha vinto: non si tocca più niente. */
@@ -442,8 +531,7 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
     abortion.current?.abort();
     abortion.current = null;
     readiness.current = null;
-    kept.current = [];
-    lastLuma.current = null;
+    kept.current = emptyBuckets();
     // I numeri della diagnostica **non** si azzerano qui: chi rinuncia o chi
     // vede fallire la lettura è esattamente la persona che poi apre il
     // pannello, e azzerarli le lascerebbe davanti a una tabella di zeri. La
@@ -498,11 +586,11 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
     // download che nessuno può più fermare.
     const controller = abortion.current ?? new AbortController();
     abortion.current = controller;
-    const pictures = [...kept.current]
-      .sort((left, right) => right.focus - left.focus)
-      .slice(0, READINGS_PER_SCAN)
-      .map((entry) => entry.picture);
-    kept.current = [];
+    // Uno per angolo, poi per nitidezza: la classifica globale era giusta per
+    // la scatola ferma — lì ogni fotogramma valeva l'altro — e è sbagliata per
+    // il giro, dove sei nitidezze sullo stesso quarto di lattina valgono zero.
+    const pictures = readingOrder(kept.current).map((entry) => entry.picture);
+    kept.current = emptyBuckets();
 
     if (pictures.length === 0) {
       // Cinque secondi e nessun fotogramma buono: non c'è niente da leggere, e
@@ -628,7 +716,7 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
     const tick = setInterval(() => {
       if (!mounted.current) return;
       const left = endsAt.current - Date.now();
-      setCollected(kept.current.length);
+      setCollected(keptCount(kept.current));
       setSecondsLeft(Math.max(0, Math.ceil(left / 1_000)));
       publishDiagnostics();
       if (left <= 0) {
@@ -657,7 +745,12 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
 
     const armed = setTimeout(() => {
       if (!mounted.current) return;
-      endsAt.current = Date.now() + COLLECT_WINDOW_MS;
+      const now = Date.now();
+      // Inizio e fine della finestra dallo stesso orologio: `bucketOf` misura
+      // l'elapsed del fotogramma su `sweepStart`, e un'ora di partenza inventata
+      // dopo sposterebbe i bucket di mezzo secondo senza che niente lo noti.
+      sweepStart.current = now;
+      endsAt.current = now + COLLECT_WINDOW_MS;
       setSecondsLeft(COLLECT_WINDOW_MS / 1_000);
       goTo("collecting");
     }, ARM_WINDOW_MS);
@@ -671,8 +764,7 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
     (frame: CapturedFrame) => {
       if (!isEnabled.current || stopped.current) return;
 
-      const verdictNow = frameVerdict(frame.luma, lastLuma.current);
-      lastLuma.current = frame.luma;
+      const verdictNow = frameVerdict(frame.luma);
       setVerdict(verdictNow);
 
       if (phaseRef.current === "idle") {
@@ -683,7 +775,7 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
          * Il motore comincia a scendere **adesso** — quel secondo è altro tempo
          * gratis — e `endsAt` lo scrive la fase di avvio quando finisce.
          */
-        kept.current = [];
+        kept.current = emptyBuckets();
         setSecondsLeft(null);
         setCollected(0);
         setReadingsDone(0);
@@ -698,7 +790,7 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
       if (isDiagnosingRef.current) {
         const seen = draft.current;
         seen.framesSeen += 1;
-        if (verdictNow !== "still") seen.rejected[verdictNow] += 1;
+        if (verdictNow !== "clear") seen.rejected[verdictNow] += 1;
         seen.geometry = frame.geometry?.() ?? seen.geometry;
       }
 
@@ -706,22 +798,39 @@ export function useOcrScan(options: OcrScanOptions): OcrScan {
       // quelli in cui l'inquadratura si sta ancora formando, ed è il motivo
       // per cui quel secondo esiste.
       if (phaseRef.current !== "collecting") return;
-      // Il cancello, nel suo mestiere nuovo: un filtro di qualità, non un
-      // innesco. Mosso o buio non entra nella raccolta, e nient'altro succede.
-      if (verdictNow !== "still") return;
+      // Il cancello, nel suo mestiere nuovo: dice solo se c'è luce e se c'è
+      // stampa. Il mosso non è più un motivo — è il gesto che la raccolta
+      // chiede, e chi lo giudica è il bucket, con la nitidezza.
+      if (verdictNow !== "clear") return;
 
       const picture = frame.capture();
       if (picture === null) return;
 
-      // Misurata una volta e tenuta: chiamare la misura dentro un comparatore la
-      // calcolerebbe una dozzina di volte per fotogramma, per niente.
-      kept.current = [
-        ...kept.current,
-        { picture, focus: sharpnessOf(picture.detail) },
-      ]
-        .sort((left, right) => right.focus - left.focus)
-        .slice(0, COLLECT_KEEP);
-      if (isDiagnosingRef.current) draft.current.framesKept += 1;
+      const entry: KeptPicture = {
+        picture,
+        // Misurata una volta e tenuta: chiamare la misura dentro un comparatore
+        // la ricalcolerebbe a ogni fotogramma, per niente.
+        focus: sharpnessOf(picture.detail),
+      };
+      const bucket = kept.current[bucketOf(Date.now() - sweepStart.current)];
+      if (bucket === undefined) return;
+
+      // Il bucket tiene i `KEEP_PER_BUCKET` più nitidi: chi entra in una fetta
+      // piena ne esce peggio, e il perdente è contato — non è un fotogramma
+      // scartato dal buio, e il pannello non deve farlo sembrare tale.
+      if (bucket.length < KEEP_PER_BUCKET) {
+        bucket.push(entry);
+        bucket.sort((left, right) => right.focus - left.focus);
+        if (isDiagnosingRef.current) draft.current.framesKept += 1;
+      } else {
+        const worst = bucket.at(-1);
+        if (worst !== undefined && entry.focus > worst.focus) {
+          bucket.pop();
+          bucket.push(entry);
+          bucket.sort((left, right) => right.focus - left.focus);
+        }
+        if (isDiagnosingRef.current) draft.current.outOfBucket += 1;
+      }
     },
     [goTo, prepare],
   );

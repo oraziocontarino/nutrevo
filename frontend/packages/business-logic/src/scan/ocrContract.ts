@@ -4,10 +4,10 @@
  * Reading text off a picture is the single thing in this feature that a browser
  * and a phone genuinely cannot do the same way: `tesseract.js` compiled to
  * WebAssembly on one side, the platform's own recogniser on the other. Everything
- * else — when a frame is still enough to read, how long the framing must hold,
- * when a reading is worth refining, how sure the model has to be, what happens
- * when a barcode turns up — is shared logic in one file that does not know which
- * of the two answered.
+ * else — when a frame is worth collecting, how the five-second sweep is cut into
+ * buckets, when a reading is worth refining, how sure the model has to be, what
+ * happens when a barcode turns up — is shared logic in one file that does not
+ * know which of the two answered.
  *
  * So the difference changes **the file and not the signature**: `ocr.ts` and
  * `ocr.native.ts` both export `recognizeText` with the type declared here, Metro

@@ -37,6 +37,16 @@
  * belongs to the model at the other end of `POST /api/scan/refinements`, which
  * has the vocabulary for it. This file only decides **what to send**; it never
  * invents a letter nobody read.
+ *
+ * ## And why the sweep made it stronger, not older
+ *
+ * The readings merged here no longer come from one held framing but from a
+ * turning one (`SCAN-SWEEP.md`): every zone of the label crosses the front band
+ * in two to four of the collected frames, so agreement here is agreement between
+ * *different angles* on the same print — which is exactly what cannot lie the
+ * same way twice. The band cut upstream (`band.ts`) is what keeps the curved
+ * edges out of the jury: a word enters the tally only from frames that saw it
+ * flat. The threshold stays at six tenths until measurement says otherwise.
  */
 import type { Reading } from "./ocrContract.js";
 import { normalizeWord } from "./textGate.js";

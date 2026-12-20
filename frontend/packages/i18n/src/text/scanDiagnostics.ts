@@ -36,7 +36,14 @@ export const scanDiagnosticLabels = {
   framesKept: "Fotogrammi tenuti",
   tooDark: "Scartati: troppo bui",
   noContrast: "Scartati: senza stampa",
-  moving: "Scartati: mossi",
+  /**
+   * Non è un giudizio del cancello: il fotogramma aveva luce e stampa, e ha
+   * perso la classifica del suo bucket temporale. Con lo sweep (i fotogrammi si
+   * raccolgono girando) è lo scarto più frequente, e senza una riga propria
+   * `framesSeen` smetterebbe di quadrare — che è il modo in cui ricomincia la
+   * quarta diagnosi inventata.
+   */
+  outOfBucket: "Scartati: fuori bucket",
   readings: "Letture (durata · caratteri)",
   mergedChars: "Caratteri dopo l'unione",
   verdict: "Giudizio sul testo",
