@@ -103,9 +103,11 @@ export interface ScannedFrame {
    *
    * **A function and not a value, and that is the whole economy of this
    * feature.** The thumbnail below is nearly free and is computed for every
-   * frame; cropping, scaling, stretching and serialising a picture is not, and
-   * it is wanted on a handful of frames in a burst — the ones taken once the
-   * framing has been still long enough to be worth reading. A `ScannedFrame`
+   * frame; cropping, scaling and serialising a picture is not, and it is wanted
+   * on a handful of frames in the sweep — the ones kept per time bucket once the
+   * frame passes the quality gate (`SCAN-SWEEP.md`: the gathering happens while
+   * the reader turns the pack, and the buckets are what make the kept frames show
+   * different angles). A `ScannedFrame`
    * that carried a finished picture would spend that cost four times a second,
    * under a live camera, to throw nearly all of them away.
    *
@@ -116,11 +118,14 @@ export interface ScannedFrame {
   /**
    * An 8×8 grey thumbnail of the frame, 64 values from 0 to 255, row by row.
    *
-   * Enough to answer «is this bright enough, busy enough, and has it stopped
-   * moving» and far too little to be a picture of anybody's kitchen. Fixed at
-   * 8×8 so the two platforms produce the same thing and the thresholds that read
-   * it mean the same on both. Deliberately **not** the grid focus is measured
-   * on: see `CapturedPicture.detail`.
+   * Enough to answer «is this bright enough and busy enough to contain print»
+   * — the sweep gate (CLAUDE.md, «la lettura del fronte è una spazzata»): under
+   * the rotation protocol it deliberately does **not** ask whether the frame
+   * moved, because turning the pack is the gesture and every kept frame moves.
+   * Far too little to be a picture of anybody's kitchen. Fixed at 8×8 so the
+   * two platforms produce the same thing and the thresholds that read it mean
+   * the same on both. Deliberately **not** the grid focus is measured on: see
+   * `CapturedPicture.detail`.
    */
   readonly luma: readonly number[];
   /**
@@ -150,8 +155,8 @@ export type BarcodeScannerProps = {
   /** The one line under the window, e.g. "Inquadra il codice a barre sulla confezione". */
   readonly hintLabel: string;
   /**
-   * What is happening right now, over the window, e.g. "Tieni fermo" or "Troppo
-   * buio". Absent when there is nothing to report.
+   * What is happening right now, over the window, e.g. "Ruota lentamente" or
+   * "Troppo buio". Absent when there is nothing to report.
    *
    * It is a **second** line and not a replacement for `hintLabel`, because the
    * two say different things: the hint is what to aim at and does not change,

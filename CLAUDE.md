@@ -462,24 +462,43 @@ ed è lì che la chiamata entra nel registro dei consumi. L'anteprima mostra il 
 marca che l'OCR non ha letto**: il modello dichiara quanto è sicuro, sotto `SCAN_CONFIDENCE_THRESHOLD` non
 si propone niente, e quello che propone deve avere riscontro nel testo che gli è stato dato.
 
-Quello che costa è solo il raffinamento, e tre cancelli lo proteggono: l'inquadratura deve essere **ferma**
-per 900 ms ed essere abbastanza chiara e movimentata da contenere stampa (`frameGate.ts`), il testo deve
-essere **nuovo e non troppo povero** (`textGate.ts`), e dove l'installazione non sa raffinare
-(`capabilities.textRefinement`) **non si legge affatto** — in silenzio, perché una funzione spenta non è un
-guasto e un testo grezzo mostrato come «quello che ha visto la fotocamera» sarebbe il nostro rumore spacciato
-per una lettura.
+Quello che costa è solo il raffinamento, e tre cancelli lo proteggono: il fotogramma deve essere **abbastanza
+chiaro e contenente stampa** (`frameGate.ts`, che **non misura più l'immobilità** — vedi sotto: la raccolta
+avviene durante il movimento), il testo deve essere **nuovo e non troppo povero** (`textGate.ts`), e dove
+l'installazione non sa raffinare (`capabilities.textRefinement`) **non si legge affatto** — in silenzio,
+perché una funzione spenta non è un guasto e un testo grezzo mostrato come «quello che ha visto la
+fotocamera» sarebbe il nostro rumore spacciato per una lettura.
+
+**La lettura del fronte è una spazzata (`sweep`), non una fermata, e il motivo è la geometria del
+prodotto.** Le etichette vere stanno su oggetti **cilindrici**: la ricetta occupa 60–90° del perimetro,
+quindi fermi non la si copre mai, e muoversi — il gesto giusto — era il gesto vietato. Il protocollo attuale
+(`docs/tech/SCAN-SWEEP.md`, ondata dicembre 2026) è: cinque secondi in cui l'utente **ruota lentamente la
+confezione tenendo fermo il telefono**; ogni fotogramma che passa il cancello di qualità entra in uno dei
+**4 bucket temporali** della finestra, che tiene i **3 più nitidi** (varianza del laplaciano, `sharpness.ts`)
+— il bucket garantisce **angoli diversi**, che una classifica globale per sola nitidezza non garantirebbe;
+alla lettura si parte **uno per bucket** e poi si risale per nitidezza. Ciascun fotogramma è letto sulla
+**banda verticale centrale** (`band.ts`, 55% della larghezza: su un cilindro tutto ciò che sta fuori dalla
+fascia frontale è stampa compressa dalla curvatura, e le sue parole-spazzatura rischierebbero di *accordarsi*
+fra due fotogrammi avvelenando l'unione) e le letture si uniscono **per accordo** (`mergeReadings.ts`,
+invariata: tra angoli diversi l'accordo è più forte, non più debole). Il trattamento dei pixel è **solo il
+taglio**: il banco ha misurato che ogni altra mano peggiora (`capturePipeline.test.ts`: crop nudo 14/24,
+contrasto 11/24, Sauvola 10/24 — il motore binarizza meglio da sé), e la cucitura a livello di immagine
+(OpenCV) è una decisione **gated dai numeri del pannello**, non una proposta aperta. Sul banco di rotazione
+la banda+bucket+unione vale **20/32** contro **5/32** della lettura singola a finestra piena.
 
 **Sulla pagina di scansione la fotocamera parte da sola, dentro l'inquadratura non c'è nessun comando, e
-i secondi si vedono.** Premere «Scansiona» nella navigazione *è* il consenso. Sopra l'immagine si
-disegnano il mirino e un **conto alla rovescia di cinque secondi**: in quella finestra si raccolgono i
-fotogrammi buoni — il cancello di immobilità **scarta** i mossi e i bui, non innesca più niente — e a zero
-**la fotocamera si chiude**, il riquadro sparisce e la schermata dice «Ricerca in corso» con a che punto
-è. Un codice a barre interrompe il conto: vince lui, perché è un dato esatto. L'esito è la scheda, oppure
-«Non siamo riusciti a leggere l'etichetta» con «Prova di nuovo» e il campo per scrivere marca e nome.
+i secondi si vedono.** Premere «Scansiona» nella navigazione *è* il consenso. Sopra l'immagine si disegnano
+una **guida animata** — un cilindro bianco che ruota attraversato nel verso della rotazione dalla fascia
+chiara che l'algoritmo taglia davvero, con la freccia del verso: insegna il gesto che la catena sa usare, e
+nient'altro; `viewfinderWindow.ts` resta la geometria del ritaglio, la guida è decorazione `aria-hidden` —
+e un **conto alla rovescia di cinque secondi**. A zero **la fotocamera si chiude**, la guida sparisce e la
+schermata dice «Ricerca in corso» con a che punto è. Un codice a barre interrompe il conto: vince lui, perché
+è un dato esatto. L'esito è la scheda, oppure «Non siamo riusciti a leggere l'etichetta» con «Prova di nuovo»
+e il campo per scrivere marca e nome.
 
 **I cinque secondi non partono con il primo fotogramma: prima c'è un secondo di avvio.** Al centro
 dell'inquadratura si legge «L'analisi partirà a breve…», e dopo `ARM_WINDOW_MS` (un secondo, in
-`scanPhase.ts`) comincia il conto con «Scansione in corso». Serve a non spendere i cinque secondi mentre
+`scanPhase.ts`) comincia il conto con «Ruota lentamente la confezione nel riquadro». Serve a non spendere i cinque secondi mentre
 la scatola si sta ancora alzando: i fotogrammi di quel secondo **si buttano apposta**. La fotocamera è
 già aperta e il lettore di codici gira, quindi anche lì un codice vince. È una fase a tutti gli effetti
 (`arming`), con la sua voce in `SCAN_PHASE_ESCAPES`, perché la regola qui sotto non ammette eccezioni.

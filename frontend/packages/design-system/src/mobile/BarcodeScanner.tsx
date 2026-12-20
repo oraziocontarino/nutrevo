@@ -5,11 +5,16 @@
  * machinery: `expo-camera` here, `BarcodeDetector` there.
  *
  * **Inside the viewfinder there is no command**, exactly as on the web: the
- * picture, a veil with a free window in the middle, four white corners drawing the
- * shape of the code and one short line underneath. The web's picture fallback has
- * no twin here and never had one — a phone that cannot open its camera has no file
- * picker worth offering — which is why `BarcodePicturePicker` exists on the web
- * alone.
+ * picture, a veil with a free window in the middle, and on that window the
+ * sweep guide — `SweepGuide.tsx`, a can in outline turning under a light
+ * vertical band with the arrow of its direction, the same figure the web draws
+ * from the same numbers (`../sweepGuide.ts`) and the same words the countdown
+ * lines say. The guide replaced the static white frame of the old protocol: a
+ * fixed square teaches «hold still inside me», and on a cylinder holding still
+ * is the one gesture that reads nothing (`docs/tech/SCAN-SWEEP.md`). The web's
+ * picture fallback has no twin here and never had one — a phone that cannot
+ * open its camera has no file picker worth offering — which is why
+ * `BarcodePicturePicker` exists on the web alone.
  *
  * The permission is asked for **only** when `isActive` turns true — never on
  * mount, never on a screen the user has not opened. The screen turns it on as soon
@@ -29,13 +34,14 @@ import {
   type BarcodeScanningResult,
   type BarcodeType,
 } from "expo-camera";
-import { borderWidths, radii, spacing, typography } from "../tokens";
+import { radii, spacing, typography } from "../tokens";
 import type {
   BarcodeScannerProps,
   CapturedPicture,
   ScannedFrame,
 } from "../scannerContract";
 import { useTheme } from "./themeContext";
+import { SweepGuide } from "./SweepGuide";
 
 export type { BarcodeScannerProps, CapturedPicture, ScannedFrame };
 
@@ -47,8 +53,6 @@ const FORMATS: readonly BarcodeType[] = [
   "upc_e",
   "code128",
 ];
-
-const CORNER = spacing.xxl;
 
 const styles = StyleSheet.create({
   // The viewfinder fills the content area, as the web's frame does.
@@ -63,41 +67,15 @@ const styles = StyleSheet.create({
   // The veil, in four strips around a window that stays genuinely free.
   veilFill: { flex: 1 },
   viewfinder: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
-  window: { width: "78%", maxWidth: 352, aspectRatio: 3 / 2 },
+  // The window carries the crop's geometry and nothing else; the guide inside
+  // it is decoration, sized to the window by its own absolute-fill.
+  window: {
+    width: "78%",
+    maxWidth: 352,
+    aspectRatio: 3 / 2,
+    overflow: "hidden",
+  },
   windowRow: { flexDirection: "row", justifyContent: "center" },
-  corner: {
-    position: "absolute",
-    width: CORNER,
-    height: CORNER,
-  },
-  topStart: {
-    top: 0,
-    left: 0,
-    borderTopWidth: borderWidths.thick,
-    borderLeftWidth: borderWidths.thick,
-    borderTopLeftRadius: radii.md,
-  },
-  topEnd: {
-    top: 0,
-    right: 0,
-    borderTopWidth: borderWidths.thick,
-    borderRightWidth: borderWidths.thick,
-    borderTopRightRadius: radii.md,
-  },
-  bottomStart: {
-    bottom: 0,
-    left: 0,
-    borderBottomWidth: borderWidths.thick,
-    borderLeftWidth: borderWidths.thick,
-    borderBottomLeftRadius: radii.md,
-  },
-  bottomEnd: {
-    bottom: 0,
-    right: 0,
-    borderBottomWidth: borderWidths.thick,
-    borderRightWidth: borderWidths.thick,
-    borderBottomRightRadius: radii.md,
-  },
   status: {
     position: "absolute",
     left: spacing.lg,
@@ -224,7 +202,6 @@ export function BarcodeScanner({
   };
 
   const veil = { backgroundColor: theme.colors.cameraVeil };
-  const stroke = { borderColor: theme.colors.onCamera };
 
   const isLive = isActive && permission?.granted === true;
 
@@ -250,10 +227,7 @@ export function BarcodeScanner({
         <View style={styles.windowRow}>
           <View style={[styles.veilFill, veil]} />
           <View style={styles.window}>
-            <View style={[styles.corner, styles.topStart, stroke]} />
-            <View style={[styles.corner, styles.topEnd, stroke]} />
-            <View style={[styles.corner, styles.bottomStart, stroke]} />
-            <View style={[styles.corner, styles.bottomEnd, stroke]} />
+            <SweepGuide />
           </View>
           <View style={[styles.veilFill, veil]} />
         </View>

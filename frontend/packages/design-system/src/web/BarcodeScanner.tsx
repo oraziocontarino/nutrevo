@@ -5,10 +5,15 @@
  * machinery: `expo-camera` there, `BarcodeDetector` here.
  *
  * **Inside the viewfinder there is no command.** The frame shows the picture, a
- * veil with a free window in the middle, four white corners that draw the shape of
- * the code and one short line underneath. Nothing to press: pressing «Scansiona»
- * in the navigation was already the consent, and a button over a live camera is
- * read as part of the picture, not as a control.
+ * veil with a free window in the middle, and on that window the sweep guide —
+ * `SweepGuide.tsx`, a can in outline turning under a light vertical band with
+ * the arrow of its direction — plus the countdown and one short line. Nothing
+ * to press: pressing «Scansiona» in the navigation was already the consent, and
+ * a button over a live camera is read as part of the picture, not as a control.
+ * The guide replaced the static white frame of the old protocol: a fixed square
+ * teaches «hold still inside me», and on a cylinder holding still is the one
+ * gesture that reads nothing (`docs/tech/SCAN-SWEEP.md`). It is decoration from
+ * the geometry it draws up to: the crop stays `viewfinderWindow.ts`'s alone.
  *
  * The picture fallback is still here, as `BarcodePicturePicker`, but it is a
  * component of its own: the application offers it **outside** the frame, and only
@@ -44,6 +49,7 @@ import { viewfinderCrop, viewfinderWindowStyle } from "./viewfinderWindow";
 import { FileTrigger } from "react-aria-components";
 import "./BarcodeScanner.css";
 import { Button } from "./Button";
+import { SweepGuide } from "./SweepGuide";
 
 type DetectedBarcode = { readonly rawValue: string };
 
@@ -629,17 +635,12 @@ export function BarcodeScanner({
         autoPlay
         muted
       />
-      {/* The viewfinder is decoration over the picture: the window says where to
-          put the code, the hint underneath says it in words and stays readable. */}
+      {/* The viewfinder is decoration over the picture: the veil keeps the
+          window free, the guide on it says what to do with the pack — turn it,
+          slowly, under the band — and the hint says it in words. */}
       <div className="nv-BarcodeScanner-viewfinder" aria-hidden="true">
         <div className="nv-BarcodeScanner-window">
-          <span className="nv-BarcodeScanner-corner" data-corner="top-start" />
-          <span className="nv-BarcodeScanner-corner" data-corner="top-end" />
-          <span
-            className="nv-BarcodeScanner-corner"
-            data-corner="bottom-start"
-          />
-          <span className="nv-BarcodeScanner-corner" data-corner="bottom-end" />
+          <SweepGuide />
         </div>
       </div>
       {/* La frase del secondo di avvio, al centro, dove guarda chi inquadra.

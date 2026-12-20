@@ -1,5 +1,6 @@
-/* BarcodeScanner — the picture, a veil with a free window, four corners, one line.
-   Nothing to press: the controls live outside, in the screen. */
+/* BarcodeScanner — the picture, a veil with a free window, and on the window a
+   turning-can guide teaching the sweep gesture. Nothing to press: the controls
+   live outside, in the screen. */
 
 .nv-BarcodeScanner {
   /* `--nv-BarcodeScanner-window-inline` and `--nv-BarcodeScanner-window-aspect`
@@ -11,7 +12,6 @@
      would keep the window looking right on the day the two stopped agreeing —
      which is exactly the failure that made this feature read the table instead
      of the label. Without them the window collapses, loudly, on the first look. */
-  --nv-BarcodeScanner-corner: var(--nv-space-xxl);
 
   position: relative;
   inline-size: 100%;
@@ -60,43 +60,111 @@
   box-shadow: 0 0 0 100vmax var(--nv-color-camera-veil);
 }
 
-.nv-BarcodeScanner-corner {
+/* The sweep guide (`SweepGuide.tsx`) sits on the window, not instead of it:
+   the window stays the crop's rectangle, and this is the picture of the gesture
+   — a can turning under the light band the algorithm really cuts. Stroke and
+   fill are the same colours the old corner frame used, because the drawing sits
+   on a photograph and nowhere else.
+
+   The cycle is `durations.slow × 10`, mirroring `SWEEP_GUIDE.turnMultiplier` in
+   `src/sweepGuide.ts`: the token is the design system's unit of *slow*, and a
+   tenth of the five-second countdown per quarter turn is what reads as «ruota
+   lentamente». The translate amounts are the sine samples of
+   `SWEEP_MARK_SAMPLES` (0.707 × 55 = 38.9), written out because a stylesheet
+   cannot read TypeScript; the mobile twin interpolates from the table directly. */
+.nv-BarcodeScanner-guide {
   position: absolute;
-  inline-size: var(--nv-BarcodeScanner-corner);
-  block-size: var(--nv-BarcodeScanner-corner);
-  border: var(--nv-border-width-thick) solid var(--nv-color-on-camera);
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
 }
 
-.nv-BarcodeScanner-corner[data-corner="top-start"] {
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  border-inline-end: none;
-  border-block-end: none;
-  border-start-start-radius: var(--nv-radius-md);
+.nv-BarcodeScanner-guideBand {
+  fill: var(--nv-color-on-camera);
+  /* The reader is seen, not slammed: a wash over the photograph, with the
+     edges below carrying the shape. Mirrors `bandWashOpacity` in sweepGuide.ts. */
+  fill-opacity: 0.14;
 }
 
-.nv-BarcodeScanner-corner[data-corner="top-end"] {
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  border-inline-start: none;
-  border-block-end: none;
-  border-start-end-radius: var(--nv-radius-md);
+.nv-BarcodeScanner-guideBandEdge {
+  stroke: var(--nv-color-on-camera);
+  stroke-width: 2;
+  stroke-opacity: 0.9;
 }
 
-.nv-BarcodeScanner-corner[data-corner="bottom-start"] {
-  inset-block-end: 0;
-  inset-inline-start: 0;
-  border-inline-end: none;
-  border-block-start: none;
-  border-end-start-radius: var(--nv-radius-md);
+.nv-BarcodeScanner-guideCylinder {
+  fill: none;
+  stroke: var(--nv-color-on-camera);
+  stroke-width: 3;
+  stroke-opacity: 0.8;
+  stroke-linecap: round;
 }
 
-.nv-BarcodeScanner-corner[data-corner="bottom-end"] {
-  inset-block-end: 0;
-  inset-inline-end: 0;
-  border-inline-start: none;
-  border-block-start: none;
-  border-end-end-radius: var(--nv-radius-md);
+.nv-BarcodeScanner-guideArrow {
+  fill: none;
+  stroke: var(--nv-color-on-camera);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Two marks, half a cycle apart: one crosses the front — entering and leaving
+   compressed to a sliver, as curvature compresses print at the rim — while the
+   other returns unseen behind the can. Without the second mark the front would
+   be empty for half of every turn, and an empty front reads as «stop». */
+.nv-BarcodeScanner-guideMark {
+  fill: var(--nv-color-on-camera);
+  opacity: 0.85;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nv-BarcodeScanner-turn calc(var(--nv-duration-slow) * 10) linear
+    infinite;
+}
+
+.nv-BarcodeScanner-guideMark[data-mark="second"] {
+  animation-delay: calc(var(--nv-duration-slow) * -5);
+}
+
+@keyframes nv-BarcodeScanner-turn {
+  0% {
+    opacity: 0;
+    transform: translateX(-55px) scaleX(0.08);
+  }
+  12.5% {
+    opacity: 0.85;
+    transform: translateX(-38.9px) scaleX(0.71);
+  }
+  25% {
+    opacity: 0.85;
+    transform: translateX(0) scaleX(1);
+  }
+  37.5% {
+    opacity: 0.85;
+    transform: translateX(38.9px) scaleX(0.71);
+  }
+  50% {
+    opacity: 0;
+    transform: translateX(55px) scaleX(0.08);
+  }
+  62.5% {
+    opacity: 0;
+    transform: translateX(0) scaleX(0.71);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-55px) scaleX(0.08);
+  }
+}
+
+/* Reduced motion asks for the sentence without the film: the band, the arrow
+   and the can stand still, the mark parked on the front — the base state, so
+   switching the animation off is honest and not a second drawing. */
+@media (prefers-reduced-motion: reduce) {
+  .nv-BarcodeScanner-guideMark {
+    animation: none;
+  }
 }
 
 .nv-BarcodeScanner-hint {
